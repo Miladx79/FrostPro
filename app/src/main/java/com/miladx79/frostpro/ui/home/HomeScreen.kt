@@ -131,9 +131,9 @@ fun HomeScreen() {
                 onBoost = { ui.boost() }, onFreezeList = { ui.freezeList() },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CountTile(com.miladx79.frostpro.ui.common.num(frozenCount), stringResource(R.string.count_frozen), R.drawable.ms_ac_unit, MaterialTheme.colorScheme.primary, Modifier.weight(1f)) { ui.tab = MainTab.FROZEN }
-                CountTile(com.miladx79.frostpro.ui.common.num(runningCount), stringResource(R.string.count_running), R.drawable.ms_bolt, Color(0xFFF59E0B), Modifier.weight(1f)) { ui.tab = MainTab.APPS }
-                CountTile(com.miladx79.frostpro.ui.common.num(list.size), stringResource(R.string.count_list), R.drawable.ms_checklist, Color(0xFF14B8A6), Modifier.weight(1f)) { ui.push(Route.Lists("frost")) }
+                CountTile(frozenCount.toString(), stringResource(R.string.count_frozen), R.drawable.ms_ac_unit, MaterialTheme.colorScheme.primary, Modifier.weight(1f)) { ui.tab = MainTab.FROZEN }
+                CountTile(runningCount.toString(), stringResource(R.string.count_running), R.drawable.ms_bolt, Color(0xFFF59E0B), Modifier.weight(1f)) { ui.tab = MainTab.APPS }
+                CountTile(list.size.toString(), stringResource(R.string.count_list), R.drawable.ms_checklist, Color(0xFF14B8A6), Modifier.weight(1f)) { ui.push(Route.Lists("frost")) }
             }
             EngineCard(status, onSetup = { ui.push(Route.Backends) })
             val pending = remember(changes) { PendingQueue.size(ctx) }
