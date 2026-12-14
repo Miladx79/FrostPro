@@ -18,11 +18,20 @@ FrostPro stops the apps that drain your battery and memory, and keeps the apps y
 need them. It works on any phone: through **Accessibility** (no root, no PC), **Shizuku**, **root**, **Device Owner**
 or **Dhizuku** — and it picks the best one automatically.
 
-> Screenshots
->
-> | Home | Apps | Frozen drawer | Settings |
-> |---|---|---|---|
-> | _coming soon_ | _coming soon_ | _coming soon_ | _coming soon_ |
+### Screenshots
+
+<p align="center">
+<img src="docs/screenshots/en_home_light.png" width="200" alt="en_home_light"> <img src="docs/screenshots/en_apps_light.png" width="200" alt="en_apps_light"> <img src="docs/screenshots/en_frozen_dark.png" width="200" alt="en_frozen_dark"> <img src="docs/screenshots/en_settings_appearance_dark.png" width="200" alt="en_settings_appearance_dark">
+</p>
+<p align="center">
+<img src="docs/screenshots/en_home_dark_firouzeh.png" width="200" alt="en_home_dark_firouzeh"> <img src="docs/screenshots/en_backends_light.png" width="200" alt="en_backends_light"> <img src="docs/screenshots/en_setup_a11y_light.png" width="200" alt="en_setup_a11y_light"> <img src="docs/screenshots/en_onboarding_light.png" width="200" alt="en_onboarding_light">
+</p>
+
+<sub>Rendered from the real Compose UI by the <code>Screenshots</code> workflow (Robolectric + Roborazzi). Palettes shown: Yakh (default) and Firouzeh.</sub>
+
+### Download
+
+Grab `FrostPro-vX.Y.Z.apk` from the [Releases](https://github.com/Miladx79/FrostPro/releases) page (the `-debug` APK is for bug reports). Android 8.0+.
 
 ### Features
 
@@ -130,7 +139,18 @@ used only as documentation of Android behaviour.
 می‌کند: با **دسترس‌پذیری** (بدون روت و بدون کامپیوتر)، **شیزوکو**، **روت**، **مالک دستگاه** یا **دیزوکو** — و بهترین
 روش را خودش انتخاب می‌کند.
 
-> تصاویر: به‌زودی
+### تصاویر
+
+<p align="center">
+<img src="docs/screenshots/fa_home_light.png" width="200" alt="fa_home_light"> <img src="docs/screenshots/fa_apps_dark.png" width="200" alt="fa_apps_dark"> <img src="docs/screenshots/fa_settings_light.png" width="200" alt="fa_settings_light"> <img src="docs/screenshots/fa_onboarding_light.png" width="200" alt="fa_onboarding_light">
+</p>
+<p align="center">
+<img src="docs/screenshots/fa_home_dark_firouzeh.png" width="200" alt="fa_home_dark_firouzeh"> <img src="docs/screenshots/fa_backends_light.png" width="200" alt="fa_backends_light"> <img src="docs/screenshots/fa_frozen_light.png" width="200" alt="fa_frozen_light"> <img src="docs/screenshots/fa_setup_a11y_light.png" width="200" alt="fa_setup_a11y_light">
+</p>
+
+### دانلود
+
+فایل `FrostPro-vX.Y.Z.apk` را از صفحهٔ [Releases](https://github.com/Miladx79/FrostPro/releases) بگیرید (نسخهٔ `-debug` برای گزارش اشکال است). اندروید ۸ به بالا.
 
 ### امکانات
 
