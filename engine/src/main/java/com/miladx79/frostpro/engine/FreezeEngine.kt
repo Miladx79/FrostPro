@@ -1,0 +1,411 @@
+package com.miladx79.frostpro.engine
+
+import android.app.ActivityManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import com.miladx79.frostpro.data.FreezeRecord
+import com.miladx79.frostpro.data.FrostData
+import com.miladx79.frostpro.data.HistoryEntry
+import com.miladx79.frostpro.engine.a11y.FrostAccessibilityService
+import com.miladx79.frostpro.engine.privileged.RootConnector
+import com.miladx79.frostpro.engine.privileged.ShizukuConnector
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/**
+ * FrostPro's freeze engine (clean-room).
+ *
+ * Every request names a [Level]. The engine walks a candidate list — deepest method first, backends in the user's
+ * order — and moves to the next candidate for whatever is still pending, so a phone with only Accessibility still gets
+ * a force-stop when a deep freeze was asked for, and a system app that refuses `disable` falls back to `suspend`.
+ * Each result is verified against the OS (stopped / suspended / disabled / hidden flags) and recorded with the backend
+ * and method that did it, so the unfreeze always uses the same path.
+ */
+class FreezeEngine private constructor(private val context: Context) {
+    val data = FrostData.get(context)
+    val inspector = AppInspector(context)
+    val guard = SafetyGuard(context)
+    private val settings get() = data.settings
+
+    val backends: Map<BackendId, Backend> = linkedMapOf(
+        BackendId.SHIZUKU to PrivilegedBackend.shizuku(inspector),
+        BackendId.ROOT to PrivilegedBackend.root(context, inspector) { settings.rootEnabled.value },
+        BackendId.OWNER to PolicyBackend(BackendId.OWNER, context),
+        BackendId.DHIZUKU to DhizukuBackend(context),
+        BackendId.ACCESSIBILITY to AccessibilityBackend(context, inspector) { settings },
+    )
+
+    private val mutex = Mutex()
+    private val _progress = MutableStateFlow<Progress?>(null)
+    val progress: StateFlow<Progress?> = _progress.asStateFlow()
+    private val _lastReport = MutableStateFlow<Report?>(null)
+    val lastReport: StateFlow<Report?> = _lastReport.asStateFlow()
+    /** Bumped after every batch so lists refresh. */
+    private val _changes = MutableStateFlow(0)
+    val changes: StateFlow<Int> = _changes.asStateFlow()
+
+    val busy: Boolean get() = mutex.isLocked
+
+    // ---- backends -----------------------------------------------------------------------------------------------
+
+    fun orderedBackends(): List<Backend> {
+        val order = settings.backendOrder.value.split(',').mapNotNull { BackendId.of(it.trim()) }.toMutableList()
+        BackendId.entries.forEach { if (it !in order) order += it }
+        val pref = BackendId.of(settings.preferredBackend.value)
+        if (pref != null) { order.remove(pref); order.add(0, pref) }
+        return order.mapNotNull { backends[it] }
+    }
+
+    data class BackendStatus(val id: BackendId, val methods: Set<Method>) { val ready get() = methods.isNotEmpty() }
+
+    suspend fun backendStatus(): List<BackendStatus> = orderedBackends().map { BackendStatus(it.id, runCatching { it.capabilities() }.getOrDefault(emptySet())) }
+
+    /** The deepest level any backend can reach right now. */
+    suspend fun bestLevel(): Level? {
+        val all = backendStatus().flatMap { it.methods }.toSet()
+        return when {
+            Method.DISABLE in all || Method.HIDE in all -> Level.DEEP
+            Method.SUSPEND in all -> Level.SUSPEND
+            Method.RESTRICT in all -> Level.RESTRICT
+            Method.FORCE_STOP in all -> Level.FORCE_STOP
+            else -> null
+        }
+    }
+
+    private fun methodsFor(level: Level): List<Method> {
+        val deep = if (settings.deepMethod.value == "hide") listOf(Method.HIDE, Method.DISABLE) else listOf(Method.DISABLE, Method.HIDE)
+        return when (level) {
+            Level.DEEP -> deep + listOf(Method.SUSPEND, Method.RESTRICT, Method.FORCE_STOP)
+            Level.SUSPEND -> listOf(Method.SUSPEND, Method.RESTRICT, Method.FORCE_STOP)
+            Level.RESTRICT -> listOf(Method.RESTRICT, Method.FORCE_STOP)
+            Level.FORCE_STOP -> listOf(Method.FORCE_STOP)
+        }
+    }
+
+    fun levelFor(pkg: String, requested: Level?): Level = requested ?: Level.of(settings.levelFor(pkg) ?: settings.defaultLevel.value)
+
+    // ---- freeze -------------------------------------------------------------------------------------------------
+
+    /**
+     * Freezes [pkgs]. [level] null = each app's own level (per-app override, else the default).
+     * [respectExceptions] makes automation / boost skip the exceptions list.
+     */
+    suspend fun freeze(
+        pkgs: Collection<String>,
+        level: Level? = null,
+        source: Source = Source.USER,
+        respectExceptions: Boolean = false,
+        verb: Progress.Verb = Progress.Verb.FREEZE,
+    ): Report = mutex.withLock {
+        withContext(Dispatchers.Default) { doFreeze(pkgs.distinct(), level, source, respectExceptions, verb) }
+    }
+
+    private suspend fun doFreeze(pkgs: List<String>, level: Level?, source: Source, respectExceptions: Boolean, verb: Progress.Verb): Report {
+        val t0 = System.currentTimeMillis()
+        val before = availMem()
+        val results = ArrayList<OpResult>()
+        val protectDefaults = settings.protectDefaults.value
+        val exceptions = settings.exceptions.value
+        val foreground = FrostAccessibilityService.foreground.value
+        val byLevel = LinkedHashMap<Level, MutableList<String>>()
+        for (pkg in pkgs) {
+            val st = inspector.state(pkg)
+            val lv = levelFor(pkg, level)
+            when {
+                !st.installed -> results += OpResult.Skipped(pkg, SkipReason.NOT_INSTALLED)
+                respectExceptions && pkg in exceptions -> results += OpResult.Skipped(pkg, SkipReason.EXCEPTION)
+                source != Source.USER && pkg == foreground && foreground != context.packageName -> results += OpResult.Skipped(pkg, SkipReason.FOREGROUND)
+                else -> {
+                    val why = guard.check(pkg, lv, protectDefaults)
+                    // A deep level on a "force-stop only" app degrades instead of being refused.
+                    val effective = if (why == SkipReason.PROTECTED && guard.deepRefused(pkg) && !guard.isAlwaysProtected(pkg)) Level.FORCE_STOP else lv
+                    val why2 = if (effective != lv) guard.check(pkg, effective, protectDefaults) else why
+                    if (why2 != null) results += OpResult.Skipped(pkg, why2)
+                    else byLevel.getOrPut(effective) { mutableListOf() } += pkg
+                }
+            }
+        }
+        val total = byLevel.values.sumOf { it.size }
+        var done = 0
+        val capsCache = HashMap<BackendId, Set<Method>>()
+        suspend fun caps(b: Backend) = capsCache.getOrPut(b.id) { runCatching { b.capabilities() }.getOrDefault(emptySet()) }
+        val restrict = settings.restrictOnFreeze.value
+        val records = ArrayList<FreezeRecord>()
+        val history = ArrayList<HistoryEntry>()
+
+        for ((lv, group) in byLevel.entries.sortedByDescending { it.key.rank }) {
+            var pending = group.toList()
+            val lastError = HashMap<String, String>()
+            for (method in methodsFor(lv)) {
+                if (pending.isEmpty()) break
+                for (b in orderedBackends()) {
+                    if (pending.isEmpty()) break
+                    if (method !in caps(b)) continue
+                    val targets = if (method == Method.FORCE_STOP) pending else pending.filterNot { guard.deepRefused(it) }
+                    if (targets.isEmpty()) continue
+                    val out = runCatching {
+                        b.apply(method, targets, restrict && method != Method.HIDE) { _, pkg ->
+                            _progress.value = Progress(total, done, pkg, inspector.label(pkg), b.id, verb)
+                        }
+                    }.getOrElse { e -> targets.associateWith { e.message ?: e.javaClass.simpleName } }
+                    val ok = ArrayList<String>()
+                    for (pkg in targets) {
+                        val err = out[pkg]
+                        if (err == null && verifyWithRetry(pkg, method)) {
+                            ok += pkg
+                            done++
+                            val label = inspector.label(pkg)
+                            results += OpResult.Done(pkg, b.id, method, if (method.rankOf() < lv.rank) "degraded" else null)
+                            records += FreezeRecord(pkg, b.id.key, method.key, System.currentTimeMillis(), label,
+                                restricted = restrict && method in setOf(Method.SUSPEND, Method.DISABLE) || method == Method.RESTRICT, source = source.key)
+                            history += HistoryEntry(System.currentTimeMillis(), if (source == Source.AUTO || source == Source.SCHEDULE) "auto" else if (verb == Progress.Verb.BOOST) "boost" else "freeze",
+                                pkg, label, b.id.key, method.key, true)
+                        } else {
+                            lastError[pkg] = err ?: "not verified"
+                            if (err == AccessibilityBackend.SCREEN_LOCKED) PendingQueue.add(context, pkg)
+                        }
+                    }
+                    pending = pending - ok.toSet()
+                }
+            }
+            for (pkg in pending) {
+                val err = lastError[pkg] ?: "no backend can do this — set up Shizuku, root or Accessibility"
+                results += if (lastError.isEmpty() && capsCache.values.all { it.isEmpty() }) OpResult.Skipped(pkg, SkipReason.NO_BACKEND) else OpResult.Failed(pkg, err)
+                history += HistoryEntry(System.currentTimeMillis(), "error", pkg, inspector.label(pkg), "", lv.key, false, err)
+            }
+        }
+        // records: force-stops are kept too (as non-persistent) so the "recently stopped" list can show them
+        data.frozen.putAll(records)
+        data.history.add(history)
+        _progress.value = null
+        val after = if (results.any { it is OpResult.Done }) { delay(900); availMem() } else before
+        val report = Report(results, before, after, System.currentTimeMillis() - t0)
+        if (verb == Progress.Verb.BOOST) data.history.countRun("boost", report.freedBytes / 1024)
+        else if (source == Source.AUTO || source == Source.SCHEDULE) data.history.countRun("auto", report.freedBytes / 1024)
+        _lastReport.value = report
+        _changes.value++
+        return report
+    }
+
+    private fun Method.rankOf() = when (this) {
+        Method.FORCE_STOP -> 0; Method.RESTRICT -> 1; Method.SUSPEND -> 2; Method.DISABLE, Method.HIDE -> 3
+    }
+
+    private suspend fun verifyWithRetry(pkg: String, method: Method): Boolean {
+        if (method == Method.RESTRICT) return true
+        repeat(6) {
+            if (inspector.verify(pkg, method)) return true
+            delay(120)
+        }
+        // Force-stop: some apps restart a service instantly; the stop itself succeeded.
+        return method == Method.FORCE_STOP
+    }
+
+    // ---- unfreeze -----------------------------------------------------------------------------------------------
+
+    suspend fun unfreeze(pkgs: Collection<String>, source: Source = Source.USER): Report = mutex.withLock {
+        withContext(Dispatchers.Default) { doUnfreeze(pkgs.distinct(), source) }
+    }
+
+    private suspend fun doUnfreeze(pkgs: List<String>, source: Source): Report {
+        val t0 = System.currentTimeMillis()
+        val results = ArrayList<OpResult>()
+        val history = ArrayList<HistoryEntry>()
+        val capsCache = HashMap<BackendId, Set<Method>>()
+        suspend fun caps(b: Backend) = capsCache.getOrPut(b.id) { runCatching { b.capabilities() }.getOrDefault(emptySet()) }
+        val removed = ArrayList<String>()
+        for ((i, pkg) in pkgs.withIndex()) {
+            _progress.value = Progress(pkgs.size, i, pkg, inspector.label(pkg), null, Progress.Verb.UNFREEZE)
+            val st = inspector.state(pkg)
+            val rec = data.frozen.get(pkg)
+            if (!st.installed && rec == null) { results += OpResult.Skipped(pkg, SkipReason.NOT_INSTALLED); continue }
+            val needed = buildList {
+                if (st.hidden) add(Method.HIDE)
+                if (st.disabled) add(Method.DISABLE)
+                if (st.suspended) add(Method.SUSPEND)
+                if (rec != null && (rec.restricted || rec.method == Method.RESTRICT.key)) add(Method.RESTRICT)
+            }
+            if (needed.isEmpty()) {
+                removed += pkg
+                results += OpResult.Done(pkg, BackendId.of(rec?.backend) ?: BackendId.ACCESSIBILITY, Method.of(rec?.method) ?: Method.FORCE_STOP, "nothing to undo")
+                continue
+            }
+            val recorded = BackendId.of(rec?.backend)
+            val order = orderedBackends().sortedBy { if (it.id == recorded) 0 else 1 }
+            var failure: String? = null
+            var usedBackend: BackendId? = null
+            for (m in needed) {
+                var undone = false
+                var err: String? = null
+                for (b in order) {
+                    val c = caps(b)
+                    // undo needs the same capability (hide ↔ unhide …); RESTRICT undo needs a privileged backend
+                    if (m !in c) continue
+                    val out = runCatching { b.undo(m, listOf(pkg)) }.getOrElse { mapOf(pkg to (it.message ?: "error")) }
+                    if (out[pkg] == null && (m == Method.RESTRICT || inspector.verifyUndone(pkg, m))) { undone = true; usedBackend = b.id; break }
+                    err = out[pkg] ?: "not verified"
+                }
+                if (!undone && m != Method.RESTRICT) failure = err ?: needHint(m, recorded)
+            }
+            if (failure == null) {
+                removed += pkg
+                results += OpResult.Done(pkg, usedBackend ?: recorded ?: BackendId.SHIZUKU, needed.first())
+                history += HistoryEntry(System.currentTimeMillis(), "unfreeze", pkg, inspector.label(pkg), (usedBackend ?: recorded)?.key.orEmpty(), needed.joinToString("+") { it.key }, true)
+            } else {
+                results += OpResult.Failed(pkg, failure)
+                history += HistoryEntry(System.currentTimeMillis(), "error", pkg, inspector.label(pkg), recorded?.key.orEmpty(), "unfreeze", false, failure)
+            }
+        }
+        data.frozen.removeAll(removed)
+        data.history.add(history)
+        _progress.value = null
+        val report = Report(results, durationMs = System.currentTimeMillis() - t0)
+        _lastReport.value = report
+        _changes.value++
+        return report
+    }
+
+    private fun needHint(m: Method, recorded: BackendId?): String = when {
+        recorded != null -> "frozen by ${recorded.key}, which is not available now — reconnect it to unfreeze"
+        m == Method.HIDE -> "hidden apps need root, Device Owner or Dhizuku to unhide"
+        else -> "needs Shizuku or root to undo"
+    }
+
+    // ---- convenience ----------------------------------------------------------------------------------------
+
+    /** One-tap boost: force-stop every running app except exceptions, protected apps and FrostPro itself. */
+    suspend fun boost(source: Source = Source.BOOST): Report {
+        val targets = runningTargets()
+        val level = Level.of(settings.boostLevel.value)
+        return freeze(targets, level, source, respectExceptions = true, verb = Progress.Verb.BOOST)
+    }
+
+    /** Freezes the auto-freeze list. */
+    suspend fun freezeList(source: Source): Report =
+        freeze(settings.frostList.value, null, source, respectExceptions = true)
+
+    suspend fun toggle(pkg: String, source: Source = Source.USER): Report =
+        if (isFrozen(pkg)) unfreeze(listOf(pkg), source) else freeze(listOf(pkg), null, source)
+
+    fun isFrozen(pkg: String): Boolean = inspector.state(pkg).frozen
+
+    /** Unfreezes [pkg] if needed and opens it. Returns false when it could not be unfrozen or has no launcher entry. */
+    suspend fun unfreezeAndLaunch(pkg: String, source: Source = Source.USER): Boolean {
+        if (isFrozen(pkg)) {
+            val r = unfreeze(listOf(pkg), source)
+            if (r.failed.isNotEmpty()) return false
+            TempUnfrozen.add(context, pkg)
+        }
+        var intent: Intent? = null
+        for (attempt in 0 until 10) {
+            intent = context.packageManager.getLaunchIntentForPackage(pkg)
+            if (intent != null) break
+            delay(150)
+        }
+        val i = intent ?: return false
+        return withContext(Dispatchers.Main) {
+            runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)); true }.getOrDefault(false)
+        }
+    }
+
+    /** Packages with a process right now (exact with Shizuku/root: package → RSS KB), else null. */
+    suspend fun runningExact(): Map<String, Long>? = withContext(Dispatchers.IO) {
+        val ops = (if (ShizukuConnector.isReady) ShizukuConnector.ops() else null)
+            ?: (if (settings.rootEnabled.value) RootConnector.ops(context) else null)
+        ops?.running()?.takeIf { it.isNotEmpty() }
+    }
+
+    /** What boost would stop. */
+    suspend fun runningTargets(): List<String> = withContext(Dispatchers.Default) {
+        val exact = runningExact()
+        val pm = context.packageManager
+        val showSystem = settings.showSystemApps.value
+        val exceptions = settings.exceptions.value
+        val protectDefaults = settings.protectDefaults.value
+        @Suppress("DEPRECATION")
+        val apps = runCatching { pm.getInstalledApplications(0) }.getOrDefault(emptyList())
+        apps.asSequence()
+            .filter { it.packageName != context.packageName }
+            .filter { showSystem || (it.flags and ApplicationInfo.FLAG_SYSTEM == 0 || it.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0) }
+            .filter { if (exact != null) it.packageName in exact else it.flags and ApplicationInfo.FLAG_STOPPED == 0 }
+            .filter { it.packageName !in exceptions && !guard.isProtected(it.packageName, protectDefaults) }
+            .filter { exact != null || pm.getLaunchIntentForPackage(it.packageName) != null }
+            .map { it.packageName }
+            .toList()
+    }
+
+    fun availMem(): Long = runCatching {
+        val am = context.getSystemService(ActivityManager::class.java)
+        ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.availMem
+    }.getOrDefault(-1L)
+
+    fun totalMem(): Long = runCatching {
+        val am = context.getSystemService(ActivityManager::class.java)
+        ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.totalMem
+    }.getOrDefault(-1L)
+
+    /** Drops records of apps that were uninstalled, or force-stopped apps the user has opened since. */
+    fun reconcile() {
+        data.frozen.retain { r ->
+            val st = inspector.state(r.pkg)
+            when {
+                !st.installed -> false
+                Method.of(r.method) == Method.FORCE_STOP -> st.stopped
+                Method.of(r.method) == Method.RESTRICT -> true
+                else -> st.frozen
+            }
+        }
+        _changes.value++
+    }
+
+    /** Runs accessibility work that was queued while the screen was locked. */
+    suspend fun runPending(): Report? {
+        val pkgs = PendingQueue.take(context)
+        if (pkgs.isEmpty()) return null
+        return freeze(pkgs, Level.FORCE_STOP, Source.AUTO, respectExceptions = true)
+    }
+
+    fun notifyChanged() { _changes.value++ }
+
+    companion object {
+        @Volatile private var instance: FreezeEngine? = null
+        fun get(context: Context): FreezeEngine =
+            instance ?: synchronized(this) { instance ?: FreezeEngine(context.applicationContext).also { instance = it } }
+
+        /** Call once from Application.onCreate (Shizuku listeners, root re-check). */
+        fun init(context: Context, versionCode: Int) {
+            ShizukuConnector.init(context, versionCode)
+            val e = get(context)
+            if (e.settings.rootEnabled.value) Thread { RootConnector.peek() }.start()
+        }
+
+        fun hasLaunchIntent(pm: PackageManager, pkg: String) = pm.getLaunchIntentForPackage(pkg) != null
+    }
+}
+
+/** Packages force-stop automation could not reach because the screen was locked (run on next unlock). */
+object PendingQueue {
+    private fun prefs(c: Context) = c.getSharedPreferences("frost_pending", Context.MODE_PRIVATE)
+    fun add(c: Context, pkg: String) { val p = prefs(c); p.edit().putStringSet("q", (p.getStringSet("q", emptySet()) ?: emptySet()) + pkg).apply() }
+    fun take(c: Context): List<String> {
+        val p = prefs(c); val s = p.getStringSet("q", emptySet()).orEmpty().toList()
+        p.edit().remove("q").apply(); return s
+    }
+    fun size(c: Context) = prefs(c).getStringSet("q", emptySet())?.size ?: 0
+}
+
+/** Apps unfrozen from the frozen-apps drawer, to be frozen again when the user leaves them. */
+object TempUnfrozen {
+    private fun prefs(c: Context) = c.getSharedPreferences("frost_temp", Context.MODE_PRIVATE)
+    fun add(c: Context, pkg: String) { val p = prefs(c); p.edit().putStringSet("s", all(c) + pkg).apply() }
+    fun remove(c: Context, pkg: String) { val p = prefs(c); p.edit().putStringSet("s", all(c) - pkg).apply() }
+    fun all(c: Context): Set<String> = prefs(c).getStringSet("s", emptySet()).orEmpty().toSet()
+}

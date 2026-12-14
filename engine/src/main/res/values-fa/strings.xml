@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a11y_service_label">دستیار توقف اجباری فراست‌پرو</string>
+    <string name="a11y_service_summary">برنامه‌هایی را که انتخاب می‌کنید بدون روت متوقف می‌کند</string>
+    <string name="a11y_service_description">فراست‌پرو از این سرویس فقط برای توقف اجباری برنامه‌هایی که خودتان انتخاب می‌کنید استفاده می‌کند: صفحهٔ «اطلاعات برنامه» هر برنامه را باز می‌کند، دکمه‌های «توقف اجباری» و «تأیید» را برایتان می‌زند و شما را به همان جایی که بودید برمی‌گرداند. همچنین می‌فهمد کدام برنامه روی صفحه است تا برنامه‌هایی که از کشوی برنامه‌های فریزشده باز کرده‌اید، پس از خروج دوباره فریز شوند. فراست‌پرو هرگز آنچه تایپ می‌کنید را نمی‌خواند، هیچ دادهٔ شخصی جمع نمی‌کند و چیزی به جایی نمی‌فرستد.</string>
+    <string name="admin_label">فراست‌پرو</string>
+    <string name="admin_description">به فراست‌پرو اجازه می‌دهد به‌عنوان مالک دستگاه برنامه‌ها را معلق یا پنهان کند (فقط اگر با adb راه‌اندازی کنید).</string>
+    <string name="a11y_overlay_title">در حال فریز برنامه‌ها…</string>
+    <string name="a11y_overlay_count">%1$d از %2$d</string>
+    <string name="a11y_overlay_hint">لطفاً چند لحظه به صفحه دست نزنید</string>
+    <string name="a11y_overlay_cancel">لغو</string>
+    <string name="a11y_overlay_cancelling">پس از این برنامه متوقف می‌شود…</string>
+</resources>

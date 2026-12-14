@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Accessibility force-stop automation (no root / no ADB backend). Purpose disclosed in-app before enabling. -->
+        <service
+            android:name="com.miladx79.frostpro.engine.a11y.FrostAccessibilityService"
+            android:exported="true"
+            android:label="@string/a11y_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/frost_accessibility" />
+        </service>
+
+        <!-- Device Owner backend: adb shell dpm set-device-owner com.miladx79.frostpro/com.miladx79.frostpro.engine.owner.FrostAdminReceiver -->
+        <receiver
+            android:name="com.miladx79.frostpro.engine.owner.FrostAdminReceiver"
+            android:description="@string/admin_description"
+            android:exported="true"
+            android:label="@string/admin_label"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/frost_device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
