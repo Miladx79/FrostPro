@@ -270,3 +270,21 @@ fun num(n: Number): String = java.text.NumberFormat.getInstance().format(n)
 
 /** Locale-aware percentage ("42%" / "۴۲٪"). */
 fun pct(n: Int): String = num(n) + if (java.util.Locale.getDefault().language == "fa") "٪" else "%"
+
+
+/** Amber text/icon colour for "active" pills that stays readable in both themes. */
+@androidx.compose.runtime.Composable
+fun amberInk(): Color = if (com.miladx79.frostpro.ui.theme.LocalFrostExtras.current.isDark) Color(0xFFFCD34D) else Color(0xFFB45309)
+
+/** Green text/icon colour for "ready / granted" pills that stays readable in both themes. */
+@androidx.compose.runtime.Composable
+fun greenInk(): Color = if (com.miladx79.frostpro.ui.theme.LocalFrostExtras.current.isDark) Color(0xFF5EEAD4) else Color(0xFF00805F)
+
+/** Date (and optionally time) in the user's calendar: Solar Hijri (Jalali) when the app is in Persian. */
+fun localDate(ms: Long, withTime: Boolean = false, dateStyle: Int = android.icu.text.DateFormat.MEDIUM): String {
+    val loc = java.util.Locale.getDefault()
+    val uloc = if (loc.language == "fa") android.icu.util.ULocale("fa_IR@calendar=persian") else android.icu.util.ULocale.forLocale(loc)
+    val f = if (withTime) android.icu.text.DateFormat.getDateTimeInstance(dateStyle, android.icu.text.DateFormat.SHORT, uloc)
+        else android.icu.text.DateFormat.getDateInstance(dateStyle, uloc)
+    return f.format(java.util.Date(ms))
+}

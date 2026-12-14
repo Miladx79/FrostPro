@@ -299,8 +299,8 @@ private fun AppRow(
             LtrText(a.pkg)
             val pills = buildList<@Composable () -> Unit> {
                 if (a.frozen) add { val col = backendColor(backend); StatusPill(stringResource(methodTitle(method ?: inferMethod(a))), col.copy(alpha = 0.15f), col, icon = R.drawable.ms_ac_unit) }
-                if (ramKb != null) add { StatusPill(kbText(ctx, ramKb), Color(0xFFF59E0B).copy(alpha = 0.15f), Color(0xFFB45309), icon = R.drawable.ms_memory) }
-                else if (!a.stopped && !a.frozen && a.launchable) add { StatusPill(stringResource(R.string.state_active), Color(0xFFF59E0B).copy(alpha = 0.15f), Color(0xFFB45309)) }
+                if (ramKb != null) add { StatusPill(kbText(ctx, ramKb), Color(0xFFF59E0B).copy(alpha = 0.15f), com.miladx79.frostpro.ui.common.amberInk(), icon = R.drawable.ms_memory) }
+                else if (!a.stopped && !a.frozen && a.launchable) add { StatusPill(stringResource(R.string.state_active), Color(0xFFF59E0B).copy(alpha = 0.15f), com.miladx79.frostpro.ui.common.amberInk()) }
                 if (inList) add { StatusPill(stringResource(R.string.state_in_list), c.tertiaryContainer, c.onTertiaryContainer, icon = R.drawable.ms_checklist) }
                 if (exception) add { StatusPill(stringResource(R.string.state_exception), c.secondaryContainer, c.onSecondaryContainer, icon = R.drawable.ms_shield) }
             }

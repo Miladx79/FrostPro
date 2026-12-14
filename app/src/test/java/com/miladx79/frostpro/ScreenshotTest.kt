@@ -100,6 +100,9 @@ open class ScreenshotTest {
     @Test fun onboarding_light() = shot("onboarding_light", route = Route.Onboarding)
     @Test fun groups_dark() = shot("groups_dark", dark = true, route = Route.Groups)
     @Test fun stats_light() = shot("stats_light", route = Route.Stats, themeId = "shafagh")
+    @Test fun frozen_dark() = shot("frozen_dark", MainTab.FROZEN, dark = true)
+    @Test fun settings_dark() = shot("settings_dark", MainTab.SETTINGS, dark = true)
+    @Test fun home_dark_firouzeh() = shot("home_dark_firouzeh", dark = true, themeId = "firouzeh")
 }
 
 @Config(sdk = [35], qualifiers = "fa-w400dp-h860dp-xhdpi")

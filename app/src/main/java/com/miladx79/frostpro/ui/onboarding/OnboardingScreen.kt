@@ -221,7 +221,7 @@ private fun Methods() {
                         Spacer(Modifier.height(4.dp))
                         Text(stringResource(onbHint(b)), style = MaterialTheme.typography.labelSmall, color = col)
                     }
-                    if (ready) StatusPill(stringResource(R.string.ready), Color(0xFF00A383).copy(alpha = 0.16f), Color(0xFF00805F), icon = R.drawable.ms_check)
+                    if (ready) StatusPill(stringResource(R.string.ready), Color(0xFF00A383).copy(alpha = 0.16f), com.miladx79.frostpro.ui.common.greenInk(), icon = R.drawable.ms_check)
                     else Icon(painterResource(R.drawable.ms_chevron_right), null, tint = c.onSurfaceVariant)
                 }
             }
@@ -278,7 +278,7 @@ private fun PermRow(icon: Int, title: Int, sub: Int, granted: Boolean, onGrant: 
             Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
             Text(stringResource(sub), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
         }
-        if (granted) StatusPill(stringResource(R.string.granted), Color(0xFF00A383).copy(alpha = 0.16f), Color(0xFF00805F), icon = R.drawable.ms_check)
+        if (granted) StatusPill(stringResource(R.string.granted), Color(0xFF00A383).copy(alpha = 0.16f), com.miladx79.frostpro.ui.common.greenInk(), icon = R.drawable.ms_check)
         else TextButton(onClick = onGrant) { Text(stringResource(R.string.allow)) }
     }
 }

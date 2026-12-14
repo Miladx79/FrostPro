@@ -53,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -219,7 +220,14 @@ private fun FloatingNav(
     val c = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     Row(
-        modifier.clip(CircleShape).then(blur).border(1.dp, c.outlineVariant.copy(alpha = 0.45f), CircleShape).padding(6.dp),
+        modifier
+            .shadow(12.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.22f))
+            .clip(CircleShape)
+            .then(blur)
+            // Translucent fallback so the pill stays legible where blur is unavailable (API < 31, Robolectric, battery saver).
+            .background(c.surfaceContainer.copy(alpha = 0.82f))
+            .border(1.dp, c.outlineVariant.copy(alpha = 0.55f), CircleShape)
+            .padding(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MainTab.entries.forEach { t ->

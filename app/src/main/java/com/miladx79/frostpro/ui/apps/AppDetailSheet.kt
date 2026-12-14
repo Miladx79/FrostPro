@@ -107,7 +107,7 @@ fun AppDetailSheet(pkg: String, onDismiss: () -> Unit) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (a?.frozen == true) StatusPill(stringResource(R.string.state_frozen), c.primaryContainer, c.onPrimaryContainer, icon = R.drawable.ms_ac_unit)
                 else if (a?.stopped == true) StatusPill(stringResource(R.string.state_stopped), c.surfaceContainerHighest, c.onSurfaceVariant, icon = R.drawable.ms_power_settings_new)
-                else StatusPill(stringResource(R.string.state_active), Color(0xFFF59E0B).copy(alpha = 0.16f), Color(0xFFB45309), icon = R.drawable.ms_bolt)
+                else StatusPill(stringResource(R.string.state_active), Color(0xFFF59E0B).copy(alpha = 0.16f), com.miladx79.frostpro.ui.common.amberInk(), icon = R.drawable.ms_bolt)
                 running?.get(pkg)?.let { StatusPill(kbText(ctx, it), c.secondaryContainer, c.onSecondaryContainer, icon = R.drawable.ms_memory) }
                 if (a?.system == true) StatusPill(stringResource(R.string.filter_system), c.surfaceContainerHighest, c.onSurfaceVariant, icon = R.drawable.ms_android)
                 if (protected) StatusPill(stringResource(R.string.state_protected), c.errorContainer, c.onErrorContainer, icon = R.drawable.ms_verified_user)

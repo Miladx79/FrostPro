@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -130,9 +131,9 @@ fun HomeScreen() {
                 onBoost = { ui.boost() }, onFreezeList = { ui.freezeList() },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CountTile(frozenCount.toString(), stringResource(R.string.count_frozen), R.drawable.ms_ac_unit, MaterialTheme.colorScheme.primary, Modifier.weight(1f)) { ui.tab = MainTab.FROZEN }
-                CountTile(runningCount.toString(), stringResource(R.string.count_running), R.drawable.ms_bolt, Color(0xFFF59E0B), Modifier.weight(1f)) { ui.tab = MainTab.APPS }
-                CountTile(list.size.toString(), stringResource(R.string.count_list), R.drawable.ms_checklist, Color(0xFF14B8A6), Modifier.weight(1f)) { ui.push(Route.Lists("frost")) }
+                CountTile(com.miladx79.frostpro.ui.common.num(frozenCount), stringResource(R.string.count_frozen), R.drawable.ms_ac_unit, MaterialTheme.colorScheme.primary, Modifier.weight(1f)) { ui.tab = MainTab.FROZEN }
+                CountTile(com.miladx79.frostpro.ui.common.num(runningCount), stringResource(R.string.count_running), R.drawable.ms_bolt, Color(0xFFF59E0B), Modifier.weight(1f)) { ui.tab = MainTab.APPS }
+                CountTile(com.miladx79.frostpro.ui.common.num(list.size), stringResource(R.string.count_list), R.drawable.ms_checklist, Color(0xFF14B8A6), Modifier.weight(1f)) { ui.push(Route.Lists("frost")) }
             }
             EngineCard(status, onSetup = { ui.push(Route.Backends) })
             val pending = remember(changes) { PendingQueue.size(ctx) }
@@ -287,12 +288,12 @@ private fun QuickActions(autoOn: Boolean, onAuto: () -> Unit) {
     )
     SectionCard(stringResource(R.string.quick_actions), icon = R.drawable.ms_bolt) {
         items.chunked(3).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { qa ->
                     val interaction = remember { MutableInteractionSource() }
                     val c = MaterialTheme.colorScheme
                     Column(
-                        Modifier.weight(1f).pressScale(interaction, 0.94f).clip(RoundedCornerShape(20.dp))
+                        Modifier.weight(1f).fillMaxHeight().pressScale(interaction, 0.94f).clip(RoundedCornerShape(20.dp))
                             .background(if (qa.active) qa.tint.copy(alpha = 0.22f) else c.surfaceContainerHigh)
                             .clickable(interaction, ripple(), onClick = qa.onClick).padding(vertical = 14.dp, horizontal = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,

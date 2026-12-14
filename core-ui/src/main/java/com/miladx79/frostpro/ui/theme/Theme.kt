@@ -8,6 +8,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
@@ -360,7 +362,13 @@ fun FrostTheme(appearance: FrostAppearance = FrostAppearance(), content: @Compos
             motionScheme = if (appearance.calm) MotionScheme.standard() else MotionScheme.expressive(),
             shapes = shapesFor(spec.corners * appearance.cornerScale),
             typography = typographyOf(appearance.font),
-            content = content,
-        )
+        ) {
+            // Root content colour: without this, Text/Icon outside a Surface fall back to
+            // LocalContentColor's default (black) and headlines vanish in dark theme.
+            CompositionLocalProvider(
+                LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+                content = content,
+            )
+        }
     }
 }

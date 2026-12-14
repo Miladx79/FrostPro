@@ -150,7 +150,7 @@ private fun ScheduleCard(s: Schedule, onOpen: () -> Unit, onToggle: (Boolean) ->
             Text(s.name.ifBlank { actionText(s) }, style = MaterialTheme.typography.titleSmall)
             Text(actionText(s) + " · " + daysText(s.days), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             if (s.enabled) Schedules.nextFire(s)?.let {
-                Text(stringResource(R.string.next_run, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it))),
+                Text(stringResource(R.string.next_run, com.miladx79.frostpro.ui.common.localDate(it, withTime = true)),
                     style = MaterialTheme.typography.labelSmall, color = c.primary)
             }
         }

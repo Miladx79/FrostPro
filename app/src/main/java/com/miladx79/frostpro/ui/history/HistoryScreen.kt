@@ -58,7 +58,6 @@ import com.miladx79.frostpro.ui.components.CircleIconButton
 import com.miladx79.frostpro.ui.components.EmptyHint
 import com.miladx79.frostpro.ui.components.SectionCard
 import com.miladx79.frostpro.ui.components.StatBlock
-import java.text.DateFormat
 import java.util.Date
 
 @Composable
@@ -83,9 +82,8 @@ fun HistoryScreen() {
             EmptyHint(R.drawable.ms_history, stringResource(R.string.history_empty))
             return@Column
         }
-        val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 40.dp)) {
-            items(entries.take(400)) { e -> HistoryRow(e, fmt.format(Date(e.time))) }
+            items(entries.take(400)) { e -> HistoryRow(e, com.miladx79.frostpro.ui.common.localDate(e.time, withTime = true, dateStyle = android.icu.text.DateFormat.SHORT)) }
         }
     }
     if (confirmClear) AlertDialog(
@@ -135,21 +133,21 @@ fun StatsScreen() {
     val s by app.data.history.stats.collectAsState()
     var confirmReset by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        RouteHeader(stringResource(R.string.stats), { ui.pop() }, subtitle = stringResource(R.string.stats_since, DateFormat.getDateInstance().format(Date(s.since)))) {
+        RouteHeader(stringResource(R.string.stats), { ui.pop() }, subtitle = stringResource(R.string.stats_since, com.miladx79.frostpro.ui.common.localDate(s.since))) {
             CircleIconButton(R.drawable.ms_refresh, stringResource(R.string.reset), { confirmReset = true })
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             SectionCard(null) {
                 Row(Modifier.fillMaxWidth()) {
-                    StatBlock(s.freezes.toString(), stringResource(R.string.stat_freezes), Modifier.weight(1f))
-                    StatBlock(s.unfreezes.toString(), stringResource(R.string.stat_unfreezes), Modifier.weight(1f), color = Color(0xFF00A383))
-                    StatBlock(s.boosts.toString(), stringResource(R.string.stat_boosts), Modifier.weight(1f), color = Color(0xFFF59E0B))
+                    StatBlock(com.miladx79.frostpro.ui.common.num(s.freezes), stringResource(R.string.stat_freezes), Modifier.weight(1f))
+                    StatBlock(com.miladx79.frostpro.ui.common.num(s.unfreezes), stringResource(R.string.stat_unfreezes), Modifier.weight(1f), color = Color(0xFF00A383))
+                    StatBlock(com.miladx79.frostpro.ui.common.num(s.boosts), stringResource(R.string.stat_boosts), Modifier.weight(1f), color = Color(0xFFF59E0B))
                 }
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth()) {
-                    StatBlock(s.autoRuns.toString(), stringResource(R.string.stat_auto), Modifier.weight(1f), color = MaterialTheme.colorScheme.tertiary)
+                    StatBlock(com.miladx79.frostpro.ui.common.num(s.autoRuns), stringResource(R.string.stat_auto), Modifier.weight(1f), color = MaterialTheme.colorScheme.tertiary)
                     StatBlock(android.text.format.Formatter.formatShortFileSize(ctx, s.ramFreedKb * 1024), stringResource(R.string.stat_ram), Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
-                    StatBlock(s.failures.toString(), stringResource(R.string.stat_failures), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
+                    StatBlock(com.miladx79.frostpro.ui.common.num(s.failures), stringResource(R.string.stat_failures), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
                 }
             }
             if (s.perBackend.isNotEmpty()) SectionCard(stringResource(R.string.stat_by_backend), icon = R.drawable.ms_speed) {
