@@ -317,7 +317,9 @@ private fun EnginePage() {
     val deep by s.deepMethod.flow.collectAsState()
     val restrict by s.restrictOnFreeze.flow.collectAsState()
     val protect by s.protectDefaults.flow.collectAsState()
-    val showSystem by s.showSystemApps.flow.collectAsState()
+    val boostSystem by s.boostIncludeSystem.flow.collectAsState()
+    val skipBusy by s.skipMedia.flow.collectAsState()
+    val recentHours by s.boostRecentHours.flow.collectAsState()
     var pick by remember { mutableStateOf<String?>(null) }
     SectionCard(stringResource(R.string.backends_title), icon = R.drawable.ms_speed) {
         ClickRow(stringResource(R.string.manage_backends), stringResource(R.string.manage_backends_sub), R.drawable.ms_tune) { ui.push(Route.Backends) }
@@ -333,9 +335,19 @@ private fun EnginePage() {
         Spacer(Modifier.height(6.dp))
         SwitchRow(stringResource(R.string.restrict_on_freeze), stringResource(R.string.restrict_on_freeze_sub), restrict, { s.restrictOnFreeze.value = it })
     }
+    SectionCard(stringResource(R.string.boost_targets), icon = R.drawable.ms_rocket_launch, subtitle = stringResource(R.string.boost_targets_sub)) {
+        SwitchRow(stringResource(R.string.boost_system), stringResource(R.string.boost_system_sub), boostSystem, { s.boostIncludeSystem.value = it })
+        SwitchRow(stringResource(R.string.boost_skip_busy), stringResource(R.string.boost_skip_busy_sub), skipBusy, { s.skipMedia.value = it })
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.boost_recent), style = MaterialTheme.typography.labelLarge)
+        Spacer(Modifier.height(6.dp))
+        SegmentedChoice(listOf("3" to com.miladx79.frostpro.ui.common.num(3) + stringResource(R.string.hours_short), "12" to com.miladx79.frostpro.ui.common.num(12) + stringResource(R.string.hours_short),
+            "24" to com.miladx79.frostpro.ui.common.num(24) + stringResource(R.string.hours_short), "0" to stringResource(R.string.boost_recent_all)),
+            recentHours.toString(), { s.boostRecentHours.value = it.toInt() })
+        Text(stringResource(R.string.boost_recent_sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+    }
     SectionCard(stringResource(R.string.safety), icon = R.drawable.ms_verified_user) {
         SwitchRow(stringResource(R.string.protect_defaults), stringResource(R.string.protect_defaults_sub), protect, { s.protectDefaults.value = it })
-        SwitchRow(stringResource(R.string.boost_system), stringResource(R.string.boost_system_sub), showSystem, { s.showSystemApps.value = it })
         val lock by s.appLock.flow.collectAsState()
         SwitchRow(stringResource(R.string.app_lock), stringResource(R.string.app_lock_setting_sub), lock, { s.appLock.value = it }, icon = R.drawable.ms_fingerprint)
     }

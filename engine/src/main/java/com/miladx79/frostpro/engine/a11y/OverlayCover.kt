@@ -26,7 +26,7 @@ import com.miladx79.frostpro.engine.R
  * its way, while it keeps the user from tapping into the Settings pages flashing underneath. Cancel stops after the
  * current app.
  */
-class OverlayCover(private val service: AccessibilityService) {
+class OverlayCover(private val service: AccessibilityService, private val onCancel: () -> Unit = {}) {
     @Volatile var cancelled = false
         private set
 
@@ -96,6 +96,7 @@ class OverlayCover(private val service: AccessibilityService) {
             isClickable = true
             setOnClickListener {
                 cancelled = true
+                onCancel()
                 text = ctx.getString(R.string.a11y_overlay_cancelling)
                 alpha = 0.7f
             }
@@ -120,11 +121,14 @@ class OverlayCover(private val service: AccessibilityService) {
         topMargin = dp(top); gravity = Gravity.CENTER_HORIZONTAL
     }
 
-    fun update(index: Int, total: Int, pkg: String, label: String) {
+    /** Main thread. The icon is loaded by the caller off the main thread. */
+    fun update(index: Int, total: Int, label: String, appIcon: android.graphics.drawable.Drawable?) {
         appLabel?.text = label
-        count?.text = service.getString(R.string.a11y_overlay_count, index + 1, total)
+        // Locale digits (the service context follows the system language; FrostPro's own language may differ).
+        val nf = java.text.NumberFormat.getInstance(service.resources.configuration.locales[0])
+        count?.text = service.getString(R.string.a11y_overlay_count_text, nf.format(index + 1), nf.format(total))
         bar?.setProgress(((index.toFloat() / total.coerceAtLeast(1)) * 1000).toInt(), true)
-        runCatching { icon?.setImageDrawable(service.packageManager.getApplicationIcon(pkg)) }
+        icon?.setImageDrawable(appIcon)
     }
 
     fun dismiss() {

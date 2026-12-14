@@ -47,6 +47,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        // The activity's resources carry FrostPro's language (AppCompat per-app locale) — use it for digits/sizes.
+        com.miladx79.frostpro.ui.common.AppLocale.set(resources.configuration)
         val app = FrostApp.from(this)
         val motion = ValueAnimator.areAnimatorsEnabled()
         if (savedInstanceState != null || !motion) revealed = true
@@ -144,11 +146,27 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        visible = true
+        com.miladx79.frostpro.ui.common.AppLocale.set(resources.configuration)
         maybeLock()
-        ShizukuConnector.refresh()
         val app = FrostApp.from(this)
         app.apps.refresh(debounceMs = 100)
-        app.engine.reconcile()
+        // Binder / PackageManager work stays off the main thread.
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { ShizukuConnector.refresh() }
+            runCatching { app.engine.reconcile() }
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        visible = false
+    }
+
+    companion object {
+        /** Is FrostPro on screen (results then show as an in-app banner instead of a toast / notification)? */
+        @Volatile var visible = false
+            private set
     }
 
     private fun requestOf(i: Intent?): String? = when {

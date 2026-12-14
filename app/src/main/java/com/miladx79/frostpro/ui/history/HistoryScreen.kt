@@ -146,7 +146,7 @@ fun StatsScreen() {
                 Spacer(Modifier.height(16.dp))
                 Row(Modifier.fillMaxWidth()) {
                     StatBlock(com.miladx79.frostpro.ui.common.num(s.autoRuns), stringResource(R.string.stat_auto), Modifier.weight(1f), color = MaterialTheme.colorScheme.tertiary)
-                    StatBlock(android.text.format.Formatter.formatShortFileSize(ctx, s.ramFreedKb * 1024), stringResource(R.string.stat_ram), Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
+                    StatBlock(com.miladx79.frostpro.ui.common.AppLocale.size(ctx, s.ramFreedKb * 1024), stringResource(R.string.stat_ram), Modifier.weight(1f), color = MaterialTheme.colorScheme.primary)
                     StatBlock(com.miladx79.frostpro.ui.common.num(s.failures), stringResource(R.string.stat_failures), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
                 }
             }

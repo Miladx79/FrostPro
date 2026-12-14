@@ -102,17 +102,33 @@ fun HomeScreen() {
     val themeMode by app.data.settings.themeMode.flow.collectAsState()
 
     val frozenCount = remember(apps, records) { (apps ?: emptyList()).count { it.frozen } }
-    val runningCount = remember(apps, running) {
+    // "Running" = what Boost would stop right now (same rules: user apps, really running / recently used, minus
+    // protected and busy apps), so the number on Home matches the Boost dialog. Computed off the main thread.
+    val boostable by produceState<Int?>(null, apps, running, changes) {
+        value = runCatching { app.engine.boostTargets().size }.getOrNull()
+    }
+    val runningCount = boostable ?: remember(apps, running) {
         val r = running
         if (r != null) (apps ?: emptyList()).count { it.pkg in r && !it.system && it.pkg != ctx.packageName }
         else (apps ?: emptyList()).count { !it.stopped && it.launchable && !it.system && it.pkg != ctx.packageName }
     }
     val status by produceState<List<FreezeEngine.BackendStatus>?>(null, changes) { value = app.engine.backendStatus() }
     // RAM, refreshed every few seconds while visible
-    var avail by remember { mutableLongStateOf(app.engine.availMem()) }
-    val total = remember { app.engine.totalMem() }
+    // (binder calls: kept off the main thread)
+    var avail by remember { mutableLongStateOf(-1L) }
+    var total by remember { mutableLongStateOf(-1L) }
     LaunchedEffect(changes) {
-        while (true) { avail = app.engine.availMem(); delay(4000) }
+        while (true) {
+            val (a, t) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.engine.availMem() to app.engine.totalMem() }
+            avail = a; total = t
+            delay(4000)
+        }
+    }
+    val blocked by com.miladx79.frostpro.engine.a11y.FrostAccessibilityService.launchBlocked.collectAsState()
+    val a11yOn by com.miladx79.frostpro.engine.a11y.FrostAccessibilityService.connected.collectAsState()
+    val tick = com.miladx79.frostpro.ui.setup.rememberResumeTick()
+    val popupsDenied = remember(tick, a11yOn) {
+        a11yOn && com.miladx79.frostpro.engine.OemCompat.miuiBackgroundStart(ctx) == com.miladx79.frostpro.engine.OemCompat.Perm.DENIED
     }
 
     Column(
@@ -134,6 +150,13 @@ fun HomeScreen() {
                 CountTile(frozenCount.toString(), stringResource(R.string.count_frozen), R.drawable.ms_ac_unit, MaterialTheme.colorScheme.primary, Modifier.weight(1f)) { ui.tab = MainTab.FROZEN }
                 CountTile(runningCount.toString(), stringResource(R.string.count_running), R.drawable.ms_bolt, Color(0xFFF59E0B), Modifier.weight(1f)) { ui.tab = MainTab.APPS }
                 CountTile(list.size.toString(), stringResource(R.string.count_list), R.drawable.ms_checklist, Color(0xFF14B8A6), Modifier.weight(1f)) { ui.push(Route.Lists("frost")) }
+            }
+            val privileged = status?.any { it.ready && it.id != com.miladx79.frostpro.engine.BackendId.ACCESSIBILITY } == true
+            AnimatedVisibility(blocked || (popupsDenied && !privileged), enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                NoticeCard(R.drawable.ms_warning, stringResource(if (blocked) R.string.blocked_text else R.string.popups_denied_home),
+                    MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.error) {
+                    TextButton(onClick = { ui.push(Route.FixBackground) }) { Text(stringResource(R.string.fix_it)) }
+                }
             }
             EngineCard(status, onSetup = { ui.push(Route.Backends) })
             val pending = remember(changes) { PendingQueue.size(ctx) }
@@ -190,8 +213,8 @@ private fun HeroCard(availBytes: Long, totalBytes: Long, running: Int, busy: Boo
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.hero_title), style = MaterialTheme.typography.titleLarge, color = c.onPrimary)
                     Spacer(Modifier.height(4.dp))
-                    if (availBytes > 0) Text(
-                        stringResource(R.string.ram_free_of, android.text.format.Formatter.formatShortFileSize(ctx, availBytes), android.text.format.Formatter.formatShortFileSize(ctx, totalBytes)),
+                    if (availBytes > 0 && totalBytes > 0) Text(
+                        stringResource(R.string.ram_free_of, com.miladx79.frostpro.ui.common.AppLocale.size(ctx, availBytes), com.miladx79.frostpro.ui.common.AppLocale.size(ctx, totalBytes)),
                         style = MaterialTheme.typography.bodyMedium, color = c.onPrimary.copy(alpha = 0.85f),
                     )
                     Text(pluralStringResource(R.plurals.hero_running, running, running), style = MaterialTheme.typography.bodyMedium, color = c.onPrimary.copy(alpha = 0.85f))

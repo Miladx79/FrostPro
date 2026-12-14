@@ -11,6 +11,8 @@ import com.miladx79.frostpro.engine.privileged.RootConnector
 import com.miladx79.frostpro.engine.privileged.ShizukuConnector
 import com.rosan.dhizuku.api.Dhizuku
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 
 /** One way of freezing apps. Results map package → null (done) or an error message. */
@@ -37,21 +39,37 @@ class PrivilegedBackend(
         return base
     }
 
+    /**
+     * No UI involved: force-stops run 4 at a time (each is one binder call into the privileged process), everything
+     * else in order. Checks [RunControl] between apps.
+     */
     override suspend fun apply(method: Method, pkgs: List<String>, restrict: Boolean, onEach: (Int, String) -> Unit): Map<String, String?> =
         withContext(Dispatchers.IO) {
             val ops = provider() ?: return@withContext pkgs.associateWith { "${id.key} not ready" }
             val u = inspector.userId
-            pkgs.mapIndexed { i, pkg ->
-                onEach(i, pkg)
-                val ok = when (method) {
-                    Method.FORCE_STOP -> ops.forceStop(pkg, u)
-                    Method.RESTRICT -> ops.setRestricted(pkg, u, true)
-                    Method.SUSPEND -> ops.setSuspended(pkg, u, true).also { if (it && restrict) ops.setRestricted(pkg, u, true) }
-                    Method.DISABLE -> ops.setEnabled(pkg, u, false).also { if (it && restrict) ops.setRestricted(pkg, u, true) }
-                    Method.HIDE -> ops.setHidden(pkg, u, true)
-                }
-                pkg to (if (ok) null else ops.lastError().ifBlank { "failed" })
-            }.toMap()
+            fun one(pkg: String): String? {
+                if (RunControl.cancelled) return RunControl.CANCELLED
+                val ok = runCatching {
+                    when (method) {
+                        Method.FORCE_STOP -> ops.forceStop(pkg, u)
+                        Method.RESTRICT -> ops.setRestricted(pkg, u, true)
+                        Method.SUSPEND -> ops.setSuspended(pkg, u, true).also { if (it && restrict) ops.setRestricted(pkg, u, true) }
+                        Method.DISABLE -> ops.setEnabled(pkg, u, false).also { if (it && restrict) ops.setRestricted(pkg, u, true) }
+                        Method.HIDE -> ops.setHidden(pkg, u, true)
+                    }
+                }.getOrDefault(false)
+                return if (ok) null else ops.lastError().ifBlank { "failed" }
+            }
+            if (method == Method.FORCE_STOP && pkgs.size > 3) {
+                val done = java.util.concurrent.atomic.AtomicInteger(0)
+                pkgs.chunked((pkgs.size + 3) / 4).map { chunk ->
+                    async {
+                        chunk.map { pkg -> onEach(done.getAndIncrement(), pkg); pkg to one(pkg) }
+                    }
+                }.awaitAll().flatten().toMap()
+            } else {
+                pkgs.mapIndexed { i, pkg -> onEach(i, pkg); pkg to one(pkg) }.toMap()
+            }
         }
 
     override suspend fun undo(method: Method, pkgs: List<String>): Map<String, String?> = withContext(Dispatchers.IO) {
@@ -192,7 +210,8 @@ class AccessibilityBackend(private val context: Context, private val inspector: 
         val never = neverTouch()
         val (skip, run) = pkgs.partition { it in never }
         val out = if (run.isEmpty()) emptyMap() else
-            svc.forceStop(run, inspector, overlay = s.a11yOverlay.value, speed = s.a11ySpeed.value, finish = s.a11yFinish.value, onEach = onEach)
+            svc.forceStop(run, inspector, overlay = s.a11yOverlay.value, speed = s.a11ySpeed.value, finish = s.a11yFinish.value,
+                isCancelled = { RunControl.cancelled }, onEach = onEach)
         return out + skip.associateWith { "not touched by accessibility (system UI / launcher / keyboard)" }
     }
 

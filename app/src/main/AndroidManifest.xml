@@ -67,6 +67,17 @@
                 android:value="Listens for screen off / unlock to freeze the apps the user put on the auto-freeze list" />
         </service>
 
+        <!-- One-shot jobs (Boost, Freeze list, schedules, notification / tile / widget / API actions) with progress and
+             Cancel. specialUse: a user-started batch that drives Settings through the accessibility service. -->
+        <service
+            android:name=".core.WorkService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Runs a user-started batch of app force-stops (Boost / Freeze list) and shows its progress with a Cancel button" />
+        </service>
+
         <service
             android:name=".tiles.BoostTileService"
             android:exported="true"

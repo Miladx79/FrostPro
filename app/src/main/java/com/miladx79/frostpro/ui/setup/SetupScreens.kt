@@ -210,7 +210,7 @@ private fun CapabilityCard(b: BackendId) {
 }
 
 @Composable
-private fun StepCard(n: Int, title: String, body: String, done: Boolean = false, action: (@Composable () -> Unit)? = null) {
+internal fun StepCard(n: Int, title: String, body: String, done: Boolean = false, action: (@Composable () -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(c.surfaceContainerLow).padding(16.dp)) {
         Box(Modifier.size(32.dp).clip(CircleShape).background(if (done) Color(0xFF00A383) else c.primaryContainer), contentAlignment = Alignment.Center) {
@@ -378,6 +378,7 @@ private fun AccessibilitySetup() {
             }
         }) { Text(stringResource(R.string.enable_a11y_auto)) }
     }
+    OemChecklist()
     SectionCard(stringResource(R.string.a11y_options), icon = R.drawable.ms_tune) {
         val overlay by app.data.settings.a11yOverlay.flow.collectAsState()
         val speed by app.data.settings.a11ySpeed.flow.collectAsState()

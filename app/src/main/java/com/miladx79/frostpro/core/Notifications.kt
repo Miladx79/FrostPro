@@ -14,16 +14,20 @@ import androidx.core.content.ContextCompat
 import com.miladx79.frostpro.MainActivity
 import com.miladx79.frostpro.R
 import com.miladx79.frostpro.engine.Report
+import com.miladx79.frostpro.ui.common.AppLocale
 
 object Notifications {
     const val CH_AUTOMATION = "automation"
     const val CH_RESULTS = "results"
     const val CH_APPS = "new_apps"
     const val CH_UPDATES = "updates"
+    const val CH_PROGRESS = "progress"
 
     const val ID_AUTOMATION = 1
     const val ID_RESULT = 2
     const val ID_UPDATE = 3
+    const val ID_WORK = 4
+    const val ID_SETUP = 5
     private const val ID_NEW_APP_BASE = 1000
 
     const val EXTRA_OPEN = "open"
@@ -41,6 +45,9 @@ object Notifications {
                 description = context.getString(R.string.ch_new_apps_desc)
             },
             NotificationChannel(CH_UPDATES, context.getString(R.string.ch_updates), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(CH_PROGRESS, context.getString(R.string.ch_progress), NotificationManager.IMPORTANCE_LOW).apply {
+                description = context.getString(R.string.ch_progress_desc); setShowBadge(false)
+            },
         ))
     }
 
@@ -70,15 +77,55 @@ object Notifications {
             .setShowWhen(false)
             .setContentIntent(openApp(context))
             .setColor(0xFF2459D1.toInt())
-            .addAction(0, context.getString(R.string.action_boost), action(context, NotificationActionReceiver.BOOST, 11))
-            .addAction(0, context.getString(R.string.action_freeze_list), action(context, NotificationActionReceiver.FREEZE_LIST, 12))
+            // Straight to the foreground service: a receiver must not run a long job (1.0.0 ANR).
+            .addAction(0, context.getString(R.string.action_boost), WorkService.pending(context, WorkService.BOOST, 11))
+            .addAction(0, context.getString(R.string.action_freeze_list), WorkService.pending(context, WorkService.FREEZE_LIST, 12))
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
+
+    /** Ongoing progress of a [WorkService] job, with Cancel. [p] null = preparing. */
+    fun workProgress(context: Context, p: com.miladx79.frostpro.engine.Progress?, title: String?, total: Int): Notification {
+        val b = NotificationCompat.Builder(context, CH_PROGRESS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title ?: context.getString(R.string.working))
+            .setOngoing(true)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(false)
+            .setColor(0xFF2459D1.toInt())
+            .setContentIntent(openApp(context))
+            .addAction(0, context.getString(R.string.cancel), WorkService.cancelIntent(context))
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        if (p == null || total <= 0) {
+            b.setContentText(context.getString(R.string.preparing)).setProgress(0, 0, true)
+        } else {
+            val parts = listOfNotNull(progressCount(context, p, total), p.label)
+            b.setContentText(com.miladx79.frostpro.ui.kit.TextBidi.join(parts, AppLocale.isRtl()))
+                .setProgress(total, p.index.coerceIn(0, total), false)
+        }
+        return b.build()
+    }
+
+    /** Accessibility could not open App info: the phone blocks FrostPro's background pop-ups (Xiaomi). */
+    @android.annotation.SuppressLint("MissingPermission")
+    fun launchBlocked(context: Context) {
+        if (!canPost(context)) return
+        val n = NotificationCompat.Builder(context, CH_RESULTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(context.getString(R.string.blocked_title))
+            .setContentText(context.getString(R.string.blocked_text))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(context.getString(R.string.blocked_text)))
+            .setAutoCancel(true)
+            .setColor(0xFFE5484D.toInt())
+            .setContentIntent(openApp(context, "fix_background", 51))
+            .build()
+        NotificationManagerCompat.from(context).notify(ID_SETUP, n)
+    }
 
     @android.annotation.SuppressLint("MissingPermission")
     fun result(context: Context, title: String, report: Report) {
         if (!canPost(context)) return
-        val freed = if (report.freedBytes > 0) " · " + context.getString(R.string.freed_ram, android.text.format.Formatter.formatShortFileSize(context, report.freedBytes)) else ""
+        val freed = if (report.freedBytes > 0) " · " + context.getString(R.string.freed_ram, AppLocale.size(context, report.freedBytes)) else ""
         val text = context.getString(R.string.notif_result_text, report.done.size, report.failed.size) + freed
         val n = NotificationCompat.Builder(context, CH_RESULTS)
             .setSmallIcon(R.drawable.ic_notification)
@@ -104,7 +151,7 @@ object Notifications {
             .setColor(0xFF2459D1.toInt())
             .setContentIntent(openApp(context, "app:$pkg", id))
             .addAction(0, context.getString(R.string.action_add_to_list), action(context, NotificationActionReceiver.ADD_TO_LIST, id, pkg))
-            .addAction(0, context.getString(R.string.action_freeze_now), action(context, NotificationActionReceiver.FREEZE_ONE, id + 1, pkg))
+            .addAction(0, context.getString(R.string.action_freeze_now), WorkService.pending(context, WorkService.FREEZE_ONE, id + 1, arg = pkg))
             .build()
         NotificationManagerCompat.from(context).notify(id, n)
     }

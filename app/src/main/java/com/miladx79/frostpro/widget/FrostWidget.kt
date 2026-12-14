@@ -49,7 +49,7 @@ class FrostWidget : GlanceAppWidget() {
         val frozen = app.data.frozen.records.value.count { com.miladx79.frostpro.engine.Method.of(it.value.method)?.persistent == true }
         val avail = app.engine.availMem()
         val total = app.engine.totalMem()
-        val ramText = if (avail > 0 && total > 0) context.getString(R.string.widget_ram, android.text.format.Formatter.formatShortFileSize(context, avail)) else ""
+        val ramText = if (avail > 0 && total > 0) context.getString(R.string.widget_ram, com.miladx79.frostpro.ui.common.AppLocale.size(context, avail)) else ""
         provideContent {
             GlanceTheme { Content(context, frozen, ramText) }
         }
@@ -100,12 +100,12 @@ class FrostWidgetReceiver : GlanceAppWidgetReceiver() {
 
 class BoostCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        Actions.boost(context, Source.WIDGET)
+        com.miladx79.frostpro.core.WorkService.start(context, com.miladx79.frostpro.core.WorkService.BOOST, Source.WIDGET)
     }
 }
 
 class FreezeListCallback : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        Actions.freezeList(context, Source.WIDGET)
+        com.miladx79.frostpro.core.WorkService.start(context, com.miladx79.frostpro.core.WorkService.FREEZE_LIST, Source.WIDGET)
     }
 }

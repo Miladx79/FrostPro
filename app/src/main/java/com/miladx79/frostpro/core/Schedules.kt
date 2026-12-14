@@ -67,7 +67,7 @@ object Schedules {
     }
 
     /** Runs a schedule now (also used by "Run now" in the editor). */
-    suspend fun run(context: Context, s: Schedule) {
+    suspend fun run(context: Context, s: Schedule, notify: Boolean = true): com.miladx79.frostpro.engine.Report {
         val app = FrostApp.from(context)
         val engine = app.engine
         val pkgs: Collection<String> = when {
@@ -83,7 +83,8 @@ object Schedules {
             "boost" -> engine.boost(Source.SCHEDULE)
             else -> engine.freeze(pkgs, level, Source.SCHEDULE, respectExceptions = s.target == "running")
         }
-        if (app.data.settings.notifyResults.value) Notifications.result(context, context.getString(R.string.notif_schedule_title, s.name), r)
+        if (notify && app.data.settings.notifyResults.value) Notifications.result(context, context.getString(R.string.notif_schedule_title, s.name), r)
+        return r
     }
 }
 
@@ -92,14 +93,9 @@ class ScheduleReceiver : BroadcastReceiver() {
         val id = intent.getStringExtra("id") ?: return
         val app = FrostApp.from(context)
         val s = app.data.schedules.get(id) ?: return
-        val done = goAsync()
-        app.scope.launch {
-            try {
-                if (s.enabled) Schedules.run(context, s)
-            } finally {
-                Schedules.schedule(context, s) // next occurrence
-                done.finish()
-            }
-        }
+        // Book the next occurrence first, then hand the (possibly long) run to the foreground service —
+        // never hold the alarm broadcast for the whole run.
+        Schedules.schedule(context, s)
+        if (s.enabled) WorkService.start(context, WorkService.SCHEDULE, com.miladx79.frostpro.engine.Source.SCHEDULE, s.id)
     }
 }

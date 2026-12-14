@@ -105,8 +105,12 @@ class FreezeEngine private constructor(private val context: Context) {
         respectExceptions: Boolean = false,
         verb: Progress.Verb = Progress.Verb.FREEZE,
     ): Report = mutex.withLock {
+        RunControl.reset()
         withContext(Dispatchers.Default) { doFreeze(pkgs.distinct(), level, source, respectExceptions, verb) }
     }
+
+    /** Stops the running batch after the current app (cover / notification / in-app Cancel). */
+    fun cancel() { if (busy) RunControl.cancel() }
 
     private suspend fun doFreeze(pkgs: List<String>, level: Level?, source: Source, respectExceptions: Boolean, verb: Progress.Verb): Report {
         val t0 = System.currentTimeMillis()
@@ -145,9 +149,9 @@ class FreezeEngine private constructor(private val context: Context) {
             var pending = group.toList()
             val lastError = HashMap<String, String>()
             for (method in methodsFor(lv)) {
-                if (pending.isEmpty()) break
+                if (pending.isEmpty() || RunControl.cancelled) break
                 for (b in orderedBackends()) {
-                    if (pending.isEmpty()) break
+                    if (pending.isEmpty() || RunControl.cancelled) break
                     if (method !in caps(b)) continue
                     val targets = if (method == Method.FORCE_STOP) pending else pending.filterNot { guard.deepRefused(it) }
                     if (targets.isEmpty()) continue
@@ -177,7 +181,8 @@ class FreezeEngine private constructor(private val context: Context) {
                 }
             }
             for (pkg in pending) {
-                val err = lastError[pkg] ?: "no backend can do this — set up Shizuku, root or Accessibility"
+                val err = lastError[pkg] ?: if (RunControl.cancelled) RunControl.CANCELLED else "no backend can do this — set up Shizuku, root or Accessibility"
+                if (err == RunControl.CANCELLED) { results += OpResult.Skipped(pkg, SkipReason.CANCELLED); continue }
                 if (err == AccessibilityBackend.SCREEN_LOCKED) {
                     results += OpResult.Skipped(pkg, SkipReason.QUEUED)
                     history += HistoryEntry(System.currentTimeMillis(), "info", pkg, inspector.label(pkg), BackendId.ACCESSIBILITY.key, Method.FORCE_STOP.key, true, "queued until unlock")
@@ -205,18 +210,20 @@ class FreezeEngine private constructor(private val context: Context) {
     }
 
     private suspend fun verifyWithRetry(pkg: String, method: Method): Boolean {
-        if (method == Method.RESTRICT) return true
+        // RESTRICT is invisible to an unprivileged app; a force-stop is verified by the backend itself (and an app may
+        // legitimately restart a service right away), so no extra polling per app here.
+        if (method == Method.RESTRICT || method == Method.FORCE_STOP) return true
         repeat(6) {
             if (inspector.verify(pkg, method)) return true
             delay(120)
         }
-        // Force-stop: some apps restart a service instantly; the stop itself succeeded.
-        return method == Method.FORCE_STOP
+        return false
     }
 
     // ---- unfreeze -----------------------------------------------------------------------------------------------
 
     suspend fun unfreeze(pkgs: Collection<String>, source: Source = Source.USER): Report = mutex.withLock {
+        RunControl.reset()
         withContext(Dispatchers.Default) { doUnfreeze(pkgs.distinct(), source) }
     }
 
@@ -286,11 +293,11 @@ class FreezeEngine private constructor(private val context: Context) {
 
     // ---- convenience ----------------------------------------------------------------------------------------
 
-    /** One-tap boost: force-stop every running app except exceptions, protected apps and FrostPro itself. */
-    suspend fun boost(source: Source = Source.BOOST): Report {
-        val targets = runningTargets()
+    /** One-tap boost: force-stop the running user apps ([boostTargets]); [targets] = a list the user already saw. */
+    suspend fun boost(source: Source = Source.BOOST, targets: List<String>? = null): Report {
+        val list = targets ?: boostTargets()
         val level = Level.of(settings.boostLevel.value)
-        return freeze(targets, level, source, respectExceptions = true, verb = Progress.Verb.BOOST)
+        return freeze(list, level, source, respectExceptions = true, verb = Progress.Verb.BOOST)
     }
 
     /** Freezes the auto-freeze list. */
@@ -328,23 +335,47 @@ class FreezeEngine private constructor(private val context: Context) {
         ops?.running()?.takeIf { it.isNotEmpty() }
     }
 
-    /** What boost would stop. */
-    suspend fun runningTargets(): List<String> = withContext(Dispatchers.Default) {
+    /** What boost would stop (kept for callers of 1.0.0). */
+    suspend fun runningTargets(): List<String> = boostTargets()
+
+    /**
+     * What Boost stops, by default: user-installed apps that are really running (exact list with Shizuku/root, else
+     * "not stopped + used in the last N hours" from Usage access), minus exceptions, protected/default apps, the app on
+     * screen and apps busy in the background (a running foreground service: music, navigation, calls).
+     */
+    suspend fun boostTargets(): List<String> = withContext(Dispatchers.IO) {
         val exact = runningExact()
         val pm = context.packageManager
-        val showSystem = settings.showSystemApps.value
-        val exceptions = settings.exceptions.value
-        val protectDefaults = settings.protectDefaults.value
+        val now = System.currentTimeMillis()
+        val usage = UsageFacts.read(context, now - 24 * 3600_000L, now)
+        val launchable = runCatching {
+            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                .map { it.activityInfo.packageName }.toHashSet()
+        }.getOrDefault(hashSetOf())
         @Suppress("DEPRECATION")
-        val apps = runCatching { pm.getInstalledApplications(0) }.getOrDefault(emptyList())
-        apps.asSequence()
-            .filter { it.packageName != context.packageName }
-            .filter { showSystem || (it.flags and ApplicationInfo.FLAG_SYSTEM == 0 || it.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0) }
-            .filter { if (exact != null) it.packageName in exact else it.flags and ApplicationInfo.FLAG_STOPPED == 0 }
-            .filter { it.packageName !in exceptions && !guard.isProtected(it.packageName, protectDefaults) }
-            .filter { exact != null || pm.getLaunchIntentForPackage(it.packageName) != null }
-            .map { it.packageName }
-            .toList()
+        val apps = runCatching { pm.getInstalledApplications(0) }.getOrDefault(emptyList()).map {
+            BoostTargets.Candidate(
+                pkg = it.packageName,
+                system = it.flags and ApplicationInfo.FLAG_SYSTEM != 0,
+                stopped = it.flags and ApplicationInfo.FLAG_STOPPED != 0,
+                launchable = it.packageName in launchable,
+                lastUsed = usage?.lastUsed?.get(it.packageName),
+            )
+        }
+        val hours = settings.boostRecentHours.value
+        val protectDefaults = settings.protectDefaults.value
+        val protectedSet = apps.asSequence().map { it.pkg }.filter { guard.isProtected(it, protectDefaults) }.toHashSet()
+        val policy = BoostTargets.Policy(
+            self = context.packageName,
+            includeSystem = settings.boostIncludeSystem.value,
+            exceptions = settings.exceptions.value,
+            protected = protectedSet,
+            foreground = FrostAccessibilityService.foreground.value?.takeIf { it != context.packageName } ?: usage?.lastResumed,
+            busy = if (settings.skipMedia.value) usage?.foregroundServices.orEmpty() else emptySet(),
+            running = exact?.keys,
+            usedSince = if (usage != null && hours > 0) now - hours * 3600_000L else null,
+        )
+        BoostTargets.select(apps, policy)
     }
 
     fun availMem(): Long = runCatching {
@@ -357,8 +388,8 @@ class FreezeEngine private constructor(private val context: Context) {
         ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }.totalMem
     }.getOrDefault(-1L)
 
-    /** Drops records of apps that were uninstalled, or force-stopped apps the user has opened since. */
-    fun reconcile() {
+    /** Drops records of apps that were uninstalled, or force-stopped apps the user has opened since (off the main thread). */
+    suspend fun reconcile() = withContext(Dispatchers.IO) {
         data.frozen.retain { r ->
             val st = inspector.state(r.pkg)
             when {
@@ -369,6 +400,7 @@ class FreezeEngine private constructor(private val context: Context) {
             }
         }
         _changes.value++
+        Unit
     }
 
     /** Runs accessibility work that was queued while the screen was locked. */

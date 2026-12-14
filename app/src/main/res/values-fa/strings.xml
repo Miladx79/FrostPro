@@ -532,4 +532,60 @@
         <item quantity="one">%d برنامه فریزشده</item>
         <item quantity="other">%d برنامه فریزشده</item>
     </plurals>
+    <!-- 1.0.1 -->
+    <string name="progress_of">%1$s از %2$s</string>
+    <string name="unit_gb">گیگ</string>
+    <string name="unit_mb">مگ</string>
+    <string name="unit_kb">کیلوبایت</string>
+    <string name="busy_already">فراست‌پرو در حال کار است — صبر کنید تمام شود یا لغوش کنید</string>
+    <string name="work_timed_out">متوقف شد: بیش از حد طول کشید. برنامه‌هایی که انجام شدند متوقف می‌مانند.</string>
+    <string name="ch_progress">پیشرفت کار</string>
+    <string name="ch_progress_desc">بوست یا فریز در حال اجرا را با دکمهٔ لغو نشان می‌دهد</string>
+    <string name="preparing">در حال آماده‌سازی…</string>
+    <string name="blocked_title">گوشی جلوی باز شدن «اطلاعات برنامه» را گرفت</string>
+    <string name="blocked_text">فراست‌پرو نتوانست صفحهٔ «اطلاعات برنامه» را باز کند، پس چیزی متوقف نشد. در شیائومی / ردمی / پوکو اجازهٔ «نمایش پنجره‌های بازشو هنگام اجرا در پس‌زمینه» را بدهید.</string>
+    <string name="fix_it">رفع مشکل</string>
+    <string name="boost_nothing">چیزی برای بوست نیست — هیچ برنامهٔ نصبی در حال اجرا نیست.</string>
+    <string name="boost_confirm_text">این برنامه‌ها یکی‌یکی متوقف می‌شوند. برنامه‌هایی که در پس‌زمینه از آن‌ها استفاده می‌کنید (موسیقی، مسیریابی) و برنامه‌های محافظت‌شده رد می‌شوند.</string>
+    <string name="fix_bg_title">اجازهٔ باز کردن «اطلاعات برنامه»</string>
+    <string name="fix_bg_sub">برای توقف اجباری بدون روت لازم است</string>
+    <string name="fix_bg_why_xiaomi">MIUI / HyperOS شیائومی جلوی باز کردن صفحه‌ها توسط برنامه‌های پس‌زمینه را می‌گیرد — آن‌وقت فراست‌پرو به دکمهٔ «توقف اجباری» نمی‌رسد. مجوزهای زیر را یک بار بدهید.</string>
+    <string name="fix_bg_why">گوشی شما اجازه نداد فراست‌پرو «اطلاعات برنامه» را باز کند. موارد زیر را بررسی کنید و دوباره امتحان کنید.</string>
+    <string name="fix_bg_shizuku_tip">سریع‌تر و بدون هیچ صفحه‌ای: شیزوکو را راه بیندازید (روت لازم نیست). بوست به‌جای حدود ۱ ثانیه برای هر برنامه، یک ثانیه کل کار طول می‌کشد.</string>
+    <string name="fix_bg_try_again">دوباره بوست کن</string>
+    <string name="oem_title">تنظیمات گوشی</string>
+    <string name="oem_step_a11y">سرویس دسترس‌پذیری روشن</string>
+    <string name="oem_step_a11y_body">سرویس فراست‌پرو به‌جای شما «توقف اجباری» را می‌زند.</string>
+    <string name="oem_step_popups">پنجره‌های بازشو در پس‌زمینه</string>
+    <string name="oem_step_popups_body">«سایر مجوزها» ← «نمایش پنجره‌های بازشو هنگام اجرا در پس‌زمینه» و «باز کردن پنجره‌های جدید هنگام اجرا در پس‌زمینه» (اگر بود) را مجاز کنید.</string>
+    <string name="perm_allowed">مجاز</string>
+    <string name="perm_denied">مجاز نیست</string>
+    <string name="perm_unknown">قابل بررسی نیست — لطفاً خودتان ببینید</string>
+    <string name="oem_open_other_perms">باز کردن «سایر مجوزها»</string>
+    <string name="oem_step_autostart">شروع خودکار</string>
+    <string name="oem_step_autostart_body">اجازه دهید فراست‌پرو خودش اجرا شود تا زمان‌بندی‌ها و خودکارسازی کار کنند.</string>
+    <string name="oem_open_autostart">باز کردن «شروع خودکار»</string>
+    <string name="oem_step_battery">باتری: بدون محدودیت</string>
+    <string name="oem_step_battery_body">اجازه دهید فراست‌پرو در پس‌زمینه کار کند (بهینه‌سازی باتری خاموش).</string>
+    <string name="oem_step_battery_body_xiaomi">اطلاعات برنامه ← صرفه‌جویی باتری ← «بدون محدودیت».</string>
+    <string name="oem_open_battery">باز کردن تنظیمات باتری</string>
+    <string name="oem_step_lock">قفل فراست‌پرو در برنامه‌های اخیر</string>
+    <string name="oem_step_lock_body">صفحهٔ برنامه‌های اخیر را باز کنید، فراست‌پرو را نگه دارید و قفل را بزنید تا گوشی آن را نبندد.</string>
+    <string name="popups_denied_home">بوست به یک مجوز شیائومی نیاز دارد: «نمایش پنجره‌های بازشو هنگام اجرا در پس‌زمینه».</string>
+    <string name="boost_targets">بوست چه چیزی را متوقف کند</string>
+    <string name="boost_targets_sub">پیش‌فرض: برنامه‌هایی که خودتان نصب کرده‌اید و الان در حال اجرا هستند</string>
+    <string name="boost_skip_busy">رد کردن برنامه‌هایی که در پس‌زمینه کار می‌کنند</string>
+    <string name="boost_skip_busy_sub">موسیقی، مسیریابی، تماس — برنامه‌های دارای سرویس پیش‌زمینه (نیاز به دسترسی آمار استفاده)</string>
+    <string name="boost_recent">بدون شیزوکو / روت: برنامه‌های استفاده‌شده در</string>
+    <string name="boost_recent_all">همه</string>
+    <string name="boost_recent_sub">اندروید بدون شیزوکو یا روت فرایندهای برنامه‌های دیگر را نشان نمی‌دهد؛ برای همین بوست از سابقهٔ استفاده (دسترسی آمار استفاده) می‌فهمد چه چیزی احتمالاً در حال اجراست.</string>
+    <string name="hours_short"> ساعت</string>
+    <plurals name="boost_confirm_title">
+        <item quantity="one">بوست %s برنامه؟</item>
+        <item quantity="other">بوست %s برنامه؟</item>
+    </plurals>
+    <plurals name="result_cancelled">
+        <item quantity="one">%d لغو شد</item>
+        <item quantity="other">%d لغو شد</item>
+    </plurals>
 </resources>

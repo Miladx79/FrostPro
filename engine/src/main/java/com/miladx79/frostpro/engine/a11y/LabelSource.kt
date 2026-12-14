@@ -40,20 +40,21 @@ object LabelSource {
     private val SOURCE_PACKAGES = listOf(
         "com.android.settings",
         "com.miui.securitycenter",       // MIUI / HyperOS app details
+        "com.xiaomi.misettings",
         "com.coloros.safecenter", "com.oplus.safecenter", // ColorOS / OxygenOS
         "com.samsung.android.settings",
         "com.android.permissioncontroller",
     )
 
-    private val FORCE_STOP_KEYS = listOf("force_stop", "force_stop_button", "app_manager_force_stop", "am_force_stop", "force_close", "common_force_stop")
-    private val CONFIRM_KEYS = listOf("dlg_ok", "okay", "ok", "app_manager_dlg_ok", "dialog_ok", "yes", "confirm")
+    private val FORCE_STOP_KEYS = listOf("force_stop", "force_stop_button", "app_manager_force_stop", "am_force_stop", "force_close", "common_force_stop", "app_manager_force_stop_text", "force_stop_app")
+    private val CONFIRM_KEYS = listOf("dlg_ok", "okay", "ok", "app_manager_dlg_ok", "dialog_ok", "yes", "confirm", "ok_button", "button_ok", "app_manager_force_stop_ok")
     private val TITLE_KEYS = listOf("force_stop_dlg_title", "app_manager_force_stop_dlg_title", "force_stop_dialog_title")
     private val DANGER_KEYS = listOf("uninstall_text", "disable_text", "uninstall_all_users_text", "clear_user_data_text", "archive", "app_archive_button", "uninstall")
 
     /** FrostPro's own fallback words (several languages). */
     private val BUILTIN_FORCE_STOP = listOf(
         "Force stop", "Force Stop", "FORCE STOP", "Force close", "Stop",
-        "توقف اجباری", "اجبار به توقف", "متوقف کردن اجباری", "فرض الإيقاف", "إيقاف إجباري",
+        "توقف اجباری", "اجبار به توقف", "متوقف کردن اجباری", "توقف اجباری برنامه", "بستن اجباری", "خروج اجباری", "توقف اجبارى", "فرض الإيقاف", "إيقاف إجباري",
         "Forzar detención", "Forzar cierre", "Stopp erzwingen", "Beenden erzwingen", "Forcer l'arrêt", "Forcer l’arrêt",
         "Forçar parada", "Forçar paragem", "Forza arresto", "Termina", "Arresto forzato", "Paksa berhenti", "Hentikan paksa",
         "Остановить", "Принудительно остановить", "Зупинити", "Durmaya zorla", "Zorla durdur", "Wymuś zatrzymanie",
@@ -61,11 +62,11 @@ object LabelSource {
         "强行停止", "强制停止", "结束运行", "強制停止", "強制終了", "강제 중지", "बलपूर्वक रोकें", "Buộc dừng", "บังคับหยุด",
     )
     private val BUILTIN_CONFIRM = listOf(
-        "OK", "Ok", "Okay", "Yes", "Confirm", "تأیید", "باشه", "تایید", "بله", "حسناً", "موافق", "Aceptar", "Sí",
+        "OK", "Ok", "Okay", "Yes", "Confirm", "تأیید", "باشه", "تایید", "بله", "قبول", "متوقف شود", "حسناً", "موافق", "Aceptar", "Sí",
         "Bestätigen", "Ja", "Valider", "Oui", "Confirmar", "Sim", "Conferma", "Sì", "Oke", "Ya", "ОК", "Да", "Tamam", "Evet",
         "确定", "確定", "확인", "ठीक है", "Đồng ý", "ตกลง",
     )
-    private val BUILTIN_TITLE = listOf("Force stop?", "Force stop", "توقف اجباری؟", "اجبار به توقف؟", "強行停止？", "强行停止？")
+    private val BUILTIN_TITLE = listOf("Force stop?", "Force stop", "Force stop app?", "توقف اجباری؟", "اجبار به توقف؟", "توقف اجباری برنامه؟", "強行停止？", "强行停止？")
     private val BUILTIN_DANGER = listOf(
         "Uninstall", "Disable", "Archive", "Clear data", "Clear storage", "Uninstall updates",
         "حذف نصب", "غیرفعال کردن", "غیرفعال", "بایگانی", "پاک کردن داده", "حذف", "卸载", "停用", "Desinstalar", "Deinstallieren", "Désinstaller",

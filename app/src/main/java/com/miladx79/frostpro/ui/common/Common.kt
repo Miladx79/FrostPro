@@ -263,13 +263,13 @@ fun levelColor(l: Level): Color = when (l) {
 fun ember(): Color = LocalFrostExtras.current.ember
 
 /** Formats KB as "123 MB". */
-fun kbText(context: android.content.Context, kb: Long): String = android.text.format.Formatter.formatShortFileSize(context, kb * 1024)
+fun kbText(context: android.content.Context, kb: Long): String = AppLocale.size(context, kb * 1024)
 
 /** Locale-aware number (Persian digits in Persian). */
-fun num(n: Number): String = java.text.NumberFormat.getInstance().format(n)
+fun num(n: Number): String = AppLocale.num(n)
 
 /** Locale-aware percentage ("42%" / "۴۲٪"). */
-fun pct(n: Int): String = num(n) + if (java.util.Locale.getDefault().language == "fa") "٪" else "%"
+fun pct(n: Int): String = num(n) + if (AppLocale.isPersian()) "٪" else "%"
 
 
 /** Amber text/icon colour for "active" pills that stays readable in both themes. */
@@ -282,7 +282,7 @@ fun greenInk(): Color = if (com.miladx79.frostpro.ui.theme.LocalFrostExtras.curr
 
 /** Date (and optionally time) in the user's calendar: Solar Hijri (Jalali) when the app is in Persian. */
 fun localDate(ms: Long, withTime: Boolean = false, dateStyle: Int = android.icu.text.DateFormat.MEDIUM): String {
-    val loc = java.util.Locale.getDefault()
+    val loc = AppLocale.get()
     val uloc = if (loc.language == "fa") android.icu.util.ULocale("fa_IR@calendar=persian") else android.icu.util.ULocale.forLocale(loc)
     val f = if (withTime) android.icu.text.DateFormat.getDateTimeInstance(dateStyle, android.icu.text.DateFormat.SHORT, uloc)
         else android.icu.text.DateFormat.getDateInstance(dateStyle, uloc)

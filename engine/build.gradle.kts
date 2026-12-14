@@ -19,4 +19,8 @@ dependencies {
     api("io.github.iamr0s:Dhizuku-API:2.8.0")
     // AndroidHiddenApiBypass (Apache-2.0)
     implementation("org.lsposed.hiddenapibypass:hiddenapibypass:6.1")
+
+    // Unit tests (pure logic: Boost target selection, per-app timeout / retry)
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 }

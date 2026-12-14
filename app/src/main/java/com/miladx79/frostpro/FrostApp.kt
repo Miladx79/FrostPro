@@ -33,6 +33,7 @@ class FrostApp : Application(), androidx.work.Configuration.Provider {
         if (proc != null && proc != packageName) return
 
         CrashLog.install(this)
+        com.miladx79.frostpro.ui.common.AppLocale.set(resources.configuration)
         FreezeEngine.init(this, BuildConfig.VERSION_CODE)
         // Persian is the default when the phone is in Persian (AppCompat follows the system until the user picks).
         val prefs = getSharedPreferences("boot", MODE_PRIVATE)
@@ -48,6 +49,11 @@ class FrostApp : Application(), androidx.work.Configuration.Provider {
         }
         Automation.sync(this)
         apps.start()
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        com.miladx79.frostpro.ui.common.AppLocale.set(resources.configuration)
     }
 
     companion object {

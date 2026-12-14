@@ -9,6 +9,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import com.miladx79.frostpro.FrostApp
 import com.miladx79.frostpro.R
 import com.miladx79.frostpro.core.Actions
+import com.miladx79.frostpro.core.WorkService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.miladx79.frostpro.engine.BackendId
 import com.miladx79.frostpro.engine.Level
 import com.miladx79.frostpro.engine.OpResult
@@ -41,6 +44,8 @@ sealed interface Route {
     data object Diagnostics : Route
     data object Onboarding : Route
     data object Licenses : Route
+    /** Guided fix when the phone blocks App info from the background (Xiaomi pop-up permission etc.). */
+    data object FixBackground : Route
 }
 
 /** A short result shown floating at the top. */
@@ -78,6 +83,12 @@ class FrostUi(val app: FrostApp, val scope: CoroutineScope, private val context:
                 icon = R.drawable.ms_warning, actionLabel = context.getString(R.string.set_up), action = { push(Route.Backends) }))
             return
         }
+        if (r.failed.any { it.error == com.miladx79.frostpro.engine.RunControl.LAUNCH_BLOCKED }) {
+            show(Banner(context.getString(R.string.blocked_title), context.getString(R.string.blocked_text), error = true, icon = R.drawable.ms_warning,
+                actionLabel = context.getString(R.string.fix_it), action = { push(Route.FixBackground) }))
+            scope.launch { runCatching { FrostWidget.updateAll(context) } }
+            return
+        }
         val firstError = r.failed.firstOrNull()?.error
         val msg = Actions.summary(context, r) + if (firstError != null && r.done.isEmpty()) "\n$firstError" else ""
         show(Banner(title, msg, error = r.done.isEmpty() && r.failed.isNotEmpty(), icon = if (r.failed.isEmpty()) R.drawable.ms_task_alt else R.drawable.ms_warning,
@@ -102,10 +113,34 @@ class FrostUi(val app: FrostApp, val scope: CoroutineScope, private val context:
         }
     }
 
+    /** Targets waiting for the user's OK in the Boost dialog. */
+    var boostConfirm by mutableStateOf<List<String>?>(null)
+
+    /** Boost: count the targets (off the main thread), show the count, then run in [WorkService]. */
     fun boost() {
+        if (app.engine.busy) return
         scope.launch {
-            val r = app.engine.boost(Source.BOOST)
-            report(context.getString(R.string.notif_boost_title), r)
+            val targets = withContext(Dispatchers.Default) { runCatching { app.engine.boostTargets() }.getOrDefault(emptyList()) }
+            if (targets.isEmpty()) {
+                show(Banner(context.getString(R.string.notif_boost_title), context.getString(R.string.boost_nothing), icon = R.drawable.ms_task_alt))
+                return@launch
+            }
+            boostConfirm = targets
+        }
+    }
+
+    fun startBoost(targets: List<String>) {
+        boostConfirm = null
+        WorkService.confirmedTargets = targets
+        WorkService.start(context, WorkService.BOOST, Source.BOOST)
+    }
+
+    /** Results of jobs run by [WorkService] while the app is on screen. */
+    suspend fun listenForResults() {
+        WorkService.finished.collect { f ->
+            val r = f.report
+            if (r == null) show(Banner(f.title, context.getString(R.string.work_timed_out), error = true, icon = R.drawable.ms_warning))
+            else report(f.title, r)
         }
     }
 
@@ -115,7 +150,8 @@ class FrostUi(val app: FrostApp, val scope: CoroutineScope, private val context:
             show(Banner(context.getString(R.string.frost_list_empty_title), context.getString(R.string.frost_list_empty_text), icon = R.drawable.ms_checklist))
             return
         }
-        scope.launch { report(context.getString(R.string.notif_freeze_list_title), app.engine.freezeList(Source.USER)) }
+        if (app.engine.busy) return
+        WorkService.start(context, WorkService.FREEZE_LIST, Source.USER)
     }
 
     fun unfreezeAll() {

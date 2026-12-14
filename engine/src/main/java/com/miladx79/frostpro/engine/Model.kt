@@ -84,3 +84,21 @@ data class Progress(
 
 /** Who started an operation (stored in records and history). */
 enum class Source(val key: String) { USER("user"), AUTO("auto"), SCHEDULE("schedule"), BOOST("boost"), TILE("tile"), WIDGET("widget"), SHORTCUT("shortcut"), API("api"), NOTIFICATION("notification") }
+
+/**
+ * Cooperative cancel for the batch that is running (one at a time — the engine holds a mutex).
+ * Set by the Cancel button on the accessibility cover, the progress notification and the in-app progress card;
+ * every backend checks it between apps.
+ */
+object RunControl {
+    private val flag = java.util.concurrent.atomic.AtomicBoolean(false)
+    val cancelled: Boolean get() = flag.get()
+    fun cancel() = flag.set(true)
+    internal fun reset() = flag.set(false)
+
+    /** Error strings shared by the backends and the engine. */
+    const val CANCELLED = "cancelled"
+    const val TIMEOUT = "timed out"
+    /** Android / the ROM refused to open App info from the background (MIUI "pop-up windows while in background"). */
+    const val LAUNCH_BLOCKED = "app info blocked"
+}

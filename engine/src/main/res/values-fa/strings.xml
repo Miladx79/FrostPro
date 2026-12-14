@@ -10,4 +10,5 @@
     <string name="a11y_overlay_hint">لطفاً چند لحظه به صفحه دست نزنید</string>
     <string name="a11y_overlay_cancel">لغو</string>
     <string name="a11y_overlay_cancelling">پس از این برنامه متوقف می‌شود…</string>
+    <string name="a11y_overlay_count_text">%1$s از %2$s</string>
 </resources>

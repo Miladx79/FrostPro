@@ -25,8 +25,8 @@ object Actions {
     const val LAUNCH = "com.miladx79.frostpro.LAUNCH"
     const val FREEZE_GROUP = "com.miladx79.frostpro.FREEZE_GROUP"
 
-    suspend fun boost(context: Context, source: Source, toast: Boolean = true): Report {
-        val r = context.engine.boost(source)
+    suspend fun boost(context: Context, source: Source, toast: Boolean = true, targets: List<String>? = null): Report {
+        val r = context.engine.boost(source, targets)
         after(context, r, context.getString(R.string.notif_boost_title), toast)
         return r
     }
@@ -75,7 +75,9 @@ object Actions {
             r.failed.isEmpty() -> context.resources.getQuantityString(R.plurals.result_done, r.done.size, r.done.size)
             else -> context.getString(R.string.result_partial, r.done.size, r.failed.size)
         }
-        return if (r.freedBytes > 0) base + " · " + context.getString(R.string.freed_ram, android.text.format.Formatter.formatShortFileSize(context, r.freedBytes)) else base
+        val cancelled = r.skipped.count { it.reason == com.miladx79.frostpro.engine.SkipReason.CANCELLED }
+        val withCancel = if (cancelled > 0) base + " · " + context.resources.getQuantityString(R.plurals.result_cancelled, cancelled, cancelled) else base
+        return if (r.freedBytes > 0) withCancel + " · " + context.getString(R.string.freed_ram, com.miladx79.frostpro.ui.common.AppLocale.size(context, r.freedBytes)) else withCancel
     }
 }
 
@@ -87,13 +89,14 @@ class ActionActivity : Activity() {
         val ctx = applicationContext
         val action = intent?.action
         val pkg = intent?.getStringExtra("pkg")
-        app.scope.launch {
-            when (action) {
-                Actions.BOOST -> Actions.boost(ctx, Source.SHORTCUT)
-                Actions.FREEZE_LIST -> Actions.freezeList(ctx, Source.SHORTCUT)
-                Actions.UNFREEZE_ALL -> Actions.unfreezeAll(ctx, Source.SHORTCUT)
-                Actions.FREEZE_GROUP -> intent?.getStringExtra("group")?.let { Actions.freezeGroup(ctx, it, Source.SHORTCUT) }
-                Actions.LAUNCH -> if (pkg != null && !app.engine.unfreezeAndLaunch(pkg, Source.SHORTCUT)) {
+        when (action) {
+            // Long jobs go to the foreground service (progress + Cancel in the notification).
+            Actions.BOOST -> WorkService.start(ctx, WorkService.BOOST, Source.SHORTCUT)
+            Actions.FREEZE_LIST -> WorkService.start(ctx, WorkService.FREEZE_LIST, Source.SHORTCUT)
+            Actions.UNFREEZE_ALL -> WorkService.start(ctx, WorkService.UNFREEZE_ALL, Source.SHORTCUT)
+            Actions.FREEZE_GROUP -> intent?.getStringExtra("group")?.let { WorkService.start(ctx, WorkService.FREEZE_GROUP, Source.SHORTCUT, it) }
+            Actions.LAUNCH -> app.scope.launch {
+                if (pkg != null && !app.engine.unfreezeAndLaunch(pkg, Source.SHORTCUT)) {
                     withContext(Dispatchers.Main) { Toast.makeText(ctx, R.string.launch_failed, Toast.LENGTH_LONG).show() }
                 }
             }
@@ -104,26 +107,25 @@ class ActionActivity : Activity() {
     }
 }
 
+/**
+ * Quick notification actions only. Anything that can take more than a moment is handed to [WorkService] at once:
+ * holding goAsync() for a whole accessibility run was the 1.0.0 "isn't responding" dialog.
+ */
 class NotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = FrostApp.from(context)
         val pkg = intent.getStringExtra("pkg")
-        val done = goAsync()
-        app.scope.launch {
-            try {
-                when (intent.action) {
-                    BOOST -> Actions.boost(context, Source.NOTIFICATION)
-                    FREEZE_LIST -> Actions.freezeList(context, Source.NOTIFICATION)
-                    ADD_TO_LIST -> pkg?.let {
-                        app.data.settings.toggleIn(app.data.settings.frostList, it, true)
-                        Notifications.cancelNewApp(context, it)
-                    }
-                    FREEZE_ONE -> pkg?.let {
-                        Notifications.cancelNewApp(context, it)
-                        app.engine.freeze(listOf(it), null, Source.NOTIFICATION)
-                    }
-                }
-            } finally { done.finish() }
+        when (intent.action) {
+            BOOST -> WorkService.start(context, WorkService.BOOST, Source.NOTIFICATION)
+            FREEZE_LIST -> WorkService.start(context, WorkService.FREEZE_LIST, Source.NOTIFICATION)
+            FREEZE_ONE -> pkg?.let {
+                Notifications.cancelNewApp(context, it)
+                WorkService.start(context, WorkService.FREEZE_ONE, Source.NOTIFICATION, it)
+            }
+            ADD_TO_LIST -> pkg?.let {
+                app.data.settings.toggleIn(app.data.settings.frostList, it, true)
+                Notifications.cancelNewApp(context, it)
+            }
         }
     }
 
@@ -175,21 +177,25 @@ class ApiReceiver : BroadcastReceiver() {
         val pkgs = (intent.getStringExtra("pkgs")?.split(',') ?: listOfNotNull(intent.getStringExtra("pkg"))).map { it.trim() }.filter { it.isNotEmpty() }
         val level = intent.getStringExtra("level")?.let { Level.of(it) }
         val group = intent.getStringExtra("group")
-        val done = goAsync()
-        app.scope.launch {
-            try {
-                when (intent.action?.substringAfterLast('.')) {
-                    "FREEZE" -> app.engine.freeze(pkgs, level, Source.API)
-                    "UNFREEZE" -> app.engine.unfreeze(pkgs, Source.API)
-                    "TOGGLE" -> pkgs.forEach { app.engine.toggle(it, Source.API) }
-                    "BOOST" -> Actions.boost(context, Source.API, toast = false)
-                    "FREEZE_LIST" -> Actions.freezeList(context, Source.API, toast = false)
-                    "FREEZE_GROUP" -> group?.let { Actions.freezeGroup(context, it, Source.API) }
-                    "UNFREEZE_GROUP" -> group?.let { Actions.freezeGroup(context, it, Source.API, freeze = false) }
-                    "UNFREEZE_ALL" -> Actions.unfreezeAll(context, Source.API, toast = false)
+        val api = Source.API
+        when (intent.action?.substringAfterLast('.')) {
+            // Possibly long: foreground service (falls back to the app process when Android refuses).
+            "BOOST" -> WorkService.start(context, WorkService.BOOST, api)
+            "FREEZE_LIST" -> WorkService.start(context, WorkService.FREEZE_LIST, api)
+            "UNFREEZE_ALL" -> WorkService.start(context, WorkService.UNFREEZE_ALL, api)
+            "FREEZE_GROUP" -> group?.let { WorkService.start(context, WorkService.FREEZE_GROUP, api, it) }
+            // Short: run in the app scope without holding the broadcast.
+            else -> app.scope.launch {
+                runCatching {
+                    when (intent.action?.substringAfterLast('.')) {
+                        "FREEZE" -> app.engine.freeze(pkgs, level, api)
+                        "UNFREEZE" -> app.engine.unfreeze(pkgs, api)
+                        "TOGGLE" -> pkgs.forEach { app.engine.toggle(it, api) }
+                        "UNFREEZE_GROUP" -> group?.let { Actions.freezeGroup(context, it, api, freeze = false, toast = false) }
+                    }
                 }
                 runCatching { FrostWidget.updateAll(context) }
-            } finally { done.finish() }
+            }
         }
     }
 

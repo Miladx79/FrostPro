@@ -191,7 +191,7 @@ fun ScheduleEditScreen(id: String?) {
                 Spacer(Modifier.height(8.dp))
                 val names = listOf(R.string.day_mon_s, R.string.day_tue_s, R.string.day_wed_s, R.string.day_thu_s, R.string.day_fri_s, R.string.day_sat_s, R.string.day_sun_s).map { stringResource(it) }
                 // Persian calendars start the week on Saturday
-                val order = if (java.util.Locale.getDefault().language == "fa") listOf(5, 6, 0, 1, 2, 3, 4) else (0..6).toList()
+                val order = if (com.miladx79.frostpro.ui.common.AppLocale.isPersian()) listOf(5, 6, 0, 1, 2, 3, 4) else (0..6).toList()
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     order.forEach { i ->
                         val on = days and (1 shl i) != 0

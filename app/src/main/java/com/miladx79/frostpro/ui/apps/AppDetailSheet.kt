@@ -100,7 +100,7 @@ fun AppDetailSheet(pkg: String, onDismiss: () -> Unit) {
                     Text(a?.label ?: pkg, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     LtrText(pkg)
                     if (a != null) LtrText(listOfNotNull(a.version.takeIf { it.isNotBlank() }, "SDK ${a.targetSdk}",
-                        android.text.format.Formatter.formatShortFileSize(ctx, a.sizeBytes)).joinToString(" · "))
+                        com.miladx79.frostpro.ui.common.AppLocale.size(ctx, a.sizeBytes)).joinToString(" · "))
                 }
             }
             Spacer(Modifier.height(14.dp))

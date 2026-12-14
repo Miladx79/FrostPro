@@ -532,4 +532,60 @@
         <item quantity="one">%d app frozen</item>
         <item quantity="other">%d apps frozen</item>
     </plurals>
+    <!-- 1.0.1 -->
+    <string name="progress_of">%1$s of %2$s</string>
+    <string name="unit_gb">GB</string>
+    <string name="unit_mb">MB</string>
+    <string name="unit_kb">KB</string>
+    <string name="busy_already">FrostPro is already working — wait for it to finish or cancel it</string>
+    <string name="work_timed_out">Stopped: it took too long. The apps already done stay stopped.</string>
+    <string name="ch_progress">Progress</string>
+    <string name="ch_progress_desc">Shows a running Boost / freeze with a Cancel button</string>
+    <string name="preparing">Preparing…</string>
+    <string name="blocked_title">Your phone blocked App info</string>
+    <string name="blocked_text">FrostPro could not open App info, so nothing was stopped. On Xiaomi / Redmi / POCO allow “Display pop-up windows while running in the background”.</string>
+    <string name="fix_it">Fix</string>
+    <string name="boost_nothing">Nothing to boost — no user apps are running.</string>
+    <string name="boost_confirm_text">These apps are stopped one by one. Apps you use in the background (music, navigation) and protected apps are skipped.</string>
+    <string name="fix_bg_title">Let FrostPro open App info</string>
+    <string name="fix_bg_sub">Needed for force-stop without root</string>
+    <string name="fix_bg_why_xiaomi">Xiaomi’s MIUI / HyperOS blocks apps from opening screens while they are in the background — FrostPro then cannot reach the Force stop button. Allow the permissions below once.</string>
+    <string name="fix_bg_why">Your phone stopped FrostPro from opening App info. Check the items below, then try again.</string>
+    <string name="fix_bg_shizuku_tip">Faster, with no screens at all: set up Shizuku (no root needed). Boost then takes a second instead of ~1 s per app.</string>
+    <string name="fix_bg_try_again">Try Boost again</string>
+    <string name="oem_title">Phone setup</string>
+    <string name="oem_step_a11y">Accessibility service on</string>
+    <string name="oem_step_a11y_body">FrostPro’s service presses Force stop for you.</string>
+    <string name="oem_step_popups">Pop-ups while in the background</string>
+    <string name="oem_step_popups_body">Other permissions → allow “Display pop-up windows while running in the background” and “Open new windows while running in the background” (if shown).</string>
+    <string name="perm_allowed">Allowed</string>
+    <string name="perm_denied">Not allowed</string>
+    <string name="perm_unknown">Can’t check — please look</string>
+    <string name="oem_open_other_perms">Open Other permissions</string>
+    <string name="oem_step_autostart">Autostart</string>
+    <string name="oem_step_autostart_body">Allow FrostPro to start by itself, so schedules and automation keep working.</string>
+    <string name="oem_open_autostart">Open Autostart</string>
+    <string name="oem_step_battery">Battery: no restrictions</string>
+    <string name="oem_step_battery_body">Let FrostPro run in the background (battery optimisation off).</string>
+    <string name="oem_step_battery_body_xiaomi">App info → Battery saver → “No restrictions”.</string>
+    <string name="oem_open_battery">Open battery settings</string>
+    <string name="oem_step_lock">Lock FrostPro in Recents</string>
+    <string name="oem_step_lock_body">Open Recents, long-press FrostPro and tap the lock, so the phone does not close it.</string>
+    <string name="popups_denied_home">Boost needs one Xiaomi permission: “Display pop-up windows while running in the background”.</string>
+    <string name="boost_targets">What Boost stops</string>
+    <string name="boost_targets_sub">By default: apps you installed that are running now</string>
+    <string name="boost_skip_busy">Skip apps working in the background</string>
+    <string name="boost_skip_busy_sub">Music, navigation, calls — apps with a running foreground service (needs Usage access)</string>
+    <string name="boost_recent">Without Shizuku / root: apps used in the last</string>
+    <string name="boost_recent_all">Any</string>
+    <string name="boost_recent_sub">Android does not show other apps’ processes without Shizuku or root, so Boost uses recent use (Usage access) to find what is likely running.</string>
+    <string name="hours_short"> h</string>
+    <plurals name="boost_confirm_title">
+        <item quantity="one">Boost %s app?</item>
+        <item quantity="other">Boost %s apps?</item>
+    </plurals>
+    <plurals name="result_cancelled">
+        <item quantity="one">%d cancelled</item>
+        <item quantity="other">%d cancelled</item>
+    </plurals>
 </resources>

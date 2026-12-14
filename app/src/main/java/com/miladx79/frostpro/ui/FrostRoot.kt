@@ -107,6 +107,7 @@ fun FrostRoot(ui: FrostUi, openRequest: String?, onOpenConsumed: () -> Unit) {
         when {
             req == "frozen" -> ui.tab = MainTab.FROZEN
             req == "history" -> ui.push(Route.History)
+            req == "fix_background" -> ui.push(Route.FixBackground)
             req == "updates" -> { ui.tab = MainTab.SETTINGS; com.miladx79.frostpro.ui.settings.SettingsNav.request.value = "updates" }
             req.startsWith("app:") -> { ui.tab = MainTab.APPS; ui.detail = req.removePrefix("app:") }
         }
@@ -185,10 +186,13 @@ fun FrostRoot(ui: FrostUi, openRequest: String?, onOpenConsumed: () -> Unit) {
                     Route.Diagnostics -> DiagnosticsScreen()
                     Route.Onboarding -> OnboardingScreen(onDone = { ui.pop() })
                     Route.Licenses -> LicensesScreen()
+                    Route.FixBackground -> com.miladx79.frostpro.ui.setup.FixBackgroundScreen()
                 }
             }
             ProgressCard(Modifier.align(Alignment.BottomCenter))
             BannerHost(Modifier.align(Alignment.TopCenter))
+            ui.boostConfirm?.let { targets -> BoostConfirmDialog(targets, onStart = { ui.startBoost(targets) }, onDismiss = { ui.boostConfirm = null }) }
+            LaunchedEffect(Unit) { ui.listenForResults() }
             ui.detail?.let { pkg -> AppDetailSheet(pkg, onDismiss = { ui.detail = null }) }
         }
     }
@@ -301,12 +305,19 @@ private fun ProgressCard(modifier: Modifier) {
                     }
                     Text(stringResource(verb), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.inverseOnSurface)
                     Text(
-                        listOfNotNull(cur.label, cur.backend?.let { stringResource(backendTitle(it)) }).joinToString(" · "),
+                        com.miladx79.frostpro.ui.kit.TextBidi.join(listOfNotNull(cur.label, cur.backend?.let { stringResource(backendTitle(it)) }), com.miladx79.frostpro.ui.common.AppLocale.isRtl()),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.75f),
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text("${com.miladx79.frostpro.ui.common.num((cur.index + 1).coerceAtMost(cur.total))}/${com.miladx79.frostpro.ui.common.num(cur.total)}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.inverseOnSurface)
+                Text(
+                    stringResource(R.string.progress_of, com.miladx79.frostpro.ui.common.num((cur.index + 1).coerceAtMost(cur.total)), com.miladx79.frostpro.ui.common.num(cur.total)),
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.inverseOnSurface,
+                )
+                Spacer(Modifier.width(6.dp))
+                androidx.compose.material3.IconButton(onClick = { app.engine.cancel() }) {
+                    Icon(painterResource(R.drawable.ms_close), stringResource(R.string.cancel), tint = MaterialTheme.colorScheme.inverseOnSurface)
+                }
             }
         }
     }
@@ -346,4 +357,31 @@ private fun BannerHost(modifier: Modifier) {
             }
         }
     }
+}
+
+
+/** Boost shows how many apps it will stop before it starts. */
+@Composable
+private fun BoostConfirmDialog(targets: List<String>, onStart: () -> Unit, onDismiss: () -> Unit) {
+    val app = LocalApp.current
+    val labels = remember(targets) { targets.take(6).map { app.engine.inspector.label(it) } }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(painterResource(R.drawable.ms_rocket_launch), null) },
+        title = { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.boost_confirm_title, targets.size, com.miladx79.frostpro.ui.common.num(targets.size))) },
+        text = {
+            Column {
+                Text(stringResource(R.string.boost_confirm_text), style = MaterialTheme.typography.bodyMedium)
+                if (labels.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        com.miladx79.frostpro.ui.kit.TextBidi.join(labels + if (targets.size > labels.size) listOf("…") else emptyList(), com.miladx79.frostpro.ui.common.AppLocale.isRtl(), "، ".takeIf { com.miladx79.frostpro.ui.common.AppLocale.isPersian() } ?: ", "),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3,
+                    )
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.Button(onClick = onStart) { Text(stringResource(R.string.action_boost)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }

@@ -71,8 +71,12 @@ class FrostSettings(context: Context) {
     val a11ySpeed = str("a11ySpeed", "normal")
     /** After an accessibility batch: "back" (return to FrostPro) / "home". */
     val a11yFinish = str("a11yFinish", "back")
-    /** Skip force-stopping apps that are playing audio. */
+    /** Boost: skip apps busy in the background (a running foreground service: music, navigation, calls). */
     val skipMedia = bool("skipMedia", true)
+    /** Boost: also stop pre-installed (system) apps. Off by default (1.0.1; 1.0.0 reused the app-list switch). */
+    val boostIncludeSystem = bool("boostIncludeSystem", false)
+    /** Boost without Shizuku/root: only apps used in the last N hours (0 = every app not in the stopped state). */
+    val boostRecentHours = int("boostRecentHours", 12)
     /** Protect default launcher, keyboard, dialer, SMS and alarm apps. */
     val protectDefaults = bool("protectDefaults", true)
 
