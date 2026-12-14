@@ -79,7 +79,13 @@ class AppsRepository(private val context: Context, private val scope: CoroutineS
             addDataScheme("package")
         }
         ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
-            override fun onReceive(c: Context?, i: Intent?) { refresh(debounceMs = 600) }
+            override fun onReceive(c: Context?, i: Intent?) {
+                refresh(debounceMs = 600)
+                // Manifest receivers no longer get PACKAGE_ADDED on Android 8+; handle new installs while running.
+                if (i?.action == Intent.ACTION_PACKAGE_ADDED && !i.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
+                    runCatching { PackageReceiver().onReceive(context, i) }
+                }
+            }
         }, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         scope.launch { engine.changes.collect { refresh(debounceMs = 150) } }
         refresh()

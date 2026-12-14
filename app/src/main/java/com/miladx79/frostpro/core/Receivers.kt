@@ -65,8 +65,10 @@ object Actions {
     }
 
     fun summary(context: Context, r: Report): String {
+        val queued = r.skipped.count { it.reason == com.miladx79.frostpro.engine.SkipReason.QUEUED }
         val base = when {
-            r.results.isEmpty() -> context.getString(R.string.result_nothing)
+            r.done.isEmpty() && r.failed.isEmpty() && queued > 0 -> context.resources.getQuantityString(R.plurals.result_queued, queued, queued)
+            r.results.isEmpty() || (r.done.isEmpty() && r.failed.isEmpty()) -> context.getString(R.string.result_nothing)
             r.failed.isEmpty() -> context.resources.getQuantityString(R.plurals.result_done, r.done.size, r.done.size)
             else -> context.getString(R.string.result_partial, r.done.size, r.failed.size)
         }

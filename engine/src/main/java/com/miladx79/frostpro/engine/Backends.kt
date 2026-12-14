@@ -188,11 +188,29 @@ class AccessibilityBackend(private val context: Context, private val inspector: 
         val svc = FrostAccessibilityService.instance ?: return pkgs.associateWith { "accessibility service is off" }
         if (!ScreenState.usable(context)) return pkgs.associateWith { SCREEN_LOCKED }
         val s = settings()
-        return svc.forceStop(pkgs, inspector, overlay = s.a11yOverlay.value, speed = s.a11ySpeed.value, finish = s.a11yFinish.value, onEach = onEach)
+        // Never drive Settings against System UI, the launcher, the keyboard or FrostPro itself (breaks navigation).
+        val never = neverTouch()
+        val (skip, run) = pkgs.partition { it in never }
+        val out = if (run.isEmpty()) emptyMap() else
+            svc.forceStop(run, inspector, overlay = s.a11yOverlay.value, speed = s.a11ySpeed.value, finish = s.a11yFinish.value, onEach = onEach)
+        return out + skip.associateWith { "not touched by accessibility (system UI / launcher / keyboard)" }
     }
 
     override suspend fun undo(method: Method, pkgs: List<String>): Map<String, String?> =
         pkgs.associateWith { if (method == Method.FORCE_STOP) null else "unsupported" }
+
+    private fun neverTouch(): Set<String> {
+        val s = hashSetOf(context.packageName, "com.android.systemui", "com.android.settings", "android")
+        runCatching {
+            val home = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME)
+            context.packageManager.resolveActivity(home, 0)?.activityInfo?.packageName?.let(s::add)
+        }
+        runCatching {
+            android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)
+                ?.substringBefore('/')?.let(s::add)
+        }
+        return s
+    }
 
     companion object { const val SCREEN_LOCKED = "screen locked" }
 }

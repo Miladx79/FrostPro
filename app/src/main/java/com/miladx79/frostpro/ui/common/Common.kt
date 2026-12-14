@@ -178,7 +178,7 @@ fun FrostChip(text: String, selected: Boolean, onClick: () -> Unit, icon: Int? =
         if (count != null) {
             Spacer(Modifier.width(6.dp))
             Box(Modifier.clip(CircleShape).background(fg.copy(alpha = 0.18f)).padding(horizontal = 6.dp, vertical = 1.dp)) {
-                Text(count.toString(), style = MaterialTheme.typography.labelSmall, color = fg)
+                Text(num(count), style = MaterialTheme.typography.labelSmall, color = fg)
             }
         }
     }
@@ -264,3 +264,9 @@ fun ember(): Color = LocalFrostExtras.current.ember
 
 /** Formats KB as "123 MB". */
 fun kbText(context: android.content.Context, kb: Long): String = android.text.format.Formatter.formatShortFileSize(context, kb * 1024)
+
+/** Locale-aware number (Persian digits in Persian). */
+fun num(n: Number): String = java.text.NumberFormat.getInstance().format(n)
+
+/** Locale-aware percentage ("42%" / "۴۲٪"). */
+fun pct(n: Int): String = num(n) + if (java.util.Locale.getDefault().language == "fa") "٪" else "%"

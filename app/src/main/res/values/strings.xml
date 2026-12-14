@@ -400,6 +400,10 @@
     <string name="restrict_on_freeze">Also restrict background</string>
     <string name="restrict_on_freeze_sub">When suspending or disabling: AppOps + \"restricted\" standby bucket</string>
     <string name="safety">Safety</string>
+    <string name="app_lock">Lock FrostPro</string>
+    <string name="app_lock_setting_sub">Ask for fingerprint, face or screen lock when opening FrostPro</string>
+    <string name="app_lock_title">Unlock FrostPro</string>
+    <string name="app_lock_sub">Confirm it\'s you</string>
     <string name="protect_defaults">Protect default apps</string>
     <string name="protect_defaults_sub">Never freeze the launcher, keyboard, phone, SMS or enabled accessibility services</string>
     <string name="boost_system">Boost system apps too</string>
@@ -507,6 +511,10 @@
     <plurals name="result_done">
         <item quantity="one">%d app done</item>
         <item quantity="other">%d apps done</item>
+    </plurals>
+    <plurals name="result_queued">
+        <item quantity="one">%d app queued until unlock</item>
+        <item quantity="other">%d apps queued until unlock</item>
     </plurals>
     <plurals name="selected_count">
         <item quantity="one">%d selected</item>

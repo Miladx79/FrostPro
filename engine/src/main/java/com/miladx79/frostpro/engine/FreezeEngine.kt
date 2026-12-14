@@ -178,6 +178,11 @@ class FreezeEngine private constructor(private val context: Context) {
             }
             for (pkg in pending) {
                 val err = lastError[pkg] ?: "no backend can do this — set up Shizuku, root or Accessibility"
+                if (err == AccessibilityBackend.SCREEN_LOCKED) {
+                    results += OpResult.Skipped(pkg, SkipReason.QUEUED)
+                    history += HistoryEntry(System.currentTimeMillis(), "info", pkg, inspector.label(pkg), BackendId.ACCESSIBILITY.key, Method.FORCE_STOP.key, true, "queued until unlock")
+                    continue
+                }
                 results += if (lastError.isEmpty() && capsCache.values.all { it.isEmpty() }) OpResult.Skipped(pkg, SkipReason.NO_BACKEND) else OpResult.Failed(pkg, err)
                 history += HistoryEntry(System.currentTimeMillis(), "error", pkg, inspector.label(pkg), "", lv.key, false, err)
             }
@@ -384,7 +389,7 @@ class FreezeEngine private constructor(private val context: Context) {
         fun init(context: Context, versionCode: Int) {
             ShizukuConnector.init(context, versionCode)
             val e = get(context)
-            if (e.settings.rootEnabled.value) Thread { RootConnector.peek() }.start()
+            if (e.settings.rootEnabled.value) Thread { RootConnector.request() }.start()
         }
 
         fun hasLaunchIntent(pm: PackageManager, pkg: String) = pm.getLaunchIntentForPackage(pkg) != null

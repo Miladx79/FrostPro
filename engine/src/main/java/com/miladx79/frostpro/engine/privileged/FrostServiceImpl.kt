@@ -67,8 +67,14 @@ class FrostServiceImpl() : IFrostService.Stub() {
 
     private data class ShellResult(val code: Int, val out: String)
 
+    private fun bin(name: String): String {
+        val f = java.io.File("/system/bin/$name")
+        return if (f.exists()) f.path else name
+    }
+
     private fun sh(vararg args: String): ShellResult = try {
-        val p = ProcessBuilder(*args).redirectErrorStream(true).start()
+        val argv = args.toMutableList().also { if (it.isNotEmpty()) it[0] = bin(it[0]) }
+        val p = ProcessBuilder(argv).redirectErrorStream(true).start()
         val out = p.inputStream.bufferedReader().use { it.readText() }
         val finished = p.waitFor(15, TimeUnit.SECONDS)
         if (!finished) { p.destroy(); ShellResult(-1, "timeout") } else ShellResult(p.exitValue(), out.trim())

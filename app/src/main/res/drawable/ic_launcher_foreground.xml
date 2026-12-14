@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- FrostPro mark: a six-armed ice crystal (original artwork). -->
-    <path android:pathData="M54,54m-27,0a27,27 0,1 1,54 0a27,27 0,1 1,-54 0" android:fillColor="#26FFFFFF" />
-    <path android:pathData="M54.00,54.00L54.00,33.00M54.00,45.18L49.17,41.13M54.00,45.18L58.83,41.13M54.00,39.30L50.46,36.33M54.00,39.30L57.54,36.33M54.00,54.00L72.19,43.50M61.64,49.59L62.73,43.39M61.64,49.59L67.56,51.74M66.73,46.65L67.53,42.10M66.73,46.65L71.07,48.23M54.00,54.00L72.19,64.50M61.64,58.41L67.56,56.26M61.64,58.41L62.73,64.61M66.73,61.35L71.07,59.77M66.73,61.35L67.53,65.90M54.00,54.00L54.00,75.00M54.00,62.82L58.83,66.87M54.00,62.82L49.17,66.87M54.00,68.70L57.54,71.67M54.00,68.70L50.46,71.67M54.00,54.00L35.81,64.50M46.36,58.41L45.27,64.61M46.36,58.41L40.44,56.26M41.27,61.35L40.47,65.90M41.27,61.35L36.93,59.77M54.00,54.00L35.81,43.50M46.36,49.59L40.44,51.74M46.36,49.59L45.27,43.39M41.27,46.65L36.93,48.23M41.27,46.65L40.47,42.10" android:strokeColor="#FFFFFFFF" android:strokeWidth="3.6" android:strokeLineCap="round" android:strokeLineJoin="round" />
-    <path android:pathData="M54.00,48.80L58.50,51.40L58.50,56.60L54.00,59.20L49.50,56.60L49.50,51.40Z" android:fillColor="#FFFFFFFF" />
-    <path android:pathData="M54,54m-2.2,0a2.2,2.2 0,1 1,4.4 0a2.2,2.2 0,1 1,-4.4 0" android:fillColor="#FF2459D1" />
+    <!-- FrostPro mark: a six-armed ice crystal on a frosted disc (original artwork). -->
+    <path android:pathData="M54,54m-31,0a31,31 0,1 1,62 0a31,31 0,1 1,-62 0" android:fillColor="#1FFFFFFF" />
+    <path android:pathData="M54.00,54.00L54.00,30.50M54.00,44.13L48.60,39.60M54.00,44.13L59.40,39.60M54.00,37.55L50.04,34.23M54.00,37.55L57.96,34.23M54.00,54.00L74.35,42.25M62.55,49.06L63.77,42.12M62.55,49.06L69.17,51.48M68.25,45.78L69.14,40.68M68.25,45.78L73.10,47.54M54.00,54.00L74.35,65.75M62.55,58.94L69.17,56.52M62.55,58.94L63.77,65.88M68.25,62.22L73.10,60.46M68.25,62.22L69.14,67.32M54.00,54.00L54.00,77.50M54.00,63.87L59.40,68.40M54.00,63.87L48.60,68.40M54.00,70.45L57.96,73.77M54.00,70.45L50.04,73.77M54.00,54.00L33.65,65.75M45.45,58.94L44.23,65.88M45.45,58.94L38.83,56.52M39.75,62.22L38.86,67.32M39.75,62.22L34.90,60.46M54.00,54.00L33.65,42.25M45.45,49.06L38.83,51.48M45.45,49.06L44.23,42.12M39.75,45.77L34.90,47.54M39.75,45.77L38.86,40.68" android:strokeColor="#FFFFFFFF" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M54.00,48.40L58.85,51.20L58.85,56.80L54.00,59.60L49.15,56.80L49.15,51.20Z" android:fillColor="#FFFFFFFF" />
+    <path android:pathData="M54,54m-2.4,0a2.4,2.4 0,1 1,4.8 0a2.4,2.4 0,1 1,-4.8 0" android:fillColor="#FF2459D1" />
 </vector>

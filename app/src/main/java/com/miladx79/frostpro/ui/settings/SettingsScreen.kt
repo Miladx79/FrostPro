@@ -336,6 +336,8 @@ private fun EnginePage() {
     SectionCard(stringResource(R.string.safety), icon = R.drawable.ms_verified_user) {
         SwitchRow(stringResource(R.string.protect_defaults), stringResource(R.string.protect_defaults_sub), protect, { s.protectDefaults.value = it })
         SwitchRow(stringResource(R.string.boost_system), stringResource(R.string.boost_system_sub), showSystem, { s.showSystemApps.value = it })
+        val lock by s.appLock.flow.collectAsState()
+        SwitchRow(stringResource(R.string.app_lock), stringResource(R.string.app_lock_setting_sub), lock, { s.appLock.value = it }, icon = R.drawable.ms_fingerprint)
     }
     NoticeCard(R.drawable.ms_info, stringResource(R.string.android15_note), MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant)
     pick?.let { which ->

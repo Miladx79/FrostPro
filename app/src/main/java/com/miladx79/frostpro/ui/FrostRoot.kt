@@ -248,7 +248,7 @@ private fun FloatingNav(
                                 .padding(horizontal = 4.dp).height(15.dp).widthIn(min = 15.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(String.format(java.util.Locale.getDefault(), "%d", badge.coerceAtMost(99)), style = MaterialTheme.typography.labelSmall, color = Brand.PolarNight)
+                            Text(com.miladx79.frostpro.ui.common.num(badge.coerceAtMost(99)), style = MaterialTheme.typography.labelSmall, color = Brand.PolarNight)
                         }
                     }
                 }
@@ -298,7 +298,7 @@ private fun ProgressCard(modifier: Modifier) {
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text("${(cur.index + 1).coerceAtMost(cur.total)}/${cur.total}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.inverseOnSurface)
+                Text("${com.miladx79.frostpro.ui.common.num((cur.index + 1).coerceAtMost(cur.total))}/${com.miladx79.frostpro.ui.common.num(cur.total)}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.inverseOnSurface)
             }
         }
     }

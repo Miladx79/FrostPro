@@ -400,6 +400,10 @@
     <string name="restrict_on_freeze">محدودیت پس‌زمینه هم اعمال شود</string>
     <string name="restrict_on_freeze_sub">هنگام تعلیق یا غیرفعال‌سازی: AppOps + سطل آماده‌باش «محدود»</string>
     <string name="safety">ایمنی</string>
+    <string name="app_lock">قفل فراست‌پرو</string>
+    <string name="app_lock_setting_sub">هنگام باز کردن فراست‌پرو اثر انگشت، چهره یا قفل صفحه بخواهد</string>
+    <string name="app_lock_title">باز کردن قفل فراست‌پرو</string>
+    <string name="app_lock_sub">هویت خود را تأیید کنید</string>
     <string name="protect_defaults">محافظت از برنامه‌های پیش‌فرض</string>
     <string name="protect_defaults_sub">هرگز لانچر، صفحه‌کلید، تلفن، پیامک یا سرویس‌های دسترس‌پذیری فعال را فریز نکن</string>
     <string name="boost_system">بوست برنامه‌های سیستمی هم</string>
@@ -507,6 +511,10 @@
     <plurals name="result_done">
         <item quantity="one">%d برنامه انجام شد</item>
         <item quantity="other">%d برنامه انجام شد</item>
+    </plurals>
+    <plurals name="result_queued">
+        <item quantity="one">%d برنامه تا باز شدن قفل در صف است</item>
+        <item quantity="other">%d برنامه تا باز شدن قفل در صف است</item>
     </plurals>
     <plurals name="selected_count">
         <item quantity="one">%d انتخاب‌شده</item>

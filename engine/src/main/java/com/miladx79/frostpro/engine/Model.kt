@@ -55,7 +55,7 @@ sealed interface OpResult {
     data class Failed(override val pkg: String, val error: String) : OpResult
 }
 
-enum class SkipReason { PROTECTED, EXCEPTION, NOT_INSTALLED, ALREADY, FOREGROUND, SELF, NO_BACKEND, CANCELLED }
+enum class SkipReason { PROTECTED, EXCEPTION, NOT_INSTALLED, ALREADY, FOREGROUND, SELF, NO_BACKEND, CANCELLED, QUEUED }
 
 /** Result of a batch, with RAM measured around it (bytes available before / after; -1 when unknown). */
 data class Report(

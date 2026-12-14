@@ -107,8 +107,44 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch { runCatching { SelfUpdater.maybeCheck(this@MainActivity) } }
     }
 
+    private var unlockedAt = 0L
+    private var prompting = false
+
+    /** Optional fingerprint / face lock (Settings → Freeze engine → Safety). Re-asks after 60 s in the background. */
+    private fun maybeLock() {
+        val app = FrostApp.from(this)
+        if (!app.data.settings.appLock.value || prompting) return
+        if (System.currentTimeMillis() - unlockedAt < 60_000) return
+        val bm = androidx.biometric.BiometricManager.from(this)
+        val auth = androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK or androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        if (bm.canAuthenticate(auth) != androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS) return
+        prompting = true
+        val prompt = androidx.biometric.BiometricPrompt(this, androidx.core.content.ContextCompat.getMainExecutor(this),
+            object : androidx.biometric.BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: androidx.biometric.BiometricPrompt.AuthenticationResult) {
+                    prompting = false; unlockedAt = System.currentTimeMillis()
+                }
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    prompting = false; finish()
+                }
+            })
+        prompt.authenticate(
+            androidx.biometric.BiometricPrompt.PromptInfo.Builder()
+                .setTitle(getString(R.string.app_lock_title))
+                .setSubtitle(getString(R.string.app_lock_sub))
+                .setAllowedAuthenticators(auth)
+                .build(),
+        )
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && unlockedAt > 0) unlockedAt = System.currentTimeMillis()
+    }
+
     override fun onResume() {
         super.onResume()
+        maybeLock()
         ShizukuConnector.refresh()
         val app = FrostApp.from(this)
         app.apps.refresh(debounceMs = 100)

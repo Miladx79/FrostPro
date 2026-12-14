@@ -74,6 +74,8 @@ import com.miladx79.frostpro.ui.common.backendColor
 import com.miladx79.frostpro.ui.common.backendIcon
 import com.miladx79.frostpro.ui.common.backendTitle
 import com.miladx79.frostpro.ui.common.levelTitle
+import com.miladx79.frostpro.ui.common.num
+import com.miladx79.frostpro.ui.common.pct
 import com.miladx79.frostpro.ui.components.CircleIconButton
 import com.miladx79.frostpro.ui.components.IconTile
 import com.miladx79.frostpro.ui.components.NoticeCard
@@ -179,7 +181,7 @@ private fun HeroCard(availBytes: Long, totalBytes: Long, running: Int, busy: Boo
                         )
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("${(sweep.value * 100).toInt()}%", style = MaterialTheme.typography.headlineMedium, color = c.onPrimary, fontWeight = FontWeight.ExtraBold)
+                        Text(pct((sweep.value * 100).toInt()), style = MaterialTheme.typography.headlineMedium, color = c.onPrimary, fontWeight = FontWeight.ExtraBold)
                         Text(stringResource(R.string.ram_used), style = MaterialTheme.typography.labelSmall, color = c.onPrimary.copy(alpha = 0.8f))
                     }
                 }
@@ -234,7 +236,7 @@ private fun CountTile(value: String, label: String, icon: Int, tint: Color, modi
         IconTile(icon, tint.copy(alpha = 0.16f), tint, 36.dp)
         Spacer(Modifier.height(10.dp))
         val animated by animateFloatAsState(value.toFloatOrNull() ?: 0f, tween(600), label = "count")
-        Text(animated.toInt().toString(), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+        Text(num(animated.toInt()), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
         Text(label, style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1)
     }
 }
