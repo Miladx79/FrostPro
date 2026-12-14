@@ -189,13 +189,15 @@ fun ScheduleEditScreen(id: String?) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimePicker(state = time) }
                 Text(stringResource(R.string.repeat_on), style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(8.dp))
-                val names = dayNames()
+                val names = listOf(R.string.day_mon_s, R.string.day_tue_s, R.string.day_wed_s, R.string.day_thu_s, R.string.day_fri_s, R.string.day_sat_s, R.string.day_sun_s).map { stringResource(it) }
+                // Persian calendars start the week on Saturday
+                val order = if (java.util.Locale.getDefault().language == "fa") listOf(5, 6, 0, 1, 2, 3, 4) else (0..6).toList()
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (0..6).forEach { i ->
+                    order.forEach { i ->
                         val on = days and (1 shl i) != 0
                         Box(Modifier.size(42.dp).clip(CircleShape).background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest)
                             .clickable { days = days xor (1 shl i) }, contentAlignment = Alignment.Center) {
-                            Text(names[i].take(2), style = MaterialTheme.typography.labelMedium,
+                            Text(names[i], style = MaterialTheme.typography.labelMedium,
                                 color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }

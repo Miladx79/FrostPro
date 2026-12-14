@@ -274,6 +274,13 @@
     <string name="day_fri">جمعه</string>
     <string name="day_sat">شنبه</string>
     <string name="day_sun">یکشنبه</string>
+    <string name="day_mon_s">د</string>
+    <string name="day_tue_s">س</string>
+    <string name="day_wed_s">چ</string>
+    <string name="day_thu_s">پ</string>
+    <string name="day_fri_s">ج</string>
+    <string name="day_sat_s">ش</string>
+    <string name="day_sun_s">ی</string>
     <string name="sched_what">چه کاری</string>
     <string name="sched_which">کدام برنامه‌ها</string>
     <string name="sched_name_optional">نام (اختیاری)</string>
@@ -303,6 +310,7 @@
     <string name="banner_frozen">فریز</string>
     <string name="banner_unfrozen">آزادسازی</string>
     <string name="result_nothing">کاری برای انجام نبود</string>
+    <string name="result_protected">برنامهٔ محافظت‌شده — فراست‌پرو به آن دست نمی‌زند</string>
     <string name="result_partial">%1$d انجام شد، %2$d ناموفق</string>
     <string name="freed_ram">%1$s آزاد شد</string>
     <string name="ch_automation">خودکارسازی</string>

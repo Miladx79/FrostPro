@@ -123,7 +123,6 @@ class AppsRepository(private val context: Context, private val scope: CoroutineS
             val ai = p.applicationInfo ?: continue
             if (ai.flags and ApplicationInfo.FLAG_INSTALLED == 0) continue // uninstalled for this user
             val hidden = p.packageName !in visible
-            val setting = runCatching { pm.getApplicationEnabledSetting(p.packageName) }.getOrDefault(0)
             out += AppInfo(
                 pkg = p.packageName,
                 label = labelCache[p.packageName] ?: runCatching { ai.loadLabel(pm).toString() }.getOrDefault(p.packageName).also { labelCache[p.packageName] = it },
@@ -131,7 +130,8 @@ class AppsRepository(private val context: Context, private val scope: CoroutineS
                 launchable = p.packageName in launchable,
                 stopped = ai.flags and ApplicationInfo.FLAG_STOPPED != 0,
                 suspended = ai.flags and ApplicationInfo.FLAG_SUSPENDED != 0,
-                disabled = !ai.enabled || setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER || setting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                // ApplicationInfo.enabled is false for DISABLED, DISABLED_USER and DISABLED_UNTIL_USED (no binder call per app)
+                disabled = !ai.enabled,
                 hidden = hidden,
                 installedAt = p.firstInstallTime,
                 updatedAt = p.lastUpdateTime,

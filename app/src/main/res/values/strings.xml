@@ -274,6 +274,13 @@
     <string name="day_fri">Fri</string>
     <string name="day_sat">Sat</string>
     <string name="day_sun">Sun</string>
+    <string name="day_mon_s">Mo</string>
+    <string name="day_tue_s">Tu</string>
+    <string name="day_wed_s">We</string>
+    <string name="day_thu_s">Th</string>
+    <string name="day_fri_s">Fr</string>
+    <string name="day_sat_s">Sa</string>
+    <string name="day_sun_s">Su</string>
     <string name="sched_what">What to do</string>
     <string name="sched_which">Which apps</string>
     <string name="sched_name_optional">Name (optional)</string>
@@ -303,6 +310,7 @@
     <string name="banner_frozen">Freeze</string>
     <string name="banner_unfrozen">Unfreeze</string>
     <string name="result_nothing">Nothing to do</string>
+    <string name="result_protected">Protected app — FrostPro leaves it alone</string>
     <string name="result_partial">%1$d done, %2$d failed</string>
     <string name="freed_ram">%1$s freed</string>
     <string name="ch_automation">Automation</string>
