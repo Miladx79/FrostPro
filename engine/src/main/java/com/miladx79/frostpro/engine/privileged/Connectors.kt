@@ -178,6 +178,9 @@ object ShizukuConnector {
 
     fun managerInstalled(): Boolean = runCatching { appContext!!.packageManager.getPackageInfo(MANAGER_PACKAGE, 0); true }.getOrDefault(false)
 
+    /** MIUI / HyperOS need "USB debugging (Security settings)" for shell to change app states. */
+    fun isXiaomiLike(): Boolean = android.os.Build.MANUFACTURER.lowercase().let { it.contains("xiaomi") || it.contains("redmi") || it.contains("poco") }
+
     fun requestPermission() {
         runCatching { if (Shizuku.pingBinder() && !Shizuku.isPreV11()) Shizuku.requestPermission(REQUEST_CODE) }
     }

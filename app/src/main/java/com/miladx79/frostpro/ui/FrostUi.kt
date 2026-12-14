@@ -1,0 +1,140 @@
+package com.miladx79.frostpro.ui
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import com.miladx79.frostpro.FrostApp
+import com.miladx79.frostpro.R
+import com.miladx79.frostpro.core.Actions
+import com.miladx79.frostpro.engine.BackendId
+import com.miladx79.frostpro.engine.Level
+import com.miladx79.frostpro.engine.OpResult
+import com.miladx79.frostpro.engine.Report
+import com.miladx79.frostpro.engine.SkipReason
+import com.miladx79.frostpro.engine.Source
+import com.miladx79.frostpro.widget.FrostWidget
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+enum class MainTab(val label: Int, val icon: Int) {
+    HOME(R.string.nav_home, R.drawable.ms_dashboard),
+    APPS(R.string.nav_apps, R.drawable.ms_apps),
+    FROZEN(R.string.nav_frozen, R.drawable.ms_ac_unit),
+    SETTINGS(R.string.nav_settings, R.drawable.ms_settings),
+}
+
+sealed interface Route {
+    data object Groups : Route
+    data class GroupEdit(val id: String?) : Route
+    data object Schedules : Route
+    data class ScheduleEdit(val id: String?) : Route
+    data object History : Route
+    data object Stats : Route
+    data class Setup(val backend: BackendId) : Route
+    data object Backends : Route
+    data class Lists(val kind: String) : Route
+    data object Diagnostics : Route
+    data object Onboarding : Route
+    data object Licenses : Route
+}
+
+/** A short result shown floating at the top. */
+data class Banner(val title: String, val message: String, val error: Boolean = false, val icon: Int = R.drawable.ms_ac_unit,
+                  val actionLabel: String? = null, val action: (() -> Unit)? = null, val id: Long = System.nanoTime())
+
+/** App-wide UI state and actions (one per activity). */
+class FrostUi(val app: FrostApp, val scope: CoroutineScope, private val context: Context, startTab: MainTab) {
+    val stack = mutableStateListOf<Route>()
+    var tab by mutableStateOf(startTab)
+    /** Package whose detail sheet is open. */
+    var detail by mutableStateOf<String?>(null)
+    var banner by mutableStateOf<Banner?>(null)
+        private set
+    private var bannerJob: Job? = null
+    /** Set by the Apps tab while multi-selecting (hides the floating nav). */
+    var selecting by mutableStateOf(false)
+
+    fun push(r: Route) { if (stack.lastOrNull() != r) stack.add(r) }
+    fun pop() { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }
+    fun popTo(r: Route) { stack.remove(r) }
+
+    fun show(b: Banner) {
+        banner = b
+        bannerJob?.cancel()
+        bannerJob = scope.launch { delay(if (b.action != null) 6000 else 3800); if (banner?.id == b.id) banner = null }
+    }
+
+    fun dismissBanner() { banner = null }
+
+    private fun report(title: String, r: Report) {
+        val noBackend = r.results.isNotEmpty() && r.results.all { it is OpResult.Skipped && it.reason == SkipReason.NO_BACKEND }
+        if (noBackend) {
+            show(Banner(context.getString(R.string.no_backend_title), context.getString(R.string.no_backend_text), error = true,
+                icon = R.drawable.ms_warning, actionLabel = context.getString(R.string.set_up), action = { push(Route.Backends) }))
+            return
+        }
+        val firstError = r.failed.firstOrNull()?.error
+        val msg = Actions.summary(context, r) + if (firstError != null && r.done.isEmpty()) "\n$firstError" else ""
+        show(Banner(title, msg, error = r.done.isEmpty() && r.failed.isNotEmpty(), icon = if (r.failed.isEmpty()) R.drawable.ms_task_alt else R.drawable.ms_warning,
+            actionLabel = if (r.failed.isNotEmpty()) context.getString(R.string.details) else null,
+            action = if (r.failed.isNotEmpty()) ({ push(Route.History) }) else null))
+        scope.launch { runCatching { FrostWidget.updateAll(context) } }
+    }
+
+    fun freeze(pkgs: Collection<String>, level: Level? = null, source: Source = Source.USER) {
+        if (pkgs.isEmpty()) return
+        scope.launch {
+            val r = app.engine.freeze(pkgs, level, source)
+            report(context.getString(R.string.banner_frozen), r)
+        }
+    }
+
+    fun unfreeze(pkgs: Collection<String>) {
+        if (pkgs.isEmpty()) return
+        scope.launch {
+            val r = app.engine.unfreeze(pkgs, Source.USER)
+            report(context.getString(R.string.banner_unfrozen), r)
+        }
+    }
+
+    fun boost() {
+        scope.launch {
+            val r = app.engine.boost(Source.BOOST)
+            report(context.getString(R.string.notif_boost_title), r)
+        }
+    }
+
+    fun freezeList() {
+        val list = app.data.settings.frostList.value
+        if (list.isEmpty()) {
+            show(Banner(context.getString(R.string.frost_list_empty_title), context.getString(R.string.frost_list_empty_text), icon = R.drawable.ms_checklist))
+            return
+        }
+        scope.launch { report(context.getString(R.string.notif_freeze_list_title), app.engine.freezeList(Source.USER)) }
+    }
+
+    fun unfreezeAll() {
+        scope.launch { report(context.getString(R.string.notif_unfreeze_title), Actions.unfreezeAll(context, Source.USER, toast = false)) }
+    }
+
+    fun launch(pkg: String) {
+        scope.launch {
+            if (!app.engine.unfreezeAndLaunch(pkg, Source.USER))
+                show(Banner(context.getString(R.string.launch_failed_title), context.getString(R.string.launch_failed), error = true, icon = R.drawable.ms_warning))
+        }
+    }
+
+    fun group(id: String, freeze: Boolean) {
+        scope.launch {
+            val r = Actions.freezeGroup(context, id, Source.USER, freeze, toast = false) ?: return@launch
+            report(app.data.groups.get(id)?.name ?: "", r)
+        }
+    }
+}
+
+val LocalUi = staticCompositionLocalOf<FrostUi> { error("FrostUi not provided") }

@@ -1,0 +1,201 @@
+package com.miladx79.frostpro.core
+
+import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.widget.Toast
+import com.miladx79.frostpro.FrostApp
+import com.miladx79.frostpro.MainActivity
+import com.miladx79.frostpro.R
+import com.miladx79.frostpro.engine.Level
+import com.miladx79.frostpro.engine.Report
+import com.miladx79.frostpro.engine.Source
+import com.miladx79.frostpro.widget.FrostWidget
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Shared one-shot actions (tiles, widget, shortcuts, notification, API). */
+object Actions {
+    const val BOOST = "com.miladx79.frostpro.BOOST"
+    const val FREEZE_LIST = "com.miladx79.frostpro.FREEZE_LIST"
+    const val UNFREEZE_ALL = "com.miladx79.frostpro.UNFREEZE_ALL"
+    const val LAUNCH = "com.miladx79.frostpro.LAUNCH"
+    const val FREEZE_GROUP = "com.miladx79.frostpro.FREEZE_GROUP"
+
+    suspend fun boost(context: Context, source: Source, toast: Boolean = true): Report {
+        val r = context.engine.boost(source)
+        after(context, r, context.getString(R.string.notif_boost_title), toast)
+        return r
+    }
+
+    suspend fun freezeList(context: Context, source: Source, toast: Boolean = true): Report {
+        val r = context.engine.freezeList(source)
+        after(context, r, context.getString(R.string.notif_freeze_list_title), toast)
+        return r
+    }
+
+    suspend fun unfreezeAll(context: Context, source: Source, toast: Boolean = true): Report {
+        val e = context.engine
+        val frozen = FrostApp.from(context).data.frozen.records.value.keys.filter { e.isFrozen(it) } +
+            (FrostApp.from(context).apps.apps.value?.filter { it.frozen }?.map { it.pkg }.orEmpty())
+        val r = e.unfreeze(frozen.distinct(), source)
+        after(context, r, context.getString(R.string.notif_unfreeze_title), toast)
+        return r
+    }
+
+    suspend fun freezeGroup(context: Context, id: String, source: Source, freeze: Boolean = true, toast: Boolean = true): Report? {
+        val app = FrostApp.from(context)
+        val g = app.data.groups.get(id) ?: return null
+        val r = if (freeze) app.engine.freeze(g.packages, g.level?.let { Level.of(it) }, source)
+        else app.engine.unfreeze(g.packages.filter { app.engine.isFrozen(it) }, source)
+        after(context, r, g.name, toast)
+        return r
+    }
+
+    private suspend fun after(context: Context, r: Report, title: String, toast: Boolean) {
+        runCatching { FrostWidget.updateAll(context) }
+        if (!toast) return
+        withContext(Dispatchers.Main) {
+            val msg = summary(context, r)
+            Toast.makeText(context, "$title — $msg", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun summary(context: Context, r: Report): String {
+        val base = when {
+            r.results.isEmpty() -> context.getString(R.string.result_nothing)
+            r.failed.isEmpty() -> context.resources.getQuantityString(R.plurals.result_done, r.done.size, r.done.size)
+            else -> context.getString(R.string.result_partial, r.done.size, r.failed.size)
+        }
+        return if (r.freedBytes > 0) base + " · " + context.getString(R.string.freed_ram, android.text.format.Formatter.formatShortFileSize(context, r.freedBytes)) else base
+    }
+}
+
+/** Invisible trampoline: launcher shortcuts, the widget and pinned "unfreeze & launch" shortcuts. */
+class ActionActivity : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val app = FrostApp.from(this)
+        val ctx = applicationContext
+        val action = intent?.action
+        val pkg = intent?.getStringExtra("pkg")
+        app.scope.launch {
+            when (action) {
+                Actions.BOOST -> Actions.boost(ctx, Source.SHORTCUT)
+                Actions.FREEZE_LIST -> Actions.freezeList(ctx, Source.SHORTCUT)
+                Actions.UNFREEZE_ALL -> Actions.unfreezeAll(ctx, Source.SHORTCUT)
+                Actions.FREEZE_GROUP -> intent?.getStringExtra("group")?.let { Actions.freezeGroup(ctx, it, Source.SHORTCUT) }
+                Actions.LAUNCH -> if (pkg != null && !app.engine.unfreezeAndLaunch(pkg, Source.SHORTCUT)) {
+                    withContext(Dispatchers.Main) { Toast.makeText(ctx, R.string.launch_failed, Toast.LENGTH_LONG).show() }
+                }
+            }
+        }
+        finish()
+        if (android.os.Build.VERSION.SDK_INT >= 34) overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+        else @Suppress("DEPRECATION") overridePendingTransition(0, 0)
+    }
+}
+
+class NotificationActionReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val app = FrostApp.from(context)
+        val pkg = intent.getStringExtra("pkg")
+        val done = goAsync()
+        app.scope.launch {
+            try {
+                when (intent.action) {
+                    BOOST -> Actions.boost(context, Source.NOTIFICATION)
+                    FREEZE_LIST -> Actions.freezeList(context, Source.NOTIFICATION)
+                    ADD_TO_LIST -> pkg?.let {
+                        app.data.settings.toggleIn(app.data.settings.frostList, it, true)
+                        Notifications.cancelNewApp(context, it)
+                    }
+                    FREEZE_ONE -> pkg?.let {
+                        Notifications.cancelNewApp(context, it)
+                        app.engine.freeze(listOf(it), null, Source.NOTIFICATION)
+                    }
+                }
+            } finally { done.finish() }
+        }
+    }
+
+    companion object {
+        const val BOOST = "boost"
+        const val FREEZE_LIST = "freeze_list"
+        const val ADD_TO_LIST = "add_to_list"
+        const val FREEZE_ONE = "freeze_one"
+    }
+}
+
+class SystemReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        Schedules.rescheduleAll(context)
+        Automation.sync(context)
+        Shortcuts.publishDynamic(context)
+    }
+}
+
+class PackageReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val pkg = intent.data?.schemeSpecificPart ?: return
+        val app = FrostApp.from(context)
+        when (intent.action) {
+            Intent.ACTION_PACKAGE_ADDED -> {
+                if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
+                if (!app.data.settings.newInstallPrompt.value || pkg == context.packageName) return
+                Notifications.newApp(context, pkg, app.engine.inspector.label(pkg))
+            }
+            Intent.ACTION_PACKAGE_REMOVED -> {
+                if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
+                app.data.frozen.remove(pkg)
+                val s = app.data.settings
+                if (pkg in s.frostList.value) s.toggleIn(s.frostList, pkg, false)
+                if (pkg in s.exceptions.value) s.toggleIn(s.exceptions, pkg, false)
+            }
+        }
+    }
+}
+
+/**
+ * Automation API (Tasker, MacroDroid, …). Off by default; enable in Settings → Automation → Allow other apps.
+ * Extras: "pkg" (one package) or "pkgs" (comma-separated), "group" (group id), "level" (force_stop/restrict/suspend/deep).
+ */
+class ApiReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val app = FrostApp.from(context)
+        if (!context.getSharedPreferences("frost_api", Context.MODE_PRIVATE).getBoolean("enabled", false)) return
+        val pkgs = (intent.getStringExtra("pkgs")?.split(',') ?: listOfNotNull(intent.getStringExtra("pkg"))).map { it.trim() }.filter { it.isNotEmpty() }
+        val level = intent.getStringExtra("level")?.let { Level.of(it) }
+        val group = intent.getStringExtra("group")
+        val done = goAsync()
+        app.scope.launch {
+            try {
+                when (intent.action?.substringAfterLast('.')) {
+                    "FREEZE" -> app.engine.freeze(pkgs, level, Source.API)
+                    "UNFREEZE" -> app.engine.unfreeze(pkgs, Source.API)
+                    "TOGGLE" -> pkgs.forEach { app.engine.toggle(it, Source.API) }
+                    "BOOST" -> Actions.boost(context, Source.API, toast = false)
+                    "FREEZE_LIST" -> Actions.freezeList(context, Source.API, toast = false)
+                    "FREEZE_GROUP" -> group?.let { Actions.freezeGroup(context, it, Source.API) }
+                    "UNFREEZE_GROUP" -> group?.let { Actions.freezeGroup(context, it, Source.API, freeze = false) }
+                    "UNFREEZE_ALL" -> Actions.unfreezeAll(context, Source.API, toast = false)
+                }
+                runCatching { FrostWidget.updateAll(context) }
+            } finally { done.finish() }
+        }
+    }
+
+    companion object {
+        fun setEnabled(context: Context, on: Boolean) =
+            context.getSharedPreferences("frost_api", Context.MODE_PRIVATE).edit().putBoolean("enabled", on).apply()
+        fun isEnabled(context: Context) = context.getSharedPreferences("frost_api", Context.MODE_PRIVATE).getBoolean("enabled", false)
+    }
+}
+
+/** Opens FrostPro on a page (deep link helper). */
+fun openApp(context: Context, open: String? = null) {
+    context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply { if (open != null) putExtra(Notifications.EXTRA_OPEN, open) })
+}

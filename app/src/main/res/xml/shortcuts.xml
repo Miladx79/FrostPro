@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_boost"
+        android:shortcutId="boost"
+        android:shortcutShortLabel="@string/sc_boost_short"
+        android:shortcutLongLabel="@string/sc_boost_long">
+        <intent
+            android:action="com.miladx79.frostpro.BOOST"
+            android:targetClass="com.miladx79.frostpro.core.ActionActivity"
+            android:targetPackage="com.miladx79.frostpro" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_freeze"
+        android:shortcutId="freeze_list"
+        android:shortcutShortLabel="@string/sc_freeze_short"
+        android:shortcutLongLabel="@string/sc_freeze_long">
+        <intent
+            android:action="com.miladx79.frostpro.FREEZE_LIST"
+            android:targetClass="com.miladx79.frostpro.core.ActionActivity"
+            android:targetPackage="com.miladx79.frostpro" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/sc_drawer"
+        android:shortcutId="drawer"
+        android:shortcutShortLabel="@string/sc_drawer_short"
+        android:shortcutLongLabel="@string/sc_drawer_long">
+        <intent
+            android:action="com.miladx79.frostpro.OPEN_FROZEN"
+            android:targetClass="com.miladx79.frostpro.MainActivity"
+            android:targetPackage="com.miladx79.frostpro" />
+    </shortcut>
+</shortcuts>
