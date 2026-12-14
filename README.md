@@ -1,2 +1,185 @@
-# FrostPro
-Modern Android app freezer &amp; force-stopper (Accessibility / Shizuku / Root / Device Owner) - Material You
+<div align="center">
+
+# ❄️ FrostPro
+
+**A beautiful, modern app freezer & force-stopper for Android — no root required.**
+
+Material 3 Expressive · Jetpack Compose · English & فارسی · Android 8 → 17
+
+[English](#english) · [فارسی](#فارسی)
+
+</div>
+
+---
+
+## English
+
+FrostPro stops the apps that drain your battery and memory, and keeps the apps you rarely use **frozen** until you
+need them. It works on any phone: through **Accessibility** (no root, no PC), **Shizuku**, **root**, **Device Owner**
+or **Dhizuku** — and it picks the best one automatically.
+
+> Screenshots
+>
+> | Home | Apps | Frozen drawer | Settings |
+> |---|---|---|---|
+> | _coming soon_ | _coming soon_ | _coming soon_ | _coming soon_ |
+
+### Features
+
+**Freezing**
+- Four freeze levels: **Force stop** → **Restrict background** → **Suspend** → **Deep freeze** (disable or hide)
+- Multi-backend engine with **automatic fallback** (deepest level first, then the next method / next level)
+- Remembers **which backend and method froze each app** and always unfreezes the same way
+- Every action is **verified** against Android's own flags (stopped / suspended / disabled / hidden)
+- Per-app level override, per-group level, one-off "freeze with a level…"
+- **Safety guard**: system core, privilege tools and today's defaults (launcher, keyboard, dialer, SMS, enabled
+  accessibility services, device admins) are never frozen; WebView / Play services can only be force-stopped
+
+**One-tap & surfaces**
+- **Boost**: force-stop every running app (except exceptions) with **RAM before / after**
+- **Frost list** (your auto-freeze list) and **exceptions** (never touched)
+- **Frozen-apps drawer**: a mini launcher — tap to unfreeze & open, **re-frozen when you leave**
+- Quick Settings tiles: **Boost**, **Freeze list**, **Auto-freeze toggle**
+- Home-screen **widget** (Glance): frozen count, free RAM, Boost / Freeze buttons
+- Launcher shortcuts (Boost, Freeze list, Frozen drawer, per-group) and pinned per-app **"unfreeze & open"** icons
+- Notification actions (Boost / Freeze list), new-app prompt ("freeze it now?")
+- Automation **API** for Tasker / MacroDroid (opt-in)
+
+**Automation**
+- Auto-freeze **when the screen turns off** (with delay, cancelled if you come back)
+- Auto-freeze Frost-list apps **after X minutes in the background**
+- **Schedules** (time + weekdays; freeze / unfreeze / boost; Frost list, running apps or a group)
+- Skip while charging, skip the app on screen, finish queued accessibility work **on unlock**
+
+**Organisation & data**
+- Search, filters (user / system / running / frozen / Frost list / exceptions), sort (name, RAM, last used, install,
+  update, size), list or grid, **multi-select batch** actions
+- **Groups / tags** with colour, level and launcher shortcut
+- **History log**, **statistics** (freezes, boosts, RAM freed, by method, top apps)
+- **Backup & restore** of settings, lists, groups, schedules and frozen state (JSON)
+- Self-update check from **GitHub Releases** (signature-verified before install)
+
+**Design**
+- Material 3 Expressive, springy motion, haptics, empty states, floating blurred pill navigation
+- Theme studio: brand palette + 20 seed presets, **wallpaper colours**, light / dark / **pure black**, contrast
+  levels (follows Android 14's contrast setting), animated theme changes, Vazirmatn or phone font, text size,
+  corners & spacing
+- Soft **snowfall backdrop**, adaptive vector icon with themed (monochrome) layer
+- Full **English + Persian** with proper **RTL** (Persian is used automatically when the phone is in Persian)
+
+### Freeze methods (backends)
+
+| Method | Setup | Force stop | Restrict bg | Suspend | Disable | Hide |
+|---|---|:-:|:-:|:-:|:-:|:-:|
+| **Accessibility** | Turn on the service (Android 13+: "Allow restricted settings" first) | ✓ | | | | |
+| **Shizuku** | Start Shizuku (wireless debugging, no PC on Android 11+) | ✓ | ✓ | ✓ | ✓ | root mode |
+| **Root** | Magisk / KernelSU / APatch | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Device Owner** | `adb shell dpm set-device-owner com.miladx79.frostpro/com.miladx79.frostpro.engine.owner.FrostAdminReceiver` | | | ✓ | | ✓ |
+| **Dhizuku** | Install Dhizuku and allow FrostPro | | | ✓ | | ✓ |
+
+- **Accessibility** opens each app's *App info* page and presses **Force stop → OK** for you. Button labels are read
+  from the phone's own Settings app in every enabled language (plus a built-in multilingual list), so it works on
+  AOSP, Pixel, Samsung One UI, Xiaomi MIUI/HyperOS, ColorOS/OxygenOS and others; Android 15+ "icon + label" buttons
+  are handled; a cover screen hides the flashing pages; System UI, the launcher, the keyboard and FrostPro itself are
+  never touched. The success of every stop is checked with Android's `FLAG_STOPPED`.
+- **Shizuku and root share one implementation**: FrostPro runs its own small service in a privileged process (a
+  Shizuku *UserService* or a libsu *RootService*) that calls Android's activity / package services directly, falling
+  back to the equivalent `am` / `pm` / `cmd` verb. No deprecated `Shizuku.newProcess`, no shell per app.
+- **Device Owner / Dhizuku** use `DevicePolicyManager.setPackagesSuspended / setApplicationHidden`.
+
+### Build
+
+Requirements: JDK 17, Android SDK with platform `android-37.2` and build-tools 36/37.
+
+```bash
+echo "sdk.dir=$ANDROID_HOME" > local.properties
+./gradlew :app:assembleDebug        # app/build/outputs/apk/debug
+./gradlew :app:assembleRelease      # app/build/outputs/apk/release
+```
+
+Stack: AGP 9.5.3 · Gradle 9.9.3 · Kotlin 2.4.21 · Compose BOM 2026.12.00 (Material 3 1.5 Expressive) · minSdk 26 ·
+targetSdk 35. Modules: `:app` (UI, services, tiles, widget), `:engine` (freeze engine + backends), `:data` (settings
+& stores), `:core-ui` (theme system & shared components).
+
+**Release signing** (first match wins): env vars `FP_KEYSTORE_PATH`, `FP_KEYSTORE_PASSWORD`, `FP_KEY_ALIAS`,
+`FP_KEY_PASSWORD` → `keystore/release.properties` (never committed) → falls back to the debug key with a warning.
+
+**CI** (`.github/workflows/build.yml`) builds debug + release APKs on every push and attaches them to a GitHub Release
+for tags `v*`. Add these repository secrets to sign releases: `FP_KEYSTORE_B64` (base64 of the .jks/.p12),
+`FP_KEYSTORE_PASSWORD`, `FP_KEY_ALIAS`, `FP_KEY_PASSWORD`.
+
+### Privacy
+
+No analytics, no ads, no tracking. The only network request is the optional GitHub release check. The
+Accessibility service is used only for the narrow purpose described above and in the in-app disclosure.
+
+### Licence
+
+© 2026 Miladx79 — all rights reserved. Third-party notices: [NOTICE](NOTICE).
+FrostPro is written from scratch; no code was taken from KillApps or other proprietary apps, and GPL projects were
+used only as documentation of Android behaviour.
+
+---
+
+<div dir="rtl">
+
+## فارسی
+
+**فراست‌پرو** یک فریزکننده و متوقف‌کنندهٔ برنامهٔ زیبا و مدرن برای اندروید است. برنامه‌هایی را که باتری و حافظه را
+می‌بلعند متوقف می‌کند و برنامه‌هایی را که کم استفاده می‌کنید تا وقت نیاز **فریز** نگه می‌دارد. روی هر گوشی‌ای کار
+می‌کند: با **دسترس‌پذیری** (بدون روت و بدون کامپیوتر)، **شیزوکو**، **روت**، **مالک دستگاه** یا **دیزوکو** — و بهترین
+روش را خودش انتخاب می‌کند.
+
+> تصاویر: به‌زودی
+
+### امکانات
+
+- چهار سطح فریز: **توقف اجباری** ← **محدودیت پس‌زمینه** ← **تعلیق** ← **فریز عمیق** (غیرفعال‌سازی یا پنهان‌سازی)
+- موتور چندروشی با **جایگزینی خودکار** و ثبت روش و سطحی که هر برنامه با آن فریز شده (آزادسازی همیشه با همان روش)
+- **بررسی نتیجه** با پرچم‌های خود اندروید، و **محافظ ایمنی** برای برنامه‌های سیستمی و پیش‌فرض
+- **بوست** با یک لمس همراه با نمایش رم قبل و بعد
+- **فهرست فریز** (فریز خودکار) و **استثناها** (هرگز دست‌زده نمی‌شوند)
+- **کشوی برنامه‌های فریزشده** مثل یک لانچر کوچک: لمس = آزادسازی و باز کردن، و فریز دوباره پس از خروج
+- کاشی‌های تنظیمات سریع، **ویجت** صفحهٔ اصلی، میان‌برهای لانچر و آیکن «آزادسازی و باز کردن» برای هر برنامه
+- فریز خودکار **با خاموش شدن صفحه** و **پس از چند دقیقه در پس‌زمینه**، **زمان‌بندی** روزانه/هفتگی
+- جستجو، فیلتر، مرتب‌سازی، نمای فهرست یا شبکه، **انتخاب چندتایی**، **گروه‌ها** با رنگ، سطح و میان‌بر
+- **تاریخچه**، **آمار**، **پشتیبان و بازیابی** (JSON)، بررسی به‌روزرسانی از گیت‌هاب
+- راهنمای شروع برای هر روش (از جمله «اجازهٔ تنظیمات محدودشده» در اندروید ۱۳ به بالا) و توضیح شفاف دسترس‌پذیری
+- طراحی Material 3 Expressive، پوسته‌ها و رنگ‌بندی‌ها، رنگ‌های والپیپر، مشکی خالص، کنتراست، فونت وزیرمتن،
+  انیمیشن‌های فنری و پس‌زمینهٔ بارش برف
+- **فارسی و انگلیسی کامل** با راست‌به‌چپ درست؛ اگر زبان گوشی فارسی باشد، برنامه فارسی باز می‌شود
+
+### روش‌های فریز
+
+| روش | راه‌اندازی | توقف اجباری | محدودیت پس‌زمینه | تعلیق | غیرفعال | پنهان |
+|---|---|:-:|:-:|:-:|:-:|:-:|
+| دسترس‌پذیری | روشن کردن سرویس | ✓ | | | | |
+| شیزوکو | اجرای شیزوکو | ✓ | ✓ | ✓ | ✓ | حالت روت |
+| روت | مجیسک / کرنل‌اس‌یو / ای‌پچ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| مالک دستگاه | یک فرمان adb | | | ✓ | | ✓ |
+| دیزوکو | نصب دیزوکو و اجازه | | | ✓ | | ✓ |
+
+### ساخت
+
+</div>
+
+```bash
+echo "sdk.dir=$ANDROID_HOME" > local.properties
+./gradlew :app:assembleDebug :app:assembleRelease
+```
+
+<div dir="rtl">
+
+برای امضای نسخهٔ انتشار در گیت‌هاب اکشنز، این رازها را در مخزن تعریف کنید:
+`FP_KEYSTORE_B64`، `FP_KEYSTORE_PASSWORD`، `FP_KEY_ALIAS`، `FP_KEY_PASSWORD`. بدون آن‌ها نسخهٔ انتشار با کلید
+دیباگ امضا می‌شود.
+
+### حریم خصوصی
+
+بدون آنالیتیکس، تبلیغ یا ردیابی. تنها درخواست شبکه، بررسی اختیاری نسخهٔ جدید از گیت‌هاب است.
+
+### مجوز
+
+© ۲۰۲۶ Miladx79 — تمامی حقوق محفوظ است. اعلان‌های شخص ثالث در فایل [NOTICE](NOTICE).
+
+</div>
