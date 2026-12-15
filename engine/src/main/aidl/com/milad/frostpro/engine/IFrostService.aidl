@@ -24,4 +24,10 @@ interface IFrostService {
     boolean killBackground(String pkg, int userId) = 14;
     /** Re-install a package for the user (undo of an accidental uninstall-for-user). */
     boolean installExisting(String pkg, int userId) = 15;
+    /**
+     * 1.2.0: clears one app's cache (never its data): IPackageManager.deleteApplicationCacheFilesAsUser, and as root
+     * the contents of its cache / code_cache folders. Never uses `pm clear` (on Android < 14 it ignores --cache-only
+     * and wipes all data).
+     */
+    boolean clearCache(String pkg, int userId) = 17;
 }

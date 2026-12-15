@@ -57,17 +57,23 @@ class WorkService : Service() {
         const val UNFREEZE_ALL = "com.milad.frostpro.work.UNFREEZE_ALL"
         const val SCHEDULE = "com.milad.frostpro.work.SCHEDULE"
         const val CANCEL = "com.milad.frostpro.work.CANCEL"
+        /** 1.2.0: clear cache. arg null = automatic selection (tile / schedule / unlock), else [confirmedCache]. */
+        const val CLEAN_CACHE = "com.milad.frostpro.work.CLEAN_CACHE"
 
         private const val EXTRA_SOURCE = "source"
         private const val EXTRA_ARG = "arg"
 
         /** Finished jobs, for the in-app banner. */
-        data class Finished(val action: String, val title: String, val report: Report?)
+        data class Finished(val action: String, val title: String, val report: Report?,
+                            val cache: com.milad.frostpro.engine.cache.CacheReport? = null)
         private val _finished = MutableSharedFlow<Finished>(extraBufferCapacity = 8)
         val finished: SharedFlow<Finished> = _finished.asSharedFlow()
 
         /** Targets the user confirmed in the app (Boost count dialog), consumed by the next BOOST job. */
         @Volatile var confirmedPlan: com.milad.frostpro.engine.BoostTargets.Selection? = null
+
+        /** Apps the user picked on the Clear-cache screen, consumed by the next CLEAN_CACHE job (null = automatic). */
+        @Volatile var confirmedCache: List<String>? = null
 
         @Volatile private var inlineJob: Job? = null
 
@@ -171,6 +177,7 @@ class WorkService : Service() {
                 FREEZE_LIST -> context.getString(R.string.notif_freeze_list_title)
                 UNFREEZE_ALL -> context.getString(R.string.notif_unfreeze_title)
                 SCHEDULE -> app.data.schedules.get(arg.orEmpty())?.let { context.getString(R.string.notif_schedule_title, it.name) } ?: context.getString(R.string.app_name)
+                CLEAN_CACHE -> context.getString(R.string.cache_title)
                 FREEZE_GROUP -> app.data.groups.get(arg.orEmpty())?.name ?: context.getString(R.string.app_name)
                 else -> context.getString(R.string.banner_frozen)
             }
@@ -186,6 +193,10 @@ class WorkService : Service() {
                     }
                 }
             } else null
+            if (action == CLEAN_CACHE) {
+                try { runCache(source, title) } finally { progressJob?.cancel() }
+                return
+            }
             val report: Report? = try {
                 // Count first so the budget fits the batch (an accessibility run takes ~1-1.5 s per app).
                 val plan = if (action == BOOST) (confirmedPlan.also { confirmedPlan = null } ?: engine.boostPlan()) else null
@@ -238,6 +249,51 @@ class WorkService : Service() {
             }
         }
 
+        /** Clear cache (1.2.0): same notification progress / Cancel / banner path as the freeze jobs. */
+        private suspend fun runCache(source: Source, title: String) {
+            val cleaner = app.engine.cache
+            val picked = confirmedCache.also { confirmedCache = null }
+            // A scheduled clean with only Accessibility needs the screen: wait for the next unlock instead of failing.
+            if (picked == null && source == Source.SCHEDULE && cleaner.backend() == com.milad.frostpro.engine.cache.CacheBackend.ACCESSIBILITY &&
+                !com.milad.frostpro.engine.ScreenState.usable(context)) {
+                app.data.settings.cachePending.value = true
+                runCatching { Automation.sync(context) }
+                app.data.history.add(com.milad.frostpro.data.HistoryEntry(System.currentTimeMillis(), "info", "", context.getString(R.string.cache_title),
+                    com.milad.frostpro.engine.BackendId.ACCESSIBILITY.key, com.milad.frostpro.engine.cache.CacheCleaner.METHOD, true, "queued until unlock"))
+                return
+            }
+            if (service != null) runCatching {
+                val n = picked?.size ?: 0
+                NotificationManagerCompat.from(context).notify(Notifications.ID_WORK,
+                    Notifications.workProgress(context, if (n > 0) Progress(n, 0, null, null, null, Progress.Verb.CLEAN_CACHE) else null, title, n))
+            }
+            val budget = Watchdog.batchBudgetMs(picked?.size ?: 120, perAppMs = 20_000)
+            val report = try {
+                withTimeoutOrNull(budget) { cleaner.clean(picked, source) }
+                    .also { if (it == null) CrashLog.write(context, "WorkService watchdog: clean cache exceeded ${budget / 1000}s", RuntimeException("watchdog")) }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                CrashLog.write(context, "WorkService clean cache", e)
+                null
+            }
+            if (report != null) ActionTileState.last = CacheTexts.summary(context, report)
+            refreshTiles()
+            runCatching { com.milad.frostpro.widget.FrostWidget.updateAll(context) }
+            _finished.tryEmit(Finished(CLEAN_CACHE, title, null, report))
+            val inApp = com.milad.frostpro.MainActivity.visible
+            when {
+                report == null -> if (!inApp) toastMain(context.getString(R.string.work_timed_out))
+                inApp -> {}
+                else -> {
+                    if (app.data.settings.notifyResults.value || source == Source.NOTIFICATION) Notifications.text(context, title, CacheTexts.summary(context, report))
+                    if (source != Source.SCHEDULE && source != Source.API) toastMain("$title — ${CacheTexts.summary(context, report)}")
+                }
+            }
+            if (FrostAccessibilityService.launchBlocked.value && report?.failed?.any { it.error == com.milad.frostpro.engine.RunControl.LAUNCH_BLOCKED } == true) {
+                Notifications.launchBlocked(context)
+            }
+        }
+
         private suspend fun toastMain(msg: String) = withContext(Dispatchers.Main) {
             Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
         }
@@ -245,6 +301,7 @@ class WorkService : Service() {
         private fun refreshTiles() {
             runCatching { TileService.requestListeningState(context, ComponentName(context, BoostTileService::class.java)) }
             runCatching { TileService.requestListeningState(context, ComponentName(context, FreezeListTileService::class.java)) }
+            runCatching { TileService.requestListeningState(context, ComponentName(context, com.milad.frostpro.tiles.CacheTileService::class.java)) }
         }
     }
 }

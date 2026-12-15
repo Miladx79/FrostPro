@@ -113,6 +113,22 @@ class FreezeEngine private constructor(private val context: Context) {
         withContext(Dispatchers.Default) { doFreeze(pkgs.distinct(), level, source, respectExceptions, verb) }
     }
 
+    /**
+     * 1.2.0: runs [block] under the engine's lock (never at the same time as a freeze / Boost), with a fresh
+     * [RunControl] (cancel flag, stamps, notes) and [verb] for the accessibility cover. Progress is cleared after.
+     */
+    suspend fun <T> exclusive(verb: Progress.Verb, block: suspend () -> T): T = mutex.withLock {
+        RunControl.reset()
+        RunControl.verb = verb
+        try { block() } finally { _progress.value = null }
+    }
+
+    /** Progress of work running under [exclusive] (cache clean). */
+    fun setProgress(p: Progress?) { _progress.value = p }
+
+    /** Clear cache (1.2.0). */
+    val cache: com.milad.frostpro.engine.cache.CacheCleaner by lazy { com.milad.frostpro.engine.cache.CacheCleaner(context, this) }
+
     /** Stops the running batch after the current app (cover / notification / in-app Cancel). */
     fun cancel() { if (busy) RunControl.cancel() }
 

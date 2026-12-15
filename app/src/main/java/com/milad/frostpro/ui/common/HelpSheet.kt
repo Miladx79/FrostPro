@@ -54,6 +54,7 @@ fun HelpContent(modifier: Modifier = Modifier) {
         HelpItem(R.drawable.ms_bar_chart, Color(0xFF8B5CF6), R.string.help_levels_title, R.string.help_levels)
         HelpItem(R.drawable.ms_apps, Color(0xFF14B8A6), R.string.help_filters_title, R.string.help_filters)
         HelpItem(R.drawable.ms_info, Color(0xFF64748B), R.string.help_greyed_title, R.string.help_greyed)
+        HelpItem(R.drawable.ms_cleaning_services, Color(0xFF10B981), R.string.help_cache_title, R.string.help_cache)
         HelpItem(R.drawable.ms_data_usage, Color(0xFF0EA5E9), R.string.help_usage_title, R.string.help_usage)
         Spacer(Modifier.height(12.dp))
     }

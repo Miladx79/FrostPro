@@ -28,18 +28,11 @@ object AppLocale {
      * A size like «۳٫۴ گیگ» / "3.4 GB": number and unit in the UI language, isolated so it never reorders inside
      * a right-to-left sentence (1.0.0 showed "۳٫۴ GB آزاد از ۵ GBV").
      */
-    fun size(context: Context, bytes: Long): String {
-        val nf = NumberFormat.getInstance(get()).apply { maximumFractionDigits = 1; minimumFractionDigits = 0 }
-        val b = bytes.coerceAtLeast(0).toDouble()
-        val (value, unit) = when {
-            b >= 0.95 * GB -> (b / GB) to R.string.unit_gb
-            b >= MB -> Math.round(b / MB).toDouble() to R.string.unit_mb
-            else -> Math.round(b / KB).toDouble() to R.string.unit_kb
-        }
-        return TextBidi.isolate(nf.format(value) + "\u00A0" + context.getString(unit))
-    }
+    fun size(context: Context, bytes: Long): String = TextBidi.isolate(sizePlain(context, bytes))
 
-    private const val KB = 1000.0
-    private const val MB = 1000.0 * 1000
-    private const val GB = 1000.0 * 1000 * 1000
+    /** [size] without bidi isolates (for notifications / tiles that render plain text). Formatting: SizeFormat (unit-tested). */
+    fun sizePlain(context: Context, bytes: Long): String = com.milad.frostpro.engine.cache.SizeFormat.format(
+        bytes, get(),
+        com.milad.frostpro.engine.cache.SizeFormat.Units(context.getString(R.string.unit_kb), context.getString(R.string.unit_mb), context.getString(R.string.unit_gb)),
+    )
 }

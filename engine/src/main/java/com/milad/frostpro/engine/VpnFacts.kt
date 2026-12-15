@@ -34,19 +34,25 @@ object VpnFacts {
         Settings.Secure.getString(context.contentResolver, "always_on_vpn_app")?.takeIf { it.isNotBlank() }
     }.getOrNull()
 
+    /** How a force-stop of a VPN-capable app ended: [failure] (red row) or a [note] on a success; [retry] = try once more. */
+    data class VpnVerdict(val failure: String?, val note: String?, val retry: Boolean = false)
+
     /**
-     * Decides how a force-stop of a VPN-capable app ended (pure, unit-tested).
-     * Force stop kills the VPN service process, so a VPN that is still up afterwards either belongs to another app /
-     * the built-in VPN (the target is in the stopped state) or the target came straight back (Always-on VPN).
-     * @param stopped FLAG_STOPPED of the target after the stop
-     * @param vpnStillUp a VPN network is still visible after waiting
-     * @param isAlwaysOn the target is the Always-on VPN (null = unknown)
-     * @return null = fine, else a reason from [RunControl]
+     * Decides how a force-stop of a VPN-capable app ended (pure, unit-tested). Android hides who owns a VPN, so:
+     *  - the VPN went down → it was this app's: "VPN disconnected";
+     *  - this app is the Always-on VPN (when readable) → failure, Android restarts it;
+     *  - this app had no process before the stop (App info: "was not running" / "already stopped") or Android now
+     *    reports it stopped → the VPN that is still up is **another app's** (1.2.0: a note, no longer a failure — the
+     *    1.1.0 log had 11 red rows, all apps that were not even running while v2rayNG's VPN was up);
+     *  - it was running and is not reported stopped → try once more; still up → success with a warning note
+     *    (Always-on VPN or the app restarted itself).
+     * @param retried the stop was already repeated once
      */
-    fun verdict(stopped: Boolean, vpnStillUp: Boolean, isAlwaysOn: Boolean?): String? = when {
-        !vpnStillUp -> null
-        isAlwaysOn == true -> RunControl.VPN_ALWAYS_ON
-        stopped -> null
-        else -> RunControl.VPN_STILL_ON
+    fun verdict(stopped: Boolean, wasRunning: Boolean, vpnStillUp: Boolean, isAlwaysOn: Boolean?, retried: Boolean): VpnVerdict = when {
+        !vpnStillUp -> VpnVerdict(null, if (wasRunning) RunControl.VPN_DOWN else null)
+        isAlwaysOn == true -> VpnVerdict(RunControl.VPN_ALWAYS_ON, null)
+        !wasRunning || stopped -> VpnVerdict(null, RunControl.VPN_OTHER_APP)
+        !retried -> VpnVerdict(null, null, retry = true)
+        else -> VpnVerdict(null, RunControl.VPN_RECONNECTED)
     }
 }

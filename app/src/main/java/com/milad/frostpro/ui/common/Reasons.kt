@@ -4,6 +4,7 @@ import android.content.Context
 import com.milad.frostpro.R
 import com.milad.frostpro.engine.AccessibilityBackend
 import com.milad.frostpro.engine.RunControl
+import com.milad.frostpro.engine.cache.CacheText
 
 /**
  * Translates the engine's English reasons (stored in History) into the UI language (1.0.2).
@@ -38,6 +39,21 @@ object Reasons {
         RunControl.RESTARTED to R.string.reason_restarted,
         RunControl.VPN_ALWAYS_ON to R.string.reason_vpn_always_on,
         RunControl.VPN_STILL_ON to R.string.reason_vpn_still_on,
+        RunControl.VPN_OTHER_APP to R.string.reason_vpn_other_app,
+        RunControl.VPN_RECONNECTED to R.string.reason_vpn_reconnected,
+        // 1.2.0 clear cache
+        CacheText.NOTHING to R.string.reason_cache_nothing,
+        CacheText.UNVERIFIED to R.string.reason_cache_unverified,
+        CacheText.REBUILT to R.string.reason_cache_rebuilt,
+        CacheText.NOT_VERIFIED to R.string.reason_cache_not_verified,
+        CacheText.SAFETY_ABORT to R.string.reason_cache_safety,
+        CacheText.OPTION_NOT_FOUND to R.string.reason_cache_option,
+        CacheText.STORAGE_NOT_FOUND to R.string.reason_cache_storage,
+        CacheText.DIALOG_UNKNOWN to R.string.reason_cache_dialog,
+        CacheText.NEEDS_BACKEND to R.string.reason_cache_backend,
+        CacheText.SCREEN_OFF to R.string.reason_cache_screen,
+        CacheText.PRIVILEGED_FAILED to R.string.reason_cache_refused,
+        CacheText.NOT_INSTALLED to R.string.reason_not_installed,
         "VPN disconnected" to R.string.reason_vpn_down,
         AccessibilityBackend.SCREEN_LOCKED to R.string.reason_screen_locked,
         "queued until unlock" to R.string.reason_queued,
@@ -54,6 +70,11 @@ object Reasons {
     }
 
     private fun head(context: Context, p: String): String {
+        // "freed <bytes>" / "apps <n>" carry a value (cache rows)
+        if (p.startsWith(CacheText.FREED + " ")) p.removePrefix(CacheText.FREED + " ").trim().toLongOrNull()?.let {
+            return context.getString(R.string.reason_cache_freed, AppLocale.size(context, it))
+        }
+        if (p.startsWith("apps ")) p.removePrefix("apps ").trim().toIntOrNull()?.let { return context.getString(R.string.history_cache_apps, it) }
         for ((key, res) in table) if (p.startsWith(key, ignoreCase = true)) return context.getString(res)
         return p
     }

@@ -54,6 +54,11 @@ object LogExport {
                 "a11y speed ${app.data.settings.a11ySpeed.value}, default level ${app.data.settings.defaultLevel.value}, " +
                 "skip idle ${app.data.settings.skipIdleApps.value} (${com.milad.frostpro.engine.IdleMemo.all(context).size} remembered as not running), " +
                 "Freeze list ${app.data.settings.frostList.value.size} apps")
+            val st = app.data.settings
+            appendLine("Clear cache: backend ${app.engine.cache.backend().key}, " +
+                "last ${if (st.cacheLastCleaned.value > 0) java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(java.util.Date(st.cacheLastCleaned.value)) else "never"}, " +
+                "freed ${st.cacheLastFreed.value / 1000} KB (total ${st.cacheTotalFreed.value / 1_000_000} MB), exclusions ${st.cacheExclusions.value.size}, " +
+                "min ${st.cacheMinMb.value} MB, system ${st.cacheIncludeSystem.value}, pending ${st.cachePending.value}")
             appendLine()
             appendLine("History (newest first):")
             append(app.data.history.exportText())

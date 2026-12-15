@@ -78,6 +78,11 @@ object Schedules {
         }
         val group = if (s.target.startsWith("group:")) app.data.groups.get(s.target.removePrefix("group:")) else null
         val level = group?.level?.let { com.milad.frostpro.engine.Level.of(it) }
+        if (s.action == "cache") {
+            // Clear cache runs in the foreground service (progress, Cancel, its own result).
+            WorkService.start(context, WorkService.CLEAN_CACHE, if (notify) Source.USER else Source.SCHEDULE)
+            return com.milad.frostpro.engine.Report(emptyList())
+        }
         val r = when (s.action) {
             "unfreeze" -> engine.unfreeze(pkgs.filter { engine.isFrozen(it) }, Source.SCHEDULE)
             "boost" -> engine.boost(Source.SCHEDULE)
@@ -96,6 +101,8 @@ class ScheduleReceiver : BroadcastReceiver() {
         // Book the next occurrence first, then hand the (possibly long) run to the foreground service —
         // never hold the alarm broadcast for the whole run.
         Schedules.schedule(context, s)
-        if (s.enabled) WorkService.start(context, WorkService.SCHEDULE, com.milad.frostpro.engine.Source.SCHEDULE, s.id)
+        if (!s.enabled) return
+        if (s.action == "cache") WorkService.start(context, WorkService.CLEAN_CACHE, com.milad.frostpro.engine.Source.SCHEDULE)
+        else WorkService.start(context, WorkService.SCHEDULE, com.milad.frostpro.engine.Source.SCHEDULE, s.id)
     }
 }

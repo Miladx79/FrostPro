@@ -30,6 +30,11 @@ import com.milad.frostpro.engine.RunControl
 import com.milad.frostpro.engine.ScreenState
 import com.milad.frostpro.engine.VpnFacts
 import com.milad.frostpro.engine.Watchdog
+import com.milad.frostpro.engine.cache.CacheLabels
+import com.milad.frostpro.engine.cache.CacheResult
+import com.milad.frostpro.engine.cache.CacheSafety
+import com.milad.frostpro.engine.cache.CacheText
+import com.milad.frostpro.engine.cache.CacheVerify
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -261,11 +266,15 @@ class FrostAccessibilityService : AccessibilityService() {
                 ) { attempt -> stopOnce(pkg, names, otherNames, inspector, labels, t, attempt) }
                 var r = attemptAll()
                 if (r == null && vpnBefore) {
-                    r = vpnCheck(pkg, inspector, alwaysOn)
-                    if (r == RunControl.VPN_STILL_ON && !cancelledNow()) {
+                    // App info said it had no process: the VPN that is up cannot be this app's (1.2.0).
+                    val wasRunning = RunControl.noteOf(pkg).let { it == null || !(it.startsWith(RunControl.NOT_RUNNING) || it.startsWith(RunControl.ALREADY_STOPPED)) }
+                    var v = vpnCheck(pkg, inspector, alwaysOn, wasRunning, retried = false)
+                    if (v.retry && !cancelledNow()) {
                         // One more full try: the first confirmation may not have landed, or the app came straight back.
-                        r = attemptAll() ?: vpnCheck(pkg, inspector, alwaysOn)
+                        r = attemptAll()
+                        v = vpnCheck(pkg, inspector, alwaysOn, wasRunning, retried = true)
                     }
+                    if (r == null) { r = v.failure; v.note?.let { RunControl.addNote(pkg, it) } }
                 }
                 if (r == RunControl.TIMEOUT && inspector.isStopped(pkg)) r = null
                 // Not running any more (stopped now, or App info said there was nothing to stop): later runs may skip it.
@@ -292,16 +301,18 @@ class FrostAccessibilityService : AccessibilityService() {
 
     @Volatile private var cover: OverlayCover? = null
 
-    /** After a VPN app was stopped: did its VPN really go down? */
-    private suspend fun vpnCheck(pkg: String, inspector: AppInspector, alwaysOn: String?): String? {
-        val down = waitFor(2_500, 150) { if (!VpnFacts.vpnActive(this)) true else null } != null
-        val verdict = VpnFacts.verdict(
+    /** After a VPN app was stopped: did a VPN really go down, and whose was the one still up? */
+    private suspend fun vpnCheck(pkg: String, inspector: AppInspector, alwaysOn: String?, wasRunning: Boolean, retried: Boolean): VpnFacts.VpnVerdict {
+        // An app that was not running cannot hold the VPN: no need to wait for it to drop.
+        val down = if (!wasRunning) !VpnFacts.vpnActive(this)
+            else waitFor(2_500, 150) { if (!VpnFacts.vpnActive(this)) true else null } != null
+        return VpnFacts.verdict(
             stopped = inspector.isStopped(pkg),
+            wasRunning = wasRunning,
             vpnStillUp = !down,
             isAlwaysOn = alwaysOn?.let { it == pkg },
+            retried = retried,
         )
-        if (verdict == null && down) RunControl.note(pkg, "VPN disconnected")
-        return verdict
     }
 
     /**
@@ -703,6 +714,395 @@ class FrostAccessibilityService : AccessibilityService() {
             }
         }
     }
+
+    // ---- 1.2.0: clear cache ---------------------------------------------------------------------------------
+
+    /**
+     * Clears the cache of [pkgs] through App info, one after another (screen on and unlocked).
+     *
+     * Flows (adapted from SD Maid SE's AppCleaner specs, GPL-3.0, d4rken-org):
+     *  - HyperOS / MIUI Security app: "Clear data" menu button → sheet → **Clear cache** → "Clear cache?" → OK;
+     *  - AOSP / One UI / ColorOS / most others: "Storage & cache" → **Clear cache** (no dialog on AOSP);
+     *  - a "Clear cache" button right on App info (some ROMs) → tap (→ confirm when a cache dialog appears).
+     * Safety ([CacheSafety], unit-tested): only clear-cache labels are ever tapped as the action; a confirmation is
+     * pressed only in a dialog that names the cache and shows no clear-data wording; anything else is cancelled.
+     * Each app is verified by re-reading its cache size ([sizeOf], [CacheVerify]).
+     */
+    suspend fun clearCaches(
+        pkgs: List<String>,
+        inspector: AppInspector,
+        overlay: Boolean,
+        speed: String,
+        finish: String,
+        sizeOf: (String) -> Long?,
+        isCancelled: () -> Boolean,
+        onEach: (Int, String) -> Unit,
+    ): Map<String, CacheResult> = withContext(worker) {
+        val out = LinkedHashMap<String, CacheResult>()
+        val labels = LabelSource.cache(this@FrostAccessibilityService)
+        val t = timing(speed)
+        watched = SETTINGS_PACKAGES + resolveDetailsPackages()
+        val startedFrom = _foreground.value
+        val cover = if (overlay) withContext(Dispatchers.Main) {
+            runCatching { OverlayCover(this@FrostAccessibilityService) { RunControl.cancel() }.also { it.show() } }.getOrNull()
+        } else null
+        this@FrostAccessibilityService.cover = cover
+        automationActive = true
+        var blockedStreak = 0
+        var blocked = false
+        var prevNames: Set<String> = emptySet()
+        try {
+            for ((i, pkg) in pkgs.withIndex()) {
+                val cancelledNow = { isCancelled() || cover?.cancelled == true }
+                when {
+                    cancelledNow() -> { out[pkg] = CacheResult.Skipped(pkg, CacheText.CANCELLED); continue }
+                    blocked -> { out[pkg] = CacheResult.Failed(pkg, RunControl.LAUNCH_BLOCKED); continue }
+                    !ScreenState.usable(this@FrostAccessibilityService) -> { out[pkg] = CacheResult.Skipped(pkg, CacheText.SCREEN_OFF); continue }
+                }
+                onEach(i, pkg)
+                val label = inspector.label(pkg)
+                val names = inspector.labelVariants(pkg) + label
+                val otherNames = prevNames.filterNot { o -> names.any { Labels.key(it) == Labels.key(o) } }.toSet()
+                prevNames = names
+                if (cover != null) {
+                    val icon: Drawable? = runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull()
+                    withContext(Dispatchers.Main) { cover.update(i, pkgs.size, label, icon) }
+                }
+                val before = sizeOf(pkg)
+                if (before != null && before in 0..CacheVerify.EMPTY_BYTES) {
+                    out[pkg] = CacheResult.Cleaned(pkg, 0, CacheText.NOTHING); continue
+                }
+                cacheNote.remove(pkg)
+                currentPkg = pkg
+                val r = Watchdog.retrying(
+                    tries = 2, timeoutMs = t.attempt + 6_000, isCancelled = cancelledNow,
+                    noRetry = { it == RunControl.CANCELLED || it == CacheText.SAFETY_ABORT || it == CacheText.DIALOG_UNKNOWN },
+                ) { attempt -> clearCacheOnce(pkg, names, otherNames, labels, t, attempt) }
+                out[pkg] = when {
+                    r == RunControl.CANCELLED -> CacheResult.Skipped(pkg, CacheText.CANCELLED)
+                    r != null -> CacheResult.Failed(pkg, r)
+                    cacheNote[pkg] == CacheText.NOTHING -> CacheResult.Cleaned(pkg, 0, CacheText.NOTHING)
+                    else -> verifyCache(pkg, before, sizeOf)
+                }
+                if (r == RunControl.LAUNCH_BLOCKED) {
+                    if (++blockedStreak >= 2) { blocked = true; _launchBlocked.value = true }
+                } else {
+                    blockedStreak = 0
+                    if (r == null) _launchBlocked.value = false
+                }
+            }
+        } finally {
+            withContext(NonCancellable) {
+                runCatching { finishRun(finish, startedFrom) }
+                automationActive = false
+                this@FrostAccessibilityService.cover = null
+                if (cover != null) withContext(Dispatchers.Main) { cover.dismiss() }
+            }
+        }
+        out
+    }
+
+    /** Remarks of the current clear (e.g. "no cache to clear"), per package. */
+    private val cacheNote = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** Re-reads the size until it dropped (≤ 3 s). */
+    private suspend fun verifyCache(pkg: String, before: Long?, sizeOf: (String) -> Long?): CacheResult {
+        val deadline = SystemClock.uptimeMillis() + 3_000
+        while (true) {
+            val final = SystemClock.uptimeMillis() >= deadline
+            when (val v = CacheVerify.verdict(before, sizeOf(pkg), final)) {
+                is CacheVerify.Verdict.Ok -> return CacheResult.Cleaned(pkg, v.freed, v.note)
+                null -> return CacheResult.Failed(pkg, CacheText.NOT_VERIFIED)
+                CacheVerify.Verdict.NotYet -> delay(300)
+            }
+        }
+    }
+
+    /** What the app's page offers for the cache (one scan). */
+    private class CachePage(
+        val identity: Boolean, val stale: Boolean, val busy: Boolean, val window: String?,
+        val opener: Find.Button?, val direct: Find.Button?, val directDisabled: Boolean,
+        val storage: Find.Button?, val manageSpaceOnly: Boolean, val texts: List<String>,
+    ) {
+        val actionable get() = opener != null || direct != null || directDisabled || storage != null || manageSpaceOnly
+    }
+
+    private fun cachePage(names: Set<String>, otherNames: Set<String>, pkg: String, l: CacheLabels): CachePage? {
+        val rs = roots()
+        if (rs.isEmpty()) return null
+        var identity = false; var other = false; var busy = false
+        var opener: Find.Button? = null; var direct: Find.Button? = null; var directDisabled = false
+        var storage: Find.Button? = null; var manage = false
+        val texts = ArrayList<String>()
+        for (root in rs) {
+            val winPkg = root.packageName?.toString()
+            forEachNode(root) { n ->
+                val text = n.text
+                if (text != null && texts.size < 8 && text.length in 1..28) texts += text.toString()
+                if (!identity && (text != null && Labels.isIdentity(text, names, pkg) ||
+                        n.contentDescription?.let { Labels.isIdentity(it, names, pkg) } == true)) identity = true
+                if (!other && otherNames.isNotEmpty() && text != null && Labels.isIdentity(text, otherNames, "")) other = true
+                if (!busy && text != null && text.length <= 30 && (text.contains("…") || text.contains("..."))) busy = true
+                if (text == null || !n.isVisibleToUser) return@forEachNode
+                when {
+                    opener == null && CacheSafety.isSheetOpener(text, winPkg, l) ->
+                        opener = cacheTarget(n, root, l, allowOpener = true)
+                    direct == null && !directDisabled && CacheSafety.isClearCacheTarget(text, l) -> {
+                        val tgt = cacheTarget(n, root, l)
+                        if (tgt == null || !n.isEnabled || !tgt.node.isEnabled) directDisabled = true else direct = tgt
+                    }
+                    storage == null && CacheSafety.isStorageEntry(text, l) -> storage = cacheTarget(n, root, l, navigation = true)
+                    Labels.norm(text) in l.manageSpace -> manage = true
+                }
+            }
+        }
+        return CachePage(identity, other && !identity, busy, rs.first().packageName?.toString(), opener, direct, directDisabled,
+            storage, manageSpaceOnly = manage && opener == null && direct == null && storage == null, texts)
+    }
+
+    /**
+     * The node to press for a label: the label itself when clickable, else a clickable parent (≤ 3 up) whose whole
+     * subtree holds no data wording (a container that also holds "Clear storage" is never pressed), else a gesture
+     * tap on the label's own centre.
+     */
+    private fun cacheTarget(n: AccessibilityNodeInfo, root: AccessibilityNodeInfo, l: CacheLabels, allowOpener: Boolean = false, navigation: Boolean = false): Find.Button? {
+        fun dangerIn(x: AccessibilityNodeInfo): Boolean {
+            var hit = false
+            forEachNode(x, limit = 80) { c ->
+                if (c == n) return@forEachNode
+                val tx = c.text ?: c.contentDescription ?: return@forEachNode
+                // navigation rows may say "… used in internal storage": only a real clear-data label counts there
+                if (if (navigation) Labels.norm(tx) in l.clearData else CacheSafety.isDataDanger(tx, l)) hit = true
+            }
+            return hit
+        }
+        if (!allowOpener && !navigation && CacheSafety.isDataDanger(n.text, l)) return null
+        if (clickable(n) && !dangerIn(n)) return Find.Button(n, n.windowId, Rect().also { n.getBoundsInScreen(it) })
+        var p = n.parent; var depth = 0
+        while (p != null && depth < 3) {
+            if (clickable(p)) {
+                return if (dangerIn(p)) tapOnly(n) else Find.Button(p, p.windowId, Rect().also { p.getBoundsInScreen(it) })
+            }
+            p = p.parent; depth++
+        }
+        return tapOnly(n)
+    }
+
+    private fun tapOnly(n: AccessibilityNodeInfo): Find.Button? {
+        val b = Rect().also { n.getBoundsInScreen(it) }
+        return if (b.isEmpty) null else Find.Button(n, n.windowId, b, tapOnly = true)
+    }
+
+    /** One try for one app: open App info, find the cache action, press it, confirm only a cache dialog. */
+    private suspend fun clearCacheOnce(pkg: String, names: Set<String>, otherNames: Set<String>, l: CacheLabels, t: Timing, attempt: Int): String? {
+        if (attempt > 0 && android.os.Build.VERSION.SDK_INT >= 31) runCatching { performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE) }
+        val t0 = SystemClock.uptimeMillis()
+        if (!openDetails(pkg, alternate = attempt > 0)) return RunControl.CANNOT_OPEN
+        val appeared = waitFor(t.launch, t.poll) {
+            if (lastSettingsWindowAt > t0 || lastSettingsEventAt > t0) SystemClock.uptimeMillis() else null
+        }
+        if (RunControl.cancelled) return RunControl.CANCELLED
+        if (appeared == null) return RunControl.LAUNCH_BLOCKED
+        var seenUnnamed = 0
+        var scrolls = 0
+        var last: CachePage? = null
+        val page = waitFor(t.page + 1_500, t.poll) {
+            val s = cachePage(names, otherNames, pkg, l) ?: return@waitFor null
+            last = s
+            val since = SystemClock.uptimeMillis() - appeared
+            if (s.stale) return@waitFor null
+            val trusted = s.identity || (++seenUnnamed >= 3 && since >= 900)
+            when {
+                !trusted -> null
+                s.actionable -> s
+                else -> {
+                    if (!s.busy && scrolls < 3 && since > 600L * (scrolls + 1)) { if (scrollForward()) scrolls++ else scrolls = 3 }
+                    null
+                }
+            }
+        }
+        if (RunControl.cancelled) return RunControl.CANCELLED
+        val p = page ?: return CacheText.STORAGE_NOT_FOUND + " · " + describeCache(last)
+        return when {
+            p.opener != null -> sheetFlow(p.opener, l, t)
+            p.direct != null -> { if (!press(p.direct)) RunControl.CLICK_REFUSED else optionalConfirm(l, t) }
+            p.directDisabled || p.manageSpaceOnly -> { cacheNote[pkg] = CacheText.NOTHING; null }
+            p.storage != null -> storageFlow(pkg, p.storage, l, t)
+            else -> CacheText.STORAGE_NOT_FOUND
+        }
+    }
+
+    /** HyperOS / MIUI: the "Clear data" menu opens a sheet; only its "Clear cache" row is pressed. */
+    private suspend fun sheetFlow(opener: Find.Button, l: CacheLabels, t: Timing): String? {
+        if (!press(opener)) return RunControl.CLICK_REFUSED
+        var allDataSeenAt = 0L
+        val option = waitFor(t.confirm + 1_500, t.poll) {
+            var found: Find.Button? = null
+            var onlyData = false
+            for (root in roots()) {
+                forEachNode(root, limit = 1500) { n ->
+                    val tx = n.text ?: return@forEachNode
+                    if (!n.isVisibleToUser) return@forEachNode
+                    if (found == null && CacheSafety.isClearCacheTarget(tx, l)) found = cacheTarget(n, root, l)
+                    else if (Labels.norm(tx) in l.clearData && n.windowId != opener.windowId) onlyData = true
+                }
+            }
+            when {
+                found != null -> found
+                onlyData -> {
+                    // The sheet / dialog offers only "Clear all data": this app has no cache. Never confirmed.
+                    if (allDataSeenAt == 0L) allDataSeenAt = SystemClock.uptimeMillis()
+                    if (SystemClock.uptimeMillis() - allDataSeenAt > 900) NO_CACHE_MARK else null
+                }
+                else -> null
+            }
+        }
+        if (RunControl.cancelled) { backOut(l); return RunControl.CANCELLED }
+        if (option == null || option === NO_CACHE_MARK) {
+            backOut(l)
+            return if (option === NO_CACHE_MARK) { markNothing(); null } else CacheText.OPTION_NOT_FOUND
+        }
+        if (!press(option)) { backOut(l); return RunControl.CLICK_REFUSED }
+        return confirmCache(l, t, required = true, retap = option)
+    }
+
+    @Volatile private var currentPkg: String? = null
+    private fun markNothing() { currentPkg?.let { cacheNote[it] = CacheText.NOTHING } }
+
+    /** AOSP and most skins: open the app's storage page and press its "Clear cache" button. */
+    private suspend fun storageFlow(pkg: String, entry: Find.Button, l: CacheLabels, t: Timing): String? {
+        if (!press(entry)) return RunControl.CLICK_REFUSED
+        var disabledSince = 0L
+        val openedAt = SystemClock.uptimeMillis()
+        var scrolls = 0
+        val btn = waitFor(t.page, t.poll) {
+            var found: Find.Button? = null
+            var disabled = false
+            for (root in roots()) forEachNode(root, limit = 1500) { n ->
+                val tx = n.text ?: return@forEachNode
+                if (found != null || !n.isVisibleToUser || !CacheSafety.isClearCacheTarget(tx, l)) return@forEachNode
+                val tgt = cacheTarget(n, root, l)
+                if (tgt == null || !n.isEnabled || !tgt.node.isEnabled) disabled = true else found = tgt
+            }
+            when {
+                found != null -> found
+                disabled -> {
+                    // AOSP greys "Clear cache" when there is none (re-checked: the size is computed asynchronously).
+                    if (disabledSince == 0L) disabledSince = SystemClock.uptimeMillis()
+                    if (SystemClock.uptimeMillis() - disabledSince > 1_200) NO_CACHE_MARK else null
+                }
+                else -> {
+                    // the button can sit below the fold (large fonts): scroll a little after a moment
+                    if (scrolls < 2 && SystemClock.uptimeMillis() - openedAt > 1_200L * (scrolls + 1)) { if (scrollForward()) scrolls++ else scrolls = 2 }
+                    null
+                }
+            }
+        }
+        if (RunControl.cancelled) return RunControl.CANCELLED
+        if (btn === NO_CACHE_MARK) { cacheNote[pkg] = CacheText.NOTHING; return null }
+        val b = btn ?: return CacheText.OPTION_NOT_FOUND + " · " + describeCache(null)
+        if (!press(b)) return RunControl.CLICK_REFUSED
+        return optionalConfirm(l, t)
+    }
+
+    /** After a direct "Clear cache" press some skins ask "Clear cache?": confirm it (only if it is a cache dialog). */
+    private suspend fun optionalConfirm(l: CacheLabels, t: Timing): String? = confirmCache(l, t, required = false, retap = null)
+
+    /**
+     * Waits for a confirmation dialog. SAFE (names the cache, no data wording) → press its positive button.
+     * UNSAFE / unknown → never pressed: cancelled at the deadline. [required] = the flow always shows a dialog
+     * (HyperOS); otherwise no dialog within a short time simply means "done".
+     */
+    private suspend fun confirmCache(l: CacheLabels, t: Timing, required: Boolean, retap: Find.Button?): String? {
+        val wait = if (required) t.confirm + 1_500 else 1_200L
+        var verdict = CacheSafety.Dialog.UNKNOWN
+        var retapped = false
+        var sawDialog = false
+        val button = waitFor(wait, t.poll) {
+            val d = findCacheDialog(l) ?: return@waitFor null
+            sawDialog = true
+            verdict = d.first
+            when (d.first) {
+                CacheSafety.Dialog.SAFE -> d.second
+                CacheSafety.Dialog.UNSAFE -> {
+                    // Still the sheet (it lists "Clear all data" next to "Clear cache"): the row tap did not land.
+                    if (retap != null && !retapped && d.third) { retapped = true; runCatching { retap.node.performAction(AccessibilityNodeInfo.ACTION_CLICK) } }
+                    null
+                }
+                CacheSafety.Dialog.UNKNOWN -> null
+            }
+        }
+        if (RunControl.cancelled) { if (sawDialog) backOut(l); return RunControl.CANCELLED }
+        if (button == null) {
+            if (!sawDialog) return if (required) CacheText.DIALOG_UNKNOWN.also { backOut(l) } else null
+            backOut(l)
+            return if (verdict == CacheSafety.Dialog.UNSAFE) CacheText.SAFETY_ABORT else CacheText.DIALOG_UNKNOWN
+        }
+        if (!press(button)) { backOut(l); return RunControl.CLICK_REFUSED }
+        // the dialog closes (or the button greys); a few hundred ms is enough before the size check
+        waitFor(1_500, t.poll) { if (findCacheDialog(l) == null) true else null }
+        return null
+    }
+
+    /**
+     * A dialog-like window on screen: the window holding android:id/button1 or a dialog title / action sheet.
+     * Returns (verdict from its texts, its positive button when safe to press, whether it still shows a cache row).
+     */
+    private fun findCacheDialog(l: CacheLabels): Triple<CacheSafety.Dialog, Find.Button?, Boolean>? {
+        for (root in roots()) {
+            var positive: AccessibilityNodeInfo? = null
+            var isDialog = false
+            var cacheRow = false
+            val texts = ArrayList<CharSequence>()
+            val buttons = ArrayList<AccessibilityNodeInfo>()
+            forEachNode(root, limit = 600) { n ->
+                val id = n.viewIdResourceName.orEmpty()
+                if (id == "android:id/button1") { positive = n; isDialog = true }
+                if (DIALOG_IDS.any { id.endsWith(it) }) isDialog = true
+                val tx = n.text ?: return@forEachNode
+                if (id == "android:id/button1" || id == "android:id/button2" || id == "android:id/button3") return@forEachNode
+                if (n.className?.toString()?.endsWith("Button") == true) { buttons += n; return@forEachNode }
+                if (CacheSafety.isClearCacheTarget(tx, l)) cacheRow = true
+                texts += tx
+            }
+            if (!isDialog) continue
+            val verdict = CacheSafety.dialog(texts, l)
+            if (verdict != CacheSafety.Dialog.SAFE) return Triple(verdict, null, cacheRow)
+            val pos = positive?.takeIf { it.isEnabled && !CacheSafety.isDataDanger(it.text, l) && !(it.text?.let { t -> Labels.norm(t) in l.cancel || Labels.norm(t) in Labels.CANCEL } ?: false) }
+                ?: buttons.firstOrNull { it.isEnabled && CacheSafety.isConfirmButton(it.text, l) }
+            return Triple(verdict, pos?.let { Find.Button(it, it.windowId, Rect().also(it::getBoundsInScreen)) }, cacheRow)
+        }
+        return null
+    }
+
+    /** Leave a sheet / dialog without confirming: its Cancel button, else BACK. */
+    private suspend fun backOut(l: CacheLabels) {
+        var cancel: AccessibilityNodeInfo? = null
+        for (root in roots()) forEachNode(root, limit = 600) { n ->
+            if (cancel != null) return@forEachNode
+            val id = n.viewIdResourceName.orEmpty()
+            val tx = n.text
+            if (id == "android:id/button2" || (tx != null && (Labels.norm(tx) in l.cancel || Labels.norm(tx) in Labels.CANCEL) && clickable(n))) cancel = n
+        }
+        val c = cancel
+        if (c == null || !runCatching { c.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)) performGlobalAction(GLOBAL_ACTION_BACK)
+        delay(250)
+    }
+
+    private fun describeCache(s: CachePage?): String {
+        val win = s?.window ?: lastWindow.ifBlank { activePackage().orEmpty() }
+        val parts = arrayListOf("screen ${win.ifBlank { "?" }}")
+        if (s != null) {
+            parts += if (s.identity) "app page recognised" else "app name not on screen"
+            if (s.texts.isNotEmpty()) parts += "texts: " + s.texts.take(6).joinToString(" | ")
+        }
+        return parts.joinToString(" · ")
+    }
+
+    /** Ids that mark a dialog / action sheet window (AOSP AlertDialog, MIUIX). A Settings page never has them. */
+    private val DIALOG_IDS = listOf("android:id/alertTitle", "id/alertTitle", "id/action_sheet_root_view", "id/action_sheet_content")
+    @Suppress("DEPRECATION")
+    private val NO_CACHE_MARK: Find.Button by lazy { Find.Button(AccessibilityNodeInfo.obtain(), -1, Rect(), tapOnly = true) }
 
     private val SCREEN_LOCKED get() = com.milad.frostpro.engine.AccessibilityBackend.SCREEN_LOCKED
 }

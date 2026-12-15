@@ -154,6 +154,7 @@ fun HomeScreen() {
                 CountTile(runningCount.toString(), stringResource(R.string.count_running), R.drawable.ms_bolt, Color(0xFFF59E0B), Modifier.weight(1f)) { ui.tab = MainTab.APPS }
                 CountTile(list.size.toString(), stringResource(R.string.count_list), R.drawable.ms_checklist, Color(0xFF14B8A6), Modifier.weight(1f)) { ui.push(Route.Lists("frost")) }
             }
+            com.milad.frostpro.ui.cache.CacheCard()
             val privileged = status?.any { it.ready && it.id != com.milad.frostpro.engine.BackendId.ACCESSIBILITY } == true
             AnimatedVisibility(blocked || (popupsDenied && !privileged), enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 NoticeCard(R.drawable.ms_warning, stringResource(if (blocked) R.string.blocked_text else R.string.popups_denied_home),

@@ -197,7 +197,57 @@ class FrostServiceImpl() : IFrostService.Stub() {
         return shOk("cmd", "package", "install-existing", "--user", userId.toString(), pkg)
     }
 
+    override fun clearCache(pkg: String, userId: Int): Boolean {
+        if (!valid(pkg)) return false
+        // 1) the package manager's own cache clear (what Settings' "Clear cache" button calls). Needs
+        //    DELETE_CACHE_FILES, which the shell (Shizuku) and root have.
+        if (attempt("deleteApplicationCacheFilesAsUser") { deleteCacheViaPm(pkg, userId) }) return true
+        // 2) root only: empty the cache folders directly (CachePaths: own cache dirs only, links never followed).
+        if (isRoot) {
+            val freed = runCatching { com.milad.frostpro.engine.cache.CachePaths.wipe(pkg, userId) }.getOrDefault(-1L)
+            if (freed >= 0) return true
+            last = "no cache folder found for $pkg"
+        }
+        return false
+    }
+
+    /**
+     * IPackageManager.deleteApplicationCacheFilesAsUser(pkg, userId, IPackageDataObserver). The observer is a
+     * hand-made binder answering IPackageDataObserver.onRemoveCompleted(String, boolean) (oneway, transaction 1),
+     * so the call waits for the real result instead of guessing. Without an observer (proxy unavailable) the call is
+     * still made and the app re-reads the cache size to verify.
+     */
+    private fun deleteCacheViaPm(pkg: String, userId: Int): Boolean {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val result = java.util.concurrent.atomic.AtomicInteger(-1)
+        val binder = object : android.os.Binder() {
+            override fun onTransact(code: Int, data: android.os.Parcel, reply: android.os.Parcel?, flags: Int): Boolean {
+                if (code == android.os.IBinder.FIRST_CALL_TRANSACTION) {
+                    runCatching {
+                        data.enforceInterface(OBSERVER)
+                        data.readString()
+                        result.set(if (data.readInt() != 0) 1 else 0)
+                    }
+                    latch.countDown()
+                    return true
+                }
+                return super.onTransact(code, data, reply, flags)
+            }
+        }
+        val observer = runCatching {
+            Class.forName("$OBSERVER\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, binder)
+        }.getOrNull()
+        val asUser = pm?.javaClass?.methods?.any { it.name == "deleteApplicationCacheFilesAsUser" && it.parameterTypes.size == 3 } == true
+        if (asUser) call(pm, "deleteApplicationCacheFilesAsUser", pkg, userId, observer)
+        else call(pm, "deleteApplicationCacheFiles", pkg, observer)
+        if (observer == null) { Thread.sleep(400); return true }
+        if (!latch.await(15, TimeUnit.SECONDS)) return true // no answer: the app verifies by re-reading the size
+        if (result.get() == 0) { last = "package manager reported failure"; return false }
+        return true
+    }
+
     companion object {
+        private const val OBSERVER = "android.content.pm.IPackageDataObserver"
         private const val SHELL_UID = 2000
         private const val STATE_ENABLED = 1
         private const val STATE_DISABLED = 2

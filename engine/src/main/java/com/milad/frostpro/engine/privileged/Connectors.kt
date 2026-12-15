@@ -35,6 +35,8 @@ interface PrivilegedOps {
     fun enableAccessibility(component: String): Boolean
     fun grantUsageAccess(pkg: String, user: Int): Boolean
     fun screenOff(): Boolean
+    /** 1.2.0: clear one app's cache (never data). */
+    fun clearCache(pkg: String, user: Int): Boolean
     fun lastError(): String
 }
 
@@ -52,6 +54,7 @@ class RemoteOps(private val s: IFrostService) : PrivilegedOps {
     override fun enableAccessibility(component: String) = safe(false) { s.enableAccessibilityService(component) }
     override fun grantUsageAccess(pkg: String, user: Int) = safe(false) { s.grantUsageAccess(pkg, user) }
     override fun screenOff() = safe(false) { s.screenOff() }
+    override fun clearCache(pkg: String, user: Int) = safe(false) { s.clearCache(pkg, user) }
     override fun lastError(): String = safe("") { s.lastError() }
     val alive: Boolean get() = s.asBinder().isBinderAlive
 }
@@ -123,6 +126,21 @@ class RootShellOps : PrivilegedOps {
     }
     override fun grantUsageAccess(pkg: String, user: Int) = ok(pkg) && run("cmd", "appops", "set", "--user", "$user", pkg, "GET_USAGE_STATS", "allow")
     override fun screenOff() = run("input", "keyevent", "223")
+    /** Only the app's own cache / code_cache folders' contents (CachePaths; find without -L never follows links). */
+    override fun clearCache(pkg: String, user: Int): Boolean {
+        if (!ok(pkg)) return false
+        val cmds = com.milad.frostpro.engine.cache.CachePaths.shellCommands(pkg, user)
+        var any = false
+        for (c in cmds) {
+            val dir = c[1]
+            if (!com.milad.frostpro.engine.cache.CachePaths.isAllowed(dir, pkg, user)) continue
+            // a missing folder is fine (not every app has every cache dir)
+            val r = Shell.cmd("[ -d ${q(dir)} ] && [ ! -L ${q(dir)} ] && " + c.joinToString(" ") { q(it) }).exec()
+            if (r.isSuccess) any = true
+        }
+        if (!any) last = "no cache folder found for $pkg"
+        return any
+    }
     override fun lastError() = last
 }
 

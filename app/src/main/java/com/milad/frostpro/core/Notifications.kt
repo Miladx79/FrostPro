@@ -158,6 +158,23 @@ object Notifications {
         NotificationManagerCompat.from(context).notify(ID_RESULT, n)
     }
 
+    /** A one-line result (clear cache). */
+    @android.annotation.SuppressLint("MissingPermission")
+    fun text(context: Context, title: String, text: String) {
+        if (!canPost(context)) return
+        val n = NotificationCompat.Builder(context, CH_RESULTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setTimeoutAfter(15_000)
+            .setColor(0xFF2459D1.toInt())
+            .setContentIntent(openApp(context, "cache", 22))
+            .build()
+        NotificationManagerCompat.from(context).notify(ID_RESULT, n)
+    }
+
     @android.annotation.SuppressLint("MissingPermission")
     fun newApp(context: Context, pkg: String, label: String) {
         if (!canPost(context)) return
