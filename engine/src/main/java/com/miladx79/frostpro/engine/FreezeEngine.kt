@@ -66,7 +66,10 @@ class FreezeEngine private constructor(private val context: Context) {
 
     data class BackendStatus(val id: BackendId, val methods: Set<Method>) { val ready get() = methods.isNotEmpty() }
 
-    suspend fun backendStatus(): List<BackendStatus> = orderedBackends().map { BackendStatus(it.id, runCatching { it.capabilities() }.getOrDefault(emptySet())) }
+    /** Off the main thread: some backends bind services or ask Dhizuku / root (binder + IO), which can stall the UI. */
+    suspend fun backendStatus(): List<BackendStatus> = withContext(Dispatchers.IO) {
+        orderedBackends().map { BackendStatus(it.id, runCatching { it.capabilities() }.getOrDefault(emptySet())) }
+    }
 
     /** The deepest level any backend can reach right now. */
     suspend fun bestLevel(): Level? {
@@ -106,6 +109,7 @@ class FreezeEngine private constructor(private val context: Context) {
         verb: Progress.Verb = Progress.Verb.FREEZE,
     ): Report = mutex.withLock {
         RunControl.reset()
+        RunControl.verb = verb
         withContext(Dispatchers.Default) { doFreeze(pkgs.distinct(), level, source, respectExceptions, verb) }
     }
 

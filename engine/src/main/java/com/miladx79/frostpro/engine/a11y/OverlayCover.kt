@@ -63,7 +63,10 @@ class OverlayCover(private val service: AccessibilityService, private val onCanc
             if (ValueAnimator.areAnimatorsEnabled()) start()
         }
         title = TextView(ctx).apply {
-            text = ctx.getString(R.string.a11y_overlay_title)
+            text = ctx.getString(
+                if (com.miladx79.frostpro.engine.RunControl.verb == com.miladx79.frostpro.engine.Progress.Verb.BOOST) R.string.a11y_overlay_title_boost
+                else R.string.a11y_overlay_title,
+            )
             setTextColor(Color.WHITE); textSize = 24f; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             gravity = Gravity.CENTER
         }

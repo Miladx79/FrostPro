@@ -426,7 +426,7 @@ private fun OwnerSetup() {
     val tick = rememberResumeTick()
     val c = MaterialTheme.colorScheme
     var confirmRemove by remember { mutableStateOf(false) }
-    val owner by produceState(false, tick) { value = (app.engine.backends[BackendId.OWNER] as PolicyBackend).ready() }
+    val owner by produceState(false, tick) { value = withContext(Dispatchers.IO) { (app.engine.backends[BackendId.OWNER] as PolicyBackend).ready() } }
     val cmd = "adb shell dpm set-device-owner ${ctx.packageName}/${FrostAdminReceiver::class.java.name}"
     SectionCard(stringResource(R.string.status), icon = R.drawable.ms_policy) {
         StatusPill(stringResource(if (owner) R.string.owner_active else R.string.owner_inactive),
@@ -473,7 +473,7 @@ private fun DhizukuSetup() {
     val tick = rememberResumeTick()
     var reqTick by remember { mutableIntStateOf(0) }
     val c = MaterialTheme.colorScheme
-    val installed = remember(tick) { DhizukuState.installed(ctx) }
+    val installed by produceState(DhizukuState.installed(ctx), tick) { value = withContext(Dispatchers.IO) { DhizukuState.installed(ctx) } }
     val granted by produceState(false, tick, reqTick) { value = withContext(Dispatchers.IO) { DhizukuState.granted(ctx) } }
     val delegated by produceState(false, tick, reqTick) { value = withContext(Dispatchers.IO) { DhizukuState.delegated(ctx) } }
     SectionCard(stringResource(R.string.status), icon = R.drawable.ms_shield_lock) {

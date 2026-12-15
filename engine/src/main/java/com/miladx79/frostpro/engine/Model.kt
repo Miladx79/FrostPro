@@ -96,6 +96,10 @@ object RunControl {
     fun cancel() = flag.set(true)
     internal fun reset() = flag.set(false)
 
+    /** What the running batch is (set by the engine), so the accessibility cover can say "Boosting…" vs "Freezing…". */
+    @Volatile var verb: Progress.Verb = Progress.Verb.FREEZE
+        internal set
+
     /** Error strings shared by the backends and the engine. */
     const val CANCELLED = "cancelled"
     const val TIMEOUT = "timed out"

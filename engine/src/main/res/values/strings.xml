@@ -6,6 +6,7 @@
     <string name="admin_label">FrostPro</string>
     <string name="admin_description">Lets FrostPro suspend or hide apps as Device Owner (only when you set it up with adb).</string>
     <string name="a11y_overlay_title">Freezing apps…</string>
+    <string name="a11y_overlay_title_boost">Boosting…</string>
     <string name="a11y_overlay_count">%1$d of %2$d</string>
     <string name="a11y_overlay_hint">Please don\'t touch the screen for a moment</string>
     <string name="a11y_overlay_cancel">Cancel</string>

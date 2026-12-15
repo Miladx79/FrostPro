@@ -6,6 +6,7 @@
     <string name="admin_label">فراست‌پرو</string>
     <string name="admin_description">به فراست‌پرو اجازه می‌دهد به‌عنوان مالک دستگاه برنامه‌ها را معلق یا پنهان کند (فقط اگر با adb راه‌اندازی کنید).</string>
     <string name="a11y_overlay_title">در حال فریز برنامه‌ها…</string>
+    <string name="a11y_overlay_title_boost">در حال بوست…</string>
     <string name="a11y_overlay_count">%1$d از %2$d</string>
     <string name="a11y_overlay_hint">لطفاً چند لحظه به صفحه دست نزنید</string>
     <string name="a11y_overlay_cancel">لغو</string>
