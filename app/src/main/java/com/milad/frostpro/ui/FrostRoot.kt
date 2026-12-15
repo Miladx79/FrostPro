@@ -107,6 +107,7 @@ fun FrostRoot(ui: FrostUi, openRequest: String?, onOpenConsumed: () -> Unit) {
         when {
             req == "frozen" -> ui.tab = MainTab.FROZEN
             req == "history" -> ui.push(Route.History)
+            req == "cache" -> ui.push(Route.Cache)
             req == "fix_background" -> ui.push(Route.FixBackground)
             req == "updates" -> { ui.tab = MainTab.SETTINGS; com.milad.frostpro.ui.settings.SettingsNav.request.value = "updates" }
             req.startsWith("app:") -> { ui.tab = MainTab.APPS; ui.detail = req.removePrefix("app:") }
@@ -187,11 +188,14 @@ fun FrostRoot(ui: FrostUi, openRequest: String?, onOpenConsumed: () -> Unit) {
                     Route.Onboarding -> OnboardingScreen(onDone = { ui.pop() })
                     Route.Licenses -> LicensesScreen()
                     Route.FixBackground -> com.milad.frostpro.ui.setup.FixBackgroundScreen()
+                    Route.Cache -> com.milad.frostpro.ui.cache.CacheScreen()
                 }
             }
             ProgressCard(Modifier.align(Alignment.BottomCenter))
             BannerHost(Modifier.align(Alignment.TopCenter))
             ui.boostConfirm?.let { plan -> BoostConfirmDialog(plan, onStart = { ui.startBoost(plan) }, onDismiss = { ui.boostConfirm = null }) }
+            ui.cacheTrial?.let { r -> com.milad.frostpro.ui.cache.CacheTrialDialog(r, onContinue = { ui.continueCacheTrial(r) }, onStop = { ui.stopCacheTrial() }) }
+            ui.cacheConfirm?.let { pkgs -> com.milad.frostpro.ui.cache.CacheConfirmDialog(pkgs, onStart = { ui.startCleanCache(pkgs) }, onDismiss = { ui.cacheConfirm = null }) }
             LaunchedEffect(Unit) { ui.listenForResults() }
             ui.detail?.let { pkg -> AppDetailSheet(pkg, onDismiss = { ui.detail = null }) }
         }
@@ -302,6 +306,7 @@ private fun ProgressCard(modifier: Modifier) {
                         Progress.Verb.FREEZE -> R.string.progress_freezing
                         Progress.Verb.UNFREEZE -> R.string.progress_unfreezing
                         Progress.Verb.BOOST -> R.string.progress_boosting
+                        Progress.Verb.CLEAN_CACHE -> R.string.progress_cleaning
                     }
                     Text(stringResource(verb), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.inverseOnSurface)
                     Text(

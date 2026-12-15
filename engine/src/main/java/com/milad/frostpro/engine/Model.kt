@@ -85,7 +85,7 @@ data class Progress(
     val backend: BackendId?,
     val verb: Verb,
 ) {
-    enum class Verb { FREEZE, UNFREEZE, BOOST }
+    enum class Verb { FREEZE, UNFREEZE, BOOST, CLEAN_CACHE }
 }
 
 /** Who started an operation (stored in records and history). */
@@ -135,7 +135,15 @@ object RunControl {
     const val SKIPPED_BUSY = "skipped: running foreground service"
     const val RESTARTED = "stopped, but it started again right away"
     const val VPN_ALWAYS_ON = "VPN still connected: this app is the Always-on VPN, so Android restarts it — turn off Always-on VPN to stop it"
+    /** 1.0.2-1.1.0 failure (kept so old History rows still translate). */
     const val VPN_STILL_ON = "VPN still connected after force stop (Always-on VPN or the app restarted itself)"
+    const val VPN_DOWN = "VPN disconnected"
+    /** 1.2.0 warning note: the VPN that stayed up belongs to another app (this one is stopped / was not running). */
+    const val VPN_OTHER_APP = "VPN still on: it belongs to another app"
+    /** 1.2.0 warning note: stopped, but a VPN came straight back (Always-on VPN or the app restarted itself). */
+    const val VPN_RECONNECTED = "VPN reconnected right away (Always-on VPN or the app restarted itself)"
+    /** Appends [extra] to the app's note ("a · b"). */
+    fun addNote(pkg: String, extra: String) { notes[pkg] = notes[pkg]?.let { "$it · $extra" } ?: extra }
 
     // 1.1.0 — success notes and skip reasons.
     /** The Force-stop button in App info was greyed: the app has no running process (HyperOS / MIUI) or is already stopped (AOSP). */

@@ -10,7 +10,9 @@ It uses or adapts the following third-party components:
 • SD Maid SE — Copyright (C) darken (d4rken-org) and contributors — GNU General Public License v3.0
   Force-stop accessibility automation: per-ROM label keys and fallbacks (AOSP / MIUI / HyperOS / ColorOS), "disabled
   Force-stop button = nothing to stop", busy-node wait, notification-shade dismiss on retry, launcher-activity label
-  identity check, gesture bounds guard. https://github.com/d4rken-org/sdmaid-se
+  identity check, gesture bounds guard. Since 1.2.0 also the clear-cache flows (HyperOS / MIUI "Clear data" sheet →
+  "Clear cache", AOSP "Storage & cache" → "Clear cache") and their resource keys / label lists (AppCleaner specs).
+  https://github.com/d4rken-org/sdmaid-se
 
 • Material Color Utilities — © 2021 Google LLC — Apache License 2.0
   Ported HCT / CAM16 / TonalPalette classes in core-ui (com.milad.frostpro.ui.color); headers kept.

@@ -133,6 +133,7 @@ private fun actionText(s: Schedule): String {
     return when (s.action) {
         "unfreeze" -> stringResource(R.string.sched_unfreeze_target, target)
         "boost" -> stringResource(R.string.action_boost)
+        "cache" -> stringResource(R.string.action_cache)
         else -> stringResource(R.string.sched_freeze_target, target)
     }
 }
@@ -208,8 +209,9 @@ fun ScheduleEditScreen(id: String?) {
                     FrostChip(stringResource(R.string.action_freeze), action == "freeze", { action = "freeze" }, icon = R.drawable.ms_ac_unit)
                     FrostChip(stringResource(R.string.action_unfreeze), action == "unfreeze", { action = "unfreeze" }, icon = R.drawable.ms_lock_open)
                     FrostChip(stringResource(R.string.action_boost), action == "boost", { action = "boost" }, icon = R.drawable.ms_rocket_launch)
+                    FrostChip(stringResource(R.string.action_cache), action == "cache", { action = "cache" }, icon = R.drawable.ms_cleaning_services)
                 }
-                if (action != "boost") {
+                if (action != "boost" && action != "cache") {
                     Spacer(Modifier.height(14.dp))
                     Text(stringResource(R.string.sched_which), style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.height(8.dp))

@@ -125,27 +125,42 @@ private fun HistoryRow(e: HistoryEntry, time: String) {
     val c = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box {
-            if (e.pkg.isNotEmpty()) AppIcon(e.pkg, 40.dp) else Box(Modifier.size(40.dp))
+            val cacheRun = e.kind == "cache" && e.pkg.isEmpty()
+            if (e.pkg.isNotEmpty()) AppIcon(e.pkg, 40.dp)
+            else if (cacheRun || e.method == com.milad.frostpro.engine.cache.CacheCleaner.METHOD) Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(Color(0xFF10B981).copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ms_cleaning_services), null, tint = Color(0xFF10B981), modifier = Modifier.size(22.dp))
+            }
+            else Box(Modifier.size(40.dp))
             val (icon, col) = when {
                 !e.ok -> R.drawable.ms_warning to c.error
+                e.kind == "cache" -> R.drawable.ms_cleaning_services to Color(0xFF10B981)
+                // a success with a VPN warning note (1.2.0)
+                e.message.contains(com.milad.frostpro.engine.RunControl.VPN_OTHER_APP) || e.message.contains(com.milad.frostpro.engine.RunControl.VPN_RECONNECTED) ->
+                    R.drawable.ms_vpn_key to Color(0xFFF59E0B)
                 e.kind == "info" -> R.drawable.ms_info to c.outline
                 e.kind == "unfreeze" -> R.drawable.ms_lock_open to Color(0xFF00A383)
                 e.kind == "boost" -> R.drawable.ms_rocket_launch to Color(0xFFF59E0B)
                 e.kind == "auto" -> R.drawable.ms_schedule to c.tertiary
                 else -> R.drawable.ms_ac_unit to c.primary
             }
-            Box(Modifier.align(Alignment.BottomEnd).size(18.dp).clip(CircleShape).background(col), contentAlignment = Alignment.Center) {
+            if (!(cacheRun && e.ok)) Box(Modifier.align(Alignment.BottomEnd).size(18.dp).clip(CircleShape).background(col), contentAlignment = Alignment.Center) {
                 Icon(painterResource(icon), null, tint = Color.White, modifier = Modifier.size(12.dp))
             }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(e.label.ifBlank { e.pkg.ifBlank { e.kind } }, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(e.label.ifBlank { e.pkg.ifBlank { if (e.kind == "cache") stringResource(R.string.history_cache_run) else e.kind } }, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val ctx = LocalContext.current
             val what = remember(e) {
                 buildString {
                     // An "info" row (skipped / queued) did nothing: say why, without a method or backend (1.1.0).
                     if (e.kind == "info" && e.message.isNotBlank()) { append(Reasons.localize(ctx, e.message)); return@buildString }
+                    if (e.kind == "cache" && e.pkg.isEmpty()) {
+                        // summary row: "1.2 GB freed · 14 apps · Accessibility"
+                        append(Reasons.localize(ctx, e.message))
+                        BackendId.of(e.backend)?.let { append(" · "); append(ctx.getString(com.milad.frostpro.ui.common.backendTitle(it))) }
+                        return@buildString
+                    }
                     append(methodLabel(ctx, e.method, e.ok))
                     BackendId.of(e.backend)?.let { append(" · "); append(ctx.getString(com.milad.frostpro.ui.common.backendTitle(it))) }
                     if (e.message.isNotBlank()) { append(" · "); append(Reasons.localize(ctx, e.message)) }
@@ -229,6 +244,7 @@ private fun Bar(label: String, value: Int, fraction: Float, color: Color) {
 
 /** "force_stop" / "suspend+restrict" / a level key → words in the UI language (1.0.2: was the raw English key). */
 private fun methodLabel(ctx: android.content.Context, key: String, ok: Boolean): String =
+    if (key == com.milad.frostpro.engine.cache.CacheCleaner.METHOD) ctx.getString(if (ok) R.string.method_clear_cache else R.string.action_cache) else
     key.split('+').filter { it.isNotBlank() }.joinToString(" + ") { k ->
         val level = com.milad.frostpro.engine.Level.entries.firstOrNull { it.key == k }
         val method = com.milad.frostpro.engine.Method.of(k)

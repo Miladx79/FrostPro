@@ -75,7 +75,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Runs a user-started batch of app force-stops (Boost / Freeze list) and shows its progress with a Cancel button" />
+                android:value="Runs a user-started batch of app force-stops (Boost / Freeze list) or app cache clears and shows its progress with a Cancel button" />
         </service>
 
         <service
@@ -93,6 +93,16 @@
             android:exported="true"
             android:icon="@drawable/ic_tile_freeze"
             android:label="@string/tile_freeze_list"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".tiles.CacheTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_cache"
+            android:label="@string/tile_cache"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

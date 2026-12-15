@@ -47,7 +47,7 @@ object Automation {
     fun needsService(context: Context): Boolean {
         val s = FrostApp.from(context).data.settings
         return s.autoOnScreenOff.value || s.autoOnBackground.value || s.persistentNotification.value ||
-            (s.runPendingOnUnlock.value && FrostAccessibilityService.isEnabled(context))
+            (s.runPendingOnUnlock.value && FrostAccessibilityService.isEnabled(context)) || s.cachePending.value
     }
 
     /** Starts or stops the automation service to match the settings; wires accessibility foreground events. */
@@ -198,6 +198,11 @@ class AutomationService : Service() {
     private fun onUnlock() {
         screenOffJob?.cancel()
         val app = FrostApp.from(this)
+        // 1.2.0: a scheduled cache clean that waited for the screen (Accessibility).
+        if (app.data.settings.cachePending.value) {
+            app.data.settings.cachePending.value = false
+            scope.launch { delay(1_200); WorkService.start(this@AutomationService, WorkService.CLEAN_CACHE, com.milad.frostpro.engine.Source.SCHEDULE) }
+        }
         if (!app.data.settings.runPendingOnUnlock.value) return
         scope.launch {
             delay(700) // let the launcher settle after unlock

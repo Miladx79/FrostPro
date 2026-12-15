@@ -48,10 +48,11 @@ class Fixes102Test {
     // ---- A: VPN apps ---------------------------------------------------------------------------------------
 
     @Test fun vpnVerdicts() {
-        assertNull(VpnFacts.verdict(stopped = true, vpnStillUp = false, isAlwaysOn = null))
-        assertNull(VpnFacts.verdict(stopped = true, vpnStillUp = true, isAlwaysOn = false)) // someone else's VPN
-        assertEquals(RunControl.VPN_STILL_ON, VpnFacts.verdict(stopped = false, vpnStillUp = true, isAlwaysOn = null))
-        assertEquals(RunControl.VPN_ALWAYS_ON, VpnFacts.verdict(stopped = false, vpnStillUp = true, isAlwaysOn = true))
+        // 1.2.0 rules (see Cache120Test for the log case)
+        assertNull(VpnFacts.verdict(stopped = true, wasRunning = true, vpnStillUp = false, isAlwaysOn = null, retried = false).failure)
+        assertNull(VpnFacts.verdict(stopped = true, wasRunning = true, vpnStillUp = true, isAlwaysOn = false, retried = false).failure) // someone else's VPN
+        assertTrue(VpnFacts.verdict(stopped = false, wasRunning = true, vpnStillUp = true, isAlwaysOn = null, retried = false).retry)
+        assertEquals(RunControl.VPN_ALWAYS_ON, VpnFacts.verdict(stopped = false, wasRunning = true, vpnStillUp = true, isAlwaysOn = true, retried = false).failure)
     }
 
     private val now = 1_000_000_000L

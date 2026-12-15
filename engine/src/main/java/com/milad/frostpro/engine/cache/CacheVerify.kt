@@ -1,0 +1,32 @@
+package com.milad.frostpro.engine.cache
+
+/** Did a clear really free the cache? Decided from the size before and after (pure; unit-tested). */
+object CacheVerify {
+    /** A cache this small counts as empty (apps keep a few KB of bookkeeping files). */
+    const val EMPTY_BYTES = 64_000L
+
+    sealed interface Verdict {
+        data class Ok(val freed: Long, val note: String? = null) : Verdict
+        /** Not dropped (yet): poll again until the deadline, then fail. */
+        data object NotYet : Verdict
+    }
+
+    /**
+     * @param before cache bytes before the clear (null = unknown)
+     * @param after cache bytes now (null = unknown)
+     * @param final true at the deadline: a size that did not drop becomes a failure instead of NotYet
+     * @return Ok, NotYet, or null = failed (size did not change)
+     */
+    fun verdict(before: Long?, after: Long?, final: Boolean): Verdict? {
+        if (before == null || after == null || before < 0 || after < 0) return Verdict.Ok(-1, CacheText.UNVERIFIED)
+        if (before <= EMPTY_BYTES) return Verdict.Ok(0, CacheText.NOTHING.takeIf { before == 0L })
+        val freed = (before - after).coerceAtLeast(0)
+        val mostlyGone = after <= EMPTY_BYTES || after <= before / 2 || freed >= 1_000_000
+        return when {
+            mostlyGone -> Verdict.Ok(freed)
+            !final -> Verdict.NotYet
+            freed > 0 -> Verdict.Ok(freed, CacheText.REBUILT)
+            else -> null
+        }
+    }
+}

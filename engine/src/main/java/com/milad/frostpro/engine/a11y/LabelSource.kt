@@ -175,6 +175,52 @@ object LabelSource {
         return Labels(fs, ok, title, danger, cancel)
     }
 
+    // ---- 1.2.0: clear cache (keys from SD Maid SE's AOSP / HyperOS AppCleaner label sources, GPL-3.0) -----------
+    private val CACHE_KEYS = listOf("clear_cache_btn_text", "app_manager_clear_cache")
+    private val CACHE_TITLE_KEYS = listOf("app_manager_dlg_clear_cache_title", "clear_cache_dlg_title")
+    private val DATA_KEYS = listOf("app_manager_menu_clear_data", "app_manager_clear_all_data", "clear_user_data_text",
+        "clear_data_dlg_title", "app_manager_clear_data", "app_manager_dlg_clear_data_title", "clear_storage", "clear_storage_text")
+    private val STORAGE_KEYS = listOf("storage_settings_for_app", "storage_use", "storage_settings", "app_manager_storage")
+    private val MANAGE_SPACE_KEYS = listOf("app_manager_manage_space", "manage_space_text")
+
+    @Volatile private var cachedCache: com.milad.frostpro.engine.cache.CacheLabels? = null
+    @Volatile private var cachedCacheLocales: String = ""
+
+    /** The clear-cache words of this phone's Settings apps in every enabled language, plus FrostPro's built-ins. */
+    @SuppressLint("DiscouragedApi")
+    fun cache(context: Context): com.milad.frostpro.engine.cache.CacheLabels {
+        val locales = currentLocales()
+        val key = locales.joinToString(",") { it.toLanguageTag() }
+        cachedCache?.let { if (key == cachedCacheLocales) return it }
+        val b = com.milad.frostpro.engine.cache.CacheLabels.builtin()
+        val cc = HashSet(b.clearCache); val title = HashSet(b.cacheTitle); val data = HashSet(b.clearData)
+        val storage = HashSet(b.storageEntry); val manage = HashSet<String>(); val openers = HashSet<String>()
+        val pm = context.packageManager
+        for (pkg in SOURCE_PACKAGES) {
+            val base = runCatching { pm.getResourcesForApplication(pkg) }.getOrNull() ?: continue
+            for (loc in locales) {
+                val res = localized(base, loc)
+                fun read(keys: List<String>, into: MutableSet<String>, max: Int = 48) {
+                    for (k in keys) {
+                        val id = res.getIdentifier(k, "string", pkg)
+                        if (id != 0) runCatching { res.getString(id) }.getOrNull()?.takeIf { it.isNotBlank() && it.length < max }?.let { into += Labels.norm(it) }
+                    }
+                }
+                read(CACHE_KEYS, cc); read(CACHE_TITLE_KEYS, title, 80); read(DATA_KEYS, data, 80); read(STORAGE_KEYS, storage); read(MANAGE_SPACE_KEYS, manage)
+                if (pkg == "com.miui.securitycenter") read(listOf("app_manager_menu_clear_data", "app_manager_clear_all_data"), openers)
+            }
+        }
+        // A word is never both: anything that also means "data" is dropped from the cache / storage sets.
+        cc.removeAll(data); title.removeAll(data); storage.removeAll(data)
+        cc.remove(""); title.remove(""); storage.remove("")
+        com.milad.frostpro.engine.cache.CacheSafety.sheetOpenerExtra = openers
+        val fs = get(context)
+        val out = com.milad.frostpro.engine.cache.CacheLabels(cc, title, data, storage, manage,
+            confirm = (fs.confirm - fs.forceStop) + b.confirm, cancel = fs.cancel + b.cancel)
+        cachedCache = out; cachedCacheLocales = key
+        return out
+    }
+
     @Suppress("DEPRECATION")
     private fun localized(base: Resources, locale: Locale): Resources {
         val conf = Configuration(base.configuration)

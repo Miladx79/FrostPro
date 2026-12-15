@@ -46,6 +46,8 @@ sealed interface Route {
     data object Licenses : Route
     /** Guided fix when the phone blocks App info from the background (Xiaomi pop-up permission etc.). */
     data object FixBackground : Route
+    /** 1.2.0: Clear cache. */
+    data object Cache : Route
 }
 
 /** A short result shown floating at the top. */
@@ -144,9 +146,65 @@ class FrostUi(val app: FrostApp, val scope: CoroutineScope, private val context:
         WorkService.start(context, WorkService.BOOST, Source.BOOST)
     }
 
+    /** Clear cache: apps waiting for the user's OK in the confirm dialog (null = no dialog). */
+    var cacheConfirm by mutableStateOf<List<String>?>(null)
+
+    /** Asks before clearing [pkgs] (the confirm dialog shows the size and, for Accessibility, the time it takes). */
+    fun askCleanCache(pkgs: List<String>) {
+        if (app.engine.busy) { show(Banner(context.getString(R.string.cache_title), context.getString(R.string.busy_already), icon = R.drawable.ms_cleaning_services)); return }
+        if (pkgs.isEmpty()) {
+            // nothing to clear in other apps: still sweep FrostPro's own cache quietly
+            scope.launch(Dispatchers.IO) { app.engine.cache.clearOwnCache() }
+            show(Banner(context.getString(R.string.cache_title), context.getString(R.string.cache_all_clean), icon = R.drawable.ms_task_alt))
+            return
+        }
+        cacheConfirm = pkgs
+    }
+
+    fun startCleanCache(pkgs: List<String>) {
+        cacheConfirm = null
+        WorkService.confirmedCache = pkgs
+        WorkService.start(context, WorkService.CLEAN_CACHE, Source.USER)
+    }
+
+    /** 1.2.0: the first Accessibility clean was a one-app test run; the dialog shows its result (null = no dialog). */
+    var cacheTrial by mutableStateOf<com.milad.frostpro.engine.cache.CacheReport?>(null)
+
+    /** The user checked the test app and said it was right: remember it and clean the apps that waited. */
+    fun continueCacheTrial(r: com.milad.frostpro.engine.cache.CacheReport) {
+        cacheTrial = null
+        app.engine.cache.approveTrial()
+        if (r.trialRemaining.isNotEmpty()) startCleanCache(r.trialRemaining)
+    }
+
+    fun stopCacheTrial() {
+        cacheTrial = null
+        app.engine.cache.dismissTrial()
+    }
+
+    private fun cacheReport(title: String, r: com.milad.frostpro.engine.cache.CacheReport) {
+        if (r.trial) { cacheTrial = r; return }
+        if (r.failed.any { it.error == com.milad.frostpro.engine.RunControl.LAUNCH_BLOCKED }) {
+            show(Banner(context.getString(R.string.blocked_title), context.getString(R.string.blocked_text), error = true, icon = R.drawable.ms_warning,
+                actionLabel = context.getString(R.string.fix_it), action = { push(Route.FixBackground) }))
+            return
+        }
+        val bad = r.cleaned.isEmpty() && r.failed.isNotEmpty()
+        show(Banner(title, com.milad.frostpro.core.CacheTexts.summary(context, r), error = bad,
+            icon = if (r.failed.isEmpty()) R.drawable.ms_cleaning_services else R.drawable.ms_warning,
+            actionLabel = if (r.failed.isNotEmpty()) context.getString(R.string.details) else null,
+            action = if (r.failed.isNotEmpty()) ({ push(Route.History) }) else null))
+    }
+
     /** Results of jobs run by [WorkService] while the app is on screen. */
     suspend fun listenForResults() {
         WorkService.finished.collect { f ->
+            if (f.action == WorkService.CLEAN_CACHE) {
+                val c = f.cache
+                if (c == null) show(Banner(f.title, context.getString(R.string.work_timed_out), error = true, icon = R.drawable.ms_warning))
+                else cacheReport(f.title, c)
+                return@collect
+            }
             val r = f.report
             if (r == null) show(Banner(f.title, context.getString(R.string.work_timed_out), error = true, icon = R.drawable.ms_warning))
             else report(f.title, r)

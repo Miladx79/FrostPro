@@ -50,6 +50,12 @@ class FreezeListTileService : ActionTile() {
     override val action = WorkService.FREEZE_LIST
 }
 
+/** 1.2.0: clears the caches of the automatic selection (exclusions skipped), result as the subtitle. */
+class CacheTileService : ActionTile() {
+    override val label = R.string.tile_cache
+    override val action = WorkService.CLEAN_CACHE
+}
+
 /** Toggle for "freeze the Frost list when the screen turns off". */
 class AutoFreezeTileService : TileService() {
     private fun refresh() {

@@ -51,11 +51,15 @@ import com.milad.frostpro.ui.components.LtrText
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun AppPickerSheet(title: String, initial: Set<String>, onDone: (Set<String>) -> Unit, onDismiss: () -> Unit) {
+fun AppPickerSheet(
+    title: String, initial: Set<String>, onDone: (Set<String>) -> Unit, onDismiss: () -> Unit,
+    /** 1.2.0 Cache list: each app's cache size (bytes, -1 = unknown); shown on the rows, biggest first. */
+    sizes: Map<String, Long>? = null,
+) {
     var help by remember { mutableStateOf(false) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
-        AppPickerContent(title, initial, onDone, onHelp = { help = true }, Modifier.fillMaxHeight(0.92f))
+        AppPickerContent(title, initial, onDone, onHelp = { help = true }, Modifier.fillMaxHeight(0.92f), sizes = sizes)
     }
     if (help) HelpSheet { help = false }
 }
@@ -66,6 +70,7 @@ fun AppPickerSheet(title: String, initial: Set<String>, onDone: (Set<String>) ->
 fun AppPickerContent(
     title: String, initial: Set<String>, onDone: (Set<String>) -> Unit, onHelp: () -> Unit,
     modifier: Modifier = Modifier, initialSystem: Boolean = false, preselect: Set<String>? = null,
+    sizes: Map<String, Long>? = null,
 ) {
     val app = LocalApp.current
     val ctx = LocalContext.current
@@ -73,14 +78,17 @@ fun AppPickerContent(
     var sel by remember { mutableStateOf(preselect ?: initial) }
     var query by remember { mutableStateOf("") }
     var system by remember { mutableStateOf(initialSystem) }
-    val shown = remember(apps, query, system) {
+    val shown = remember(apps, query, system, sizes) {
         apps.orEmpty().filter {
             it.pkg != ctx.packageName && (
                 (it.pkg in initial) || (it.eligible && (system || !it.system))
             )
         }
             .filter { query.isBlank() || it.label.contains(query, true) || it.pkg.contains(query, true) }
-            .sortedWith(compareByDescending<com.milad.frostpro.core.AppInfo> { it.pkg in initial }.thenBy { it.label.lowercase() })
+            .sortedWith(
+                if (sizes != null) compareByDescending<com.milad.frostpro.core.AppInfo> { it.pkg in initial }.thenByDescending { sizes[it.pkg] ?: -1L }.thenBy { it.label.lowercase() }
+                else compareByDescending<com.milad.frostpro.core.AppInfo> { it.pkg in initial }.thenBy { it.label.lowercase() },
+            )
     }
     val shownPkgs = remember(shown) { shown.map { it.pkg } }
     val systemSel = remember(apps, sel) {
@@ -140,6 +148,19 @@ fun AppPickerContent(
                         Column(Modifier.weight(1f)) {
                             Text(a.label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             LtrText(a.pkg)
+                        }
+                        if (sizes != null) {
+                            val b = sizes[a.pkg]
+                            Text(
+                                when {
+                                    b == null || b < 0 -> "—"
+                                    b == 0L -> stringResource(R.string.cache_none)
+                                    else -> AppLocale.size(ctx, b)
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if ((b ?: 0) > 50_000_000) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1, modifier = Modifier.padding(horizontal = 6.dp),
+                            )
                         }
                         Checkbox(checked = checked, onCheckedChange = { sel = if (checked) sel - a.pkg else sel + a.pkg })
                     }

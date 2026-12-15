@@ -94,8 +94,33 @@ open class ScreenshotTest {
                 com.milad.frostpro.data.HistoryEntry(now - 600, "info", "com.chrome.betu", "Chrome Beta", "accessibility", "force_stop", true, rc.SKIPPED_IDLE),
                 com.milad.frostpro.data.HistoryEntry(now - 400, "info", "com.google.android.overlay.modules.documentsui", "Files overlay", "", "force_stop", true, rc.NOT_APPLICABLE),
                 com.milad.frostpro.data.HistoryEntry(now - 200, "freeze", "com.ubercab", "Uber", "accessibility", "force_stop", true, rc.UNVERIFIED),
+                // 1.2.0: VPN of another app = warning note; cache rows
+                com.milad.frostpro.data.HistoryEntry(now - 150, "freeze", "com.duolingo", "Duolingo", "accessibility", "force_stop", true,
+                    rc.NOT_RUNNING + " · " + rc.VPN_OTHER_APP),
+                com.milad.frostpro.data.HistoryEntry(now - 120, "cache", "com.instagram.android", "Instagram", "accessibility", "clear_cache", true,
+                    com.milad.frostpro.engine.cache.CacheText.freed(412_000_000)),
+                com.milad.frostpro.data.HistoryEntry(now - 110, "error", "com.ubercab", "Uber", "accessibility", "clear_cache", false,
+                    com.milad.frostpro.engine.cache.CacheText.SAFETY_ABORT),
+                com.milad.frostpro.data.HistoryEntry(now - 100, "cache", "", "", "accessibility", "clear_cache", true,
+                    com.milad.frostpro.engine.cache.CacheText.freed(1_234_000_000) + " · apps 7"),
             ))
         }
+        // 1.2.0: a prepared cache scan (Robolectric has no StorageStatsManager data)
+        val sizes = mapOf(
+            "com.instagram.android" to 412_000_000L, "com.google.android.youtube" to 286_000_000L, "org.telegram.messenger" to 1_180_000_000L,
+            "com.spotify.music" to 164_000_000L, "com.whatsapp" to 58_500_000L, "com.twitter.android" to 96_000_000L,
+            "com.amazon.mShop.android.shopping" to 21_300_000L, "com.duolingo" to 7_400_000L, "com.ubercab" to 3_200_000L,
+            "com.netflix.mediaclient" to 0L, "com.facebook.katana" to 133_000_000L, "com.king.candycrushsaga" to 640_000L,
+            "com.chrome.beta" to 74_000_000L, "com.chrome.betu" to 12_000_000L, "com.miui.weather2" to 9_800_000L,
+        )
+        val labels = apps.associate { it.first to it.second }
+        app.engine.cache.publish(com.milad.frostpro.engine.cache.CacheScan(
+            sizes.map { (p, b) -> com.milad.frostpro.engine.cache.CacheItem(p, labels[p] ?: p, b, system = p == "com.miui.weather2") },
+            at = System.currentTimeMillis(), sizesKnown = true))
+        app.data.settings.cacheExclusions.value = setOf("org.telegram.messenger")
+        app.data.settings.cacheLastCleaned.value = System.currentTimeMillis() - 26 * 3_600_000L
+        app.data.settings.cacheLastFreed.value = 842_000_000L
+        app.data.settings.cacheTotalFreed.value = 5_630_000_000L
         app.apps.refresh()
         val t0 = System.currentTimeMillis()
         while (app.apps.apps.value.isNullOrEmpty() && System.currentTimeMillis() - t0 < 10_000) Thread.sleep(50)
@@ -154,6 +179,59 @@ open class ScreenshotTest {
             com.milad.frostpro.engine.a11y.FrostAccessibilityService.component(a).flattenToString())
         shot("backends_dark", dark = true, route = Route.Backends)
     }
+
+    // 1.2.0: Clear cache (Accessibility backend → checkboxes + Clean bar; none → App info buttons)
+    private fun a11yOn() {
+        val a = rule.activity
+        android.provider.Settings.Secure.putString(a.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            com.milad.frostpro.engine.a11y.FrostAccessibilityService.component(a).flattenToString())
+    }
+    @Test fun cache_light() { a11yOn(); shot("cache_light", route = Route.Cache) }
+    @Test fun cache_dark() { a11yOn(); shot("cache_dark", dark = true, route = Route.Cache) }
+    @Test fun cache_none_light() = shot("cache_none_light", route = Route.Cache)
+
+    // 1.2.0 additions: the saved Cache list (card + picker with sizes) and the one-app test run dialog
+    private val cacheListSeed = setOf("com.instagram.android", "com.google.android.youtube", "com.spotify.music", "com.facebook.katana", "com.chrome.beta")
+    @Test fun cache_list_light() {
+        a11yOn(); FrostApp.from(rule.activity).data.settings.cacheList.value = cacheListSeed
+        shot("cache_list_light", route = Route.Cache)
+    }
+    @Test fun cache_list_dark() {
+        a11yOn(); FrostApp.from(rule.activity).data.settings.cacheList.value = cacheListSeed
+        shot("cache_list_dark", dark = true, route = Route.Cache)
+    }
+    @Test fun picker_cache_light() = content("picker_cache_light") {
+        val app = FrostApp.from(rule.activity)
+        val sizes = app.engine.cache.scan.value?.items.orEmpty().associate { it.pkg to it.cacheBytes }
+        com.milad.frostpro.ui.common.AppPickerContent(androidx.compose.ui.res.stringResource(R.string.cache_list_title), cacheListSeed, {}, {},
+            androidx.compose.ui.Modifier.fillMaxSize(), sizes = sizes)
+    }
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    private fun trialShot(name: String, dark: Boolean) {
+        val app = FrostApp.from(rule.activity)
+        seed(app)
+        val r = com.milad.frostpro.engine.cache.CacheReport(
+            listOf(
+                com.milad.frostpro.engine.cache.CacheResult.Cleaned("com.instagram.android", 412_000_000L),
+                com.milad.frostpro.engine.cache.CacheResult.Skipped("com.google.android.youtube", com.milad.frostpro.engine.cache.CacheText.TRIAL_WAIT),
+                com.milad.frostpro.engine.cache.CacheResult.Skipped("com.spotify.music", com.milad.frostpro.engine.cache.CacheText.TRIAL_WAIT),
+            ),
+            com.milad.frostpro.engine.cache.CacheBackend.ACCESSIBILITY, trialRemaining = listOf("com.google.android.youtube", "com.spotify.music"), trial = true,
+        )
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            FrostTheme(FrostAppearance(mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT, themeId = "yakh", motion = "standard")) {
+                CompositionLocalProvider(LocalApp provides app) {
+                    androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {}
+                    com.milad.frostpro.ui.cache.CacheTrialDialog(r, {}, {})
+                }
+            }
+        }
+        repeat(6) { rule.mainClock.advanceTimeBy(500); Thread.sleep(150) }
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/screenshots/${prefix}_$name.png")
+    }
+    @Test fun cache_trial_light() = trialShot("cache_trial_light", dark = false)
+    @Test fun cache_trial_dark() = trialShot("cache_trial_dark", dark = true)
 
     @Test fun home_light() = shot("home_light")
     @Test fun home_dark() = shot("home_dark", dark = true)
