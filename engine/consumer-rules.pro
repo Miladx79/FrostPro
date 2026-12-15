@@ -1,10 +1,10 @@
 # Classes started by name in a privileged process (Shizuku UserService / libsu RootService) and the AIDL stubs.
--keep class com.miladx79.frostpro.engine.privileged.FrostServiceImpl { <init>(...); *; }
--keep class com.miladx79.frostpro.engine.privileged.FrostRootService { <init>(...); *; }
--keep class com.miladx79.frostpro.engine.IFrostService { *; }
--keep class com.miladx79.frostpro.engine.IFrostService$* { *; }
--keep class com.miladx79.frostpro.engine.a11y.FrostAccessibilityService { *; }
--keep class com.miladx79.frostpro.engine.owner.FrostAdminReceiver { *; }
+-keep class com.milad.frostpro.engine.privileged.FrostServiceImpl { <init>(...); *; }
+-keep class com.milad.frostpro.engine.privileged.FrostRootService { <init>(...); *; }
+-keep class com.milad.frostpro.engine.IFrostService { *; }
+-keep class com.milad.frostpro.engine.IFrostService$* { *; }
+-keep class com.milad.frostpro.engine.a11y.FrostAccessibilityService { *; }
+-keep class com.milad.frostpro.engine.owner.FrostAdminReceiver { *; }
 # Shizuku / Dhizuku / libsu
 -keep class rikka.shizuku.** { *; }
 -keep class moe.shizuku.** { *; }

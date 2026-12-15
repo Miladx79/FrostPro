@@ -33,6 +33,10 @@ or **Dhizuku** — and it picks the best one automatically.
 
 Grab `FrostPro-vX.Y.Z.apk` from the [Releases](https://github.com/Miladx79/FrostPro/releases) page (the `-debug` APK is for bug reports). Android 8.0+.
 
+> **Since v1.0.2 the app id is `com.milad.frostpro`** (was `com.miladx79.frostpro`). Android treats it as a new app:
+> uninstall the old FrostPro first, then install 1.0.2 and set up Accessibility / Shizuku again. Later versions update
+> in place.
+
 ### Features
 
 **Freezing**
@@ -83,7 +87,7 @@ Grab `FrostPro-vX.Y.Z.apk` from the [Releases](https://github.com/Miladx79/Frost
 | **Accessibility** | Turn on the service (Android 13+: "Allow restricted settings" first) | ✓ | | | | |
 | **Shizuku** | Start Shizuku (wireless debugging, no PC on Android 11+) | ✓ | ✓ | ✓ | ✓ | root mode |
 | **Root** | Magisk / KernelSU / APatch | ✓ | ✓ | ✓ | ✓ | ✓ |
-| **Device Owner** | `adb shell dpm set-device-owner com.miladx79.frostpro/com.miladx79.frostpro.engine.owner.FrostAdminReceiver` | | | ✓ | | ✓ |
+| **Device Owner** | `adb shell dpm set-device-owner com.milad.frostpro/com.milad.frostpro.engine.owner.FrostAdminReceiver` | | | ✓ | | ✓ |
 | **Dhizuku** | Install Dhizuku and allow FrostPro | | | ✓ | | ✓ |
 
 - **Accessibility** opens each app's *App info* page and presses **Force stop → OK** for you. Button labels are read
@@ -151,6 +155,10 @@ used only as documentation of Android behaviour.
 ### دانلود
 
 فایل `FrostPro-vX.Y.Z.apk` را از صفحهٔ [Releases](https://github.com/Miladx79/FrostPro/releases) بگیرید (نسخهٔ `-debug` برای گزارش اشکال است). اندروید ۸ به بالا.
+
+> **از نسخهٔ ۱٫۰٫۲ شناسهٔ برنامه `com.milad.frostpro` است** (قبلاً `com.miladx79.frostpro`). اندروید آن را برنامهٔ جدیدی
+> می‌شناسد: اول FrostPro قدیمی را حذف کنید، بعد ۱٫۰٫۲ را نصب کنید و دسترس‌پذیری / Shizuku را دوباره راه بیندازید.
+> نسخه‌های بعدی روی همین نصب به‌روز می‌شوند.
 
 ### امکانات
 

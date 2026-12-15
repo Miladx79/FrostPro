@@ -1,6 +1,6 @@
 plugins { id("com.android.library") }
 android {
-    namespace = "com.miladx79.frostpro.engine"
+    namespace = "com.milad.frostpro.engine"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig { minSdk = 26; consumerProguardFiles("consumer-rules.pro") }
     buildFeatures { aidl = true; buildConfig = true }

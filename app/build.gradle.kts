@@ -29,14 +29,14 @@ val releaseKey: ReleaseKey? = run {
 }
 
 android {
-    namespace = "com.miladx79.frostpro"
+    namespace = "com.milad.frostpro"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
-        applicationId = "com.miladx79.frostpro"
+        applicationId = "com.milad.frostpro"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
     }
     androidResources { localeFilters += listOf("fa", "en") }
     signingConfigs {

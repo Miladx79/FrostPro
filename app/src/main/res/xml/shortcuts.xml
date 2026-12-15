@@ -7,9 +7,9 @@
         android:shortcutShortLabel="@string/sc_boost_short"
         android:shortcutLongLabel="@string/sc_boost_long">
         <intent
-            android:action="com.miladx79.frostpro.BOOST"
-            android:targetClass="com.miladx79.frostpro.core.ActionActivity"
-            android:targetPackage="com.miladx79.frostpro" />
+            android:action="com.milad.frostpro.BOOST"
+            android:targetClass="com.milad.frostpro.core.ActionActivity"
+            android:targetPackage="com.milad.frostpro" />
     </shortcut>
     <shortcut
         android:enabled="true"
@@ -18,9 +18,9 @@
         android:shortcutShortLabel="@string/sc_freeze_short"
         android:shortcutLongLabel="@string/sc_freeze_long">
         <intent
-            android:action="com.miladx79.frostpro.FREEZE_LIST"
-            android:targetClass="com.miladx79.frostpro.core.ActionActivity"
-            android:targetPackage="com.miladx79.frostpro" />
+            android:action="com.milad.frostpro.FREEZE_LIST"
+            android:targetClass="com.milad.frostpro.core.ActionActivity"
+            android:targetPackage="com.milad.frostpro" />
     </shortcut>
     <shortcut
         android:enabled="true"
@@ -29,8 +29,8 @@
         android:shortcutShortLabel="@string/sc_drawer_short"
         android:shortcutLongLabel="@string/sc_drawer_long">
         <intent
-            android:action="com.miladx79.frostpro.OPEN_FROZEN"
-            android:targetClass="com.miladx79.frostpro.MainActivity"
-            android:targetPackage="com.miladx79.frostpro" />
+            android:action="com.milad.frostpro.OPEN_FROZEN"
+            android:targetClass="com.milad.frostpro.MainActivity"
+            android:targetPackage="com.milad.frostpro" />
     </shortcut>
 </shortcuts>

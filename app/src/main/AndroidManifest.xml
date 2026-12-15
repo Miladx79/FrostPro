@@ -155,14 +155,14 @@
             android:exported="true"
             tools:ignore="ExportedReceiver">
             <intent-filter>
-                <action android:name="com.miladx79.frostpro.action.FREEZE" />
-                <action android:name="com.miladx79.frostpro.action.UNFREEZE" />
-                <action android:name="com.miladx79.frostpro.action.TOGGLE" />
-                <action android:name="com.miladx79.frostpro.action.BOOST" />
-                <action android:name="com.miladx79.frostpro.action.FREEZE_LIST" />
-                <action android:name="com.miladx79.frostpro.action.FREEZE_GROUP" />
-                <action android:name="com.miladx79.frostpro.action.UNFREEZE_GROUP" />
-                <action android:name="com.miladx79.frostpro.action.UNFREEZE_ALL" />
+                <action android:name="com.milad.frostpro.action.FREEZE" />
+                <action android:name="com.milad.frostpro.action.UNFREEZE" />
+                <action android:name="com.milad.frostpro.action.TOGGLE" />
+                <action android:name="com.milad.frostpro.action.BOOST" />
+                <action android:name="com.milad.frostpro.action.FREEZE_LIST" />
+                <action android:name="com.milad.frostpro.action.FREEZE_GROUP" />
+                <action android:name="com.milad.frostpro.action.UNFREEZE_GROUP" />
+                <action android:name="com.milad.frostpro.action.UNFREEZE_ALL" />
             </intent-filter>
         </receiver>
 

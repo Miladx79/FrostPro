@@ -1,10 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- 1.0.2: check that a force-stopped VPN app's VPN really went down (ConnectivityManager). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <queries>
+        <intent>
+            <action android:name="android.net.VpnService" />
+        </intent>
+    </queries>
+
     <application>
         <!-- Accessibility force-stop automation (no root / no ADB backend). Purpose disclosed in-app before enabling. -->
         <service
-            android:name="com.miladx79.frostpro.engine.a11y.FrostAccessibilityService"
+            android:name="com.milad.frostpro.engine.a11y.FrostAccessibilityService"
             android:exported="true"
             android:label="@string/a11y_service_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
@@ -16,9 +24,9 @@
                 android:resource="@xml/frost_accessibility" />
         </service>
 
-        <!-- Device Owner backend: adb shell dpm set-device-owner com.miladx79.frostpro/com.miladx79.frostpro.engine.owner.FrostAdminReceiver -->
+        <!-- Device Owner backend: adb shell dpm set-device-owner com.milad.frostpro/com.milad.frostpro.engine.owner.FrostAdminReceiver -->
         <receiver
-            android:name="com.miladx79.frostpro.engine.owner.FrostAdminReceiver"
+            android:name="com.milad.frostpro.engine.owner.FrostAdminReceiver"
             android:description="@string/admin_description"
             android:exported="true"
             android:label="@string/admin_label"

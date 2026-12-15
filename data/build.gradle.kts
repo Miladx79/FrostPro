@@ -1,6 +1,6 @@
 plugins { id("com.android.library") }
 android {
-    namespace = "com.miladx79.frostpro.data"
+    namespace = "com.milad.frostpro.data"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig { minSdk = 26 }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

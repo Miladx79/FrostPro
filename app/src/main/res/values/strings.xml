@@ -546,7 +546,7 @@
     <string name="blocked_text">FrostPro could not open App info, so nothing was stopped. On Xiaomi / Redmi / POCO allow “Display pop-up windows while running in the background”.</string>
     <string name="fix_it">Fix</string>
     <string name="boost_nothing">Nothing to boost — no user apps are running.</string>
-    <string name="boost_confirm_text">These apps are stopped one by one. Apps you use in the background (music, navigation) and protected apps are skipped.</string>
+    <string name="boost_confirm_text">These apps are stopped one by one and each stop is checked with Android. VPN apps are included; protected apps and your exceptions are skipped.</string>
     <string name="fix_bg_title">Let FrostPro open App info</string>
     <string name="fix_bg_sub">Needed for force-stop without root</string>
     <string name="fix_bg_why_xiaomi">Xiaomi’s MIUI / HyperOS blocks apps from opening screens while they are in the background — FrostPro then cannot reach the Force stop button. Allow the permissions below once.</string>
@@ -588,4 +588,37 @@
         <item quantity="one">%d cancelled</item>
         <item quantity="other">%d cancelled</item>
     </plurals>
+    <string name="boost_skipped_busy">Left running because they are busy in the background (music, navigation, calls): %1$s. VPN apps are not skipped.</string>
+    <string name="a11y_not_running_title">Accessibility stopped working</string>
+    <string name="a11y_not_running_text">FrostPro\'s Accessibility service is switched on but Android isn\'t running it (the phone may have closed it). Turn FrostPro off and on again in Accessibility settings. On Xiaomi, also set FrostPro\'s battery saver to “No restrictions” and allow Autostart.</string>
+    <string name="logs_share_file">Share log file</string>
+    <string name="logs_save_file">Save to file</string>
+    <string name="logs_saved">Log saved</string>
+    <string name="logs_save_failed">Could not save the log</string>
+    <string name="logs_menu">Export log</string>
+    <string name="reason_button_not_found">Force-stop button not found</string>
+    <string name="reason_button_greyed">Force-stop button is greyed out but the app is still running</string>
+    <string name="reason_dialog_not_found">Confirmation dialog not found</string>
+    <string name="reason_click_refused">The tap was refused</string>
+    <string name="reason_not_stopped">The app did not stop (Android did not confirm it)</string>
+    <string name="reason_cannot_open">Couldn\'t open App info</string>
+    <string name="reason_blocked">The phone blocked opening App info (allow FrostPro\'s pop-ups in the background)</string>
+    <string name="reason_timeout">Timed out</string>
+    <string name="reason_cancelled">Cancelled</string>
+    <string name="reason_no_backend">No method can do this — set up Shizuku, root or Accessibility</string>
+    <string name="reason_a11y_off">Accessibility service is off</string>
+    <string name="reason_a11y_not_running">Accessibility is on but its service isn\'t running — turn FrostPro off and on in Accessibility settings</string>
+    <string name="reason_skipped_busy">Skipped: running a foreground service (music, navigation, call…)</string>
+    <string name="reason_restarted">Stopped, but it started again right away</string>
+    <string name="reason_vpn_always_on">VPN still connected: this app is the Always-on VPN, so Android restarts it — turn off Always-on VPN to stop it</string>
+    <string name="reason_vpn_still_on">VPN still connected after the force stop (Always-on VPN, or the app restarted itself)</string>
+    <string name="reason_vpn_down">VPN disconnected</string>
+    <string name="reason_screen_locked">Screen locked</string>
+    <string name="reason_queued">Queued until the phone is unlocked</string>
+    <string name="reason_not_touched">Not touched by Accessibility (system UI / launcher / keyboard / FrostPro)</string>
+    <string name="reason_not_verified">Not confirmed by Android</string>
+    <string name="reason_screen">screen</string>
+    <string name="reason_page_recognised">app page recognised</string>
+    <string name="reason_name_missing">app name not on screen</string>
+    <string name="reason_texts">texts</string>
 </resources>

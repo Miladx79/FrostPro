@@ -7,7 +7,7 @@ were studied only as documentation of Android platform behaviour.
 It uses or adapts the following third-party components:
 
 • Material Color Utilities — © 2021 Google LLC — Apache License 2.0
-  Ported HCT / CAM16 / TonalPalette classes in core-ui (com.miladx79.frostpro.ui.color); headers kept.
+  Ported HCT / CAM16 / TonalPalette classes in core-ui (com.milad.frostpro.ui.color); headers kept.
   https://github.com/material-foundation/material-color-utilities
 
 • Vazirmatn font — © Saber Rastikerdar and contributors — SIL Open Font License 1.1 (see Vazirmatn-OFL.txt)

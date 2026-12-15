@@ -1,0 +1,132 @@
+package com.milad.frostpro.engine
+
+/**
+ * Kill levels, from lightest to deepest. Each level is a promise about what the app can still do:
+ *  - FORCE_STOP: processes killed, alarms/jobs cancelled, no implicit broadcasts until the user opens it again.
+ *  - RESTRICT:   force-stop + background execution blocked (AppOps RUN_ANY_IN_BACKGROUND=ignore, standby bucket "restricted").
+ *  - SUSPEND:    force-stop + the app is paused (greyed icon, no UI, no notifications) and, optionally, restricted.
+ *  - DEEP:       force-stop + disabled (pm disable-user) or hidden — the app disappears until unfrozen.
+ */
+enum class Level(val key: String, val rank: Int) {
+    FORCE_STOP("force_stop", 0),
+    RESTRICT("restrict", 1),
+    SUSPEND("suspend", 2),
+    DEEP("deep", 3);
+
+    companion object {
+        fun of(key: String?): Level = entries.firstOrNull { it.key == key } ?: SUSPEND
+    }
+}
+
+/** What a backend actually did to an app (recorded per app, used to undo it). */
+enum class Method(val key: String) {
+    FORCE_STOP("force_stop"),
+    RESTRICT("restrict"),
+    SUSPEND("suspend"),
+    DISABLE("disable"),
+    HIDE("hide");
+
+    /** true when the app stays "frozen" (needs an unfreeze), false for a one-shot kill. */
+    val persistent: Boolean get() = this != FORCE_STOP
+
+    companion object {
+        fun of(key: String?): Method? = entries.firstOrNull { it.key == key }
+    }
+}
+
+enum class BackendId(val key: String) {
+    SHIZUKU("shizuku"),
+    ROOT("root"),
+    OWNER("owner"),
+    DHIZUKU("dhizuku"),
+    ACCESSIBILITY("accessibility");
+
+    companion object {
+        fun of(key: String?): BackendId? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/** The outcome for one package. */
+sealed interface OpResult {
+    val pkg: String
+
+    data class Done(override val pkg: String, val backend: BackendId, val method: Method, val note: String? = null) : OpResult
+    data class Skipped(override val pkg: String, val reason: SkipReason) : OpResult
+    data class Failed(override val pkg: String, val error: String) : OpResult
+}
+
+enum class SkipReason { PROTECTED, EXCEPTION, NOT_INSTALLED, ALREADY, FOREGROUND, SELF, NO_BACKEND, CANCELLED, QUEUED }
+
+/** Result of a batch, with RAM measured around it (bytes available before / after; -1 when unknown). */
+data class Report(
+    val results: List<OpResult>,
+    val availBefore: Long = -1,
+    val availAfter: Long = -1,
+    val durationMs: Long = 0,
+) {
+    val done get() = results.filterIsInstance<OpResult.Done>()
+    val failed get() = results.filterIsInstance<OpResult.Failed>()
+    val skipped get() = results.filterIsInstance<OpResult.Skipped>()
+    val freedBytes: Long get() = if (availBefore >= 0 && availAfter >= 0) (availAfter - availBefore).coerceAtLeast(0) else 0
+}
+
+/** Live progress of a running batch (for the UI and the accessibility cover). */
+data class Progress(
+    val total: Int,
+    val index: Int,
+    val pkg: String?,
+    val label: String?,
+    val backend: BackendId?,
+    val verb: Verb,
+) {
+    enum class Verb { FREEZE, UNFREEZE, BOOST }
+}
+
+/** Who started an operation (stored in records and history). */
+enum class Source(val key: String) { USER("user"), AUTO("auto"), SCHEDULE("schedule"), BOOST("boost"), TILE("tile"), WIDGET("widget"), SHORTCUT("shortcut"), API("api"), NOTIFICATION("notification") }
+
+/**
+ * Cooperative cancel for the batch that is running (one at a time — the engine holds a mutex).
+ * Set by the Cancel button on the accessibility cover, the progress notification and the in-app progress card;
+ * every backend checks it between apps.
+ */
+object RunControl {
+    private val flag = java.util.concurrent.atomic.AtomicBoolean(false)
+    val cancelled: Boolean get() = flag.get()
+    fun cancel() = flag.set(true)
+    internal fun reset() { flag.set(false); stamps.clear(); notes.clear() }
+
+    /** When each app of the running batch was finished (ms), so History shows a real time per app (1.0.2). */
+    private val stamps = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /** A remark on an app that succeeded with a caveat (e.g. "restarted right away"), shown in History. */
+    private val notes = java.util.concurrent.ConcurrentHashMap<String, String>()
+    fun stamp(pkg: String) { stamps[pkg] = System.currentTimeMillis() }
+    fun stampOf(pkg: String): Long? = stamps[pkg]
+    fun note(pkg: String, text: String) { notes[pkg] = text }
+    fun noteOf(pkg: String): String? = notes[pkg]
+
+    /** What the running batch is (set by the engine), so the accessibility cover can say "Boosting…" vs "Freezing…". */
+    @Volatile var verb: Progress.Verb = Progress.Verb.FREEZE
+        internal set
+
+    /** Error strings shared by the backends and the engine. */
+    const val CANCELLED = "cancelled"
+    const val TIMEOUT = "timed out"
+    /** Android / the ROM refused to open App info from the background (MIUI "pop-up windows while in background"). */
+    const val LAUNCH_BLOCKED = "app info blocked"
+
+    // Failure / remark reasons (English; the UI translates them by prefix — keep them stable).
+    const val A11Y_NOT_RUNNING = "accessibility is on but its service is not running — turn FrostPro off and on in Accessibility settings"
+    const val A11Y_OFF = "accessibility service is off"
+    const val NO_BACKEND = "no backend can do this — set up Shizuku, root or Accessibility"
+    const val BUTTON_NOT_FOUND = "force-stop button not found"
+    const val BUTTON_GREYED_RUNNING = "force-stop button is greyed out but the app is still running"
+    const val DIALOG_NOT_FOUND = "confirmation dialog not found"
+    const val CLICK_REFUSED = "click refused"
+    const val NOT_STOPPED = "the app did not stop (not confirmed by Android)"
+    const val CANNOT_OPEN = "cannot open App info"
+    const val SKIPPED_BUSY = "skipped: running foreground service"
+    const val RESTARTED = "stopped, but it started again right away"
+    const val VPN_ALWAYS_ON = "VPN still connected: this app is the Always-on VPN, so Android restarts it — turn off Always-on VPN to stop it"
+    const val VPN_STILL_ON = "VPN still connected after force stop (Always-on VPN or the app restarted itself)"
+}

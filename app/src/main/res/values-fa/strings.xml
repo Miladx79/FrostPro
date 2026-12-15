@@ -546,7 +546,7 @@
     <string name="blocked_text">فراست‌پرو نتوانست صفحهٔ «اطلاعات برنامه» را باز کند، پس چیزی متوقف نشد. در شیائومی / ردمی / پوکو اجازهٔ «نمایش پنجره‌های بازشو هنگام اجرا در پس‌زمینه» را بدهید.</string>
     <string name="fix_it">رفع مشکل</string>
     <string name="boost_nothing">چیزی برای بوست نیست — هیچ برنامهٔ نصبی در حال اجرا نیست.</string>
-    <string name="boost_confirm_text">این برنامه‌ها یکی‌یکی متوقف می‌شوند. برنامه‌هایی که در پس‌زمینه از آن‌ها استفاده می‌کنید (موسیقی، مسیریابی) و برنامه‌های محافظت‌شده رد می‌شوند.</string>
+    <string name="boost_confirm_text">این برنامه‌ها یکی‌یکی متوقف می‌شوند و هر توقف با اندروید بررسی می‌شود. برنامه‌های VPN هم متوقف می‌شوند؛ برنامه‌های محافظت‌شده و استثناها رد می‌شوند.</string>
     <string name="fix_bg_title">اجازهٔ باز کردن «اطلاعات برنامه»</string>
     <string name="fix_bg_sub">برای توقف اجباری بدون روت لازم است</string>
     <string name="fix_bg_why_xiaomi">MIUI / HyperOS شیائومی جلوی باز کردن صفحه‌ها توسط برنامه‌های پس‌زمینه را می‌گیرد — آن‌وقت فراست‌پرو به دکمهٔ «توقف اجباری» نمی‌رسد. مجوزهای زیر را یک بار بدهید.</string>
@@ -588,4 +588,37 @@
         <item quantity="one">%d لغو شد</item>
         <item quantity="other">%d لغو شد</item>
     </plurals>
+    <string name="boost_skipped_busy">این برنامه‌ها چون در پس‌زمینه مشغول‌اند (موسیقی، مسیریابی، تماس) اجرا می‌مانند: %1$s. برنامه‌های VPN رد نمی‌شوند.</string>
+    <string name="a11y_not_running_title">دسترس‌پذیری از کار افتاده</string>
+    <string name="a11y_not_running_text">سرویس دسترس‌پذیری FrostPro روشن است ولی اندروید آن را اجرا نمی‌کند (ممکن است گوشی آن را بسته باشد). در تنظیمات دسترس‌پذیری، FrostPro را یک بار خاموش و دوباره روشن کنید. در شیائومی، صرفه‌جویی باتری FrostPro را روی «بدون محدودیت» بگذارید و «شروع خودکار» را مجاز کنید.</string>
+    <string name="logs_share_file">اشتراک‌گذاری فایل گزارش</string>
+    <string name="logs_save_file">ذخیره در فایل</string>
+    <string name="logs_saved">گزارش ذخیره شد</string>
+    <string name="logs_save_failed">ذخیره‌ی گزارش ممکن نشد</string>
+    <string name="logs_menu">خروجی گزارش</string>
+    <string name="reason_button_not_found">دکمه‌ی توقف اجباری پیدا نشد</string>
+    <string name="reason_button_greyed">دکمه‌ی توقف اجباری خاکستری است ولی برنامه هنوز در حال اجراست</string>
+    <string name="reason_dialog_not_found">پنجره‌ی تأیید پیدا نشد</string>
+    <string name="reason_click_refused">لمس پذیرفته نشد</string>
+    <string name="reason_not_stopped">برنامه متوقف نشد (اندروید آن را تأیید نکرد)</string>
+    <string name="reason_cannot_open">صفحه‌ی اطلاعات برنامه باز نشد</string>
+    <string name="reason_blocked">گوشی جلوی باز شدن اطلاعات برنامه را گرفت (نمایش پنجره‌های بازشو در پس‌زمینه را برای FrostPro مجاز کنید)</string>
+    <string name="reason_timeout">زمان تمام شد</string>
+    <string name="reason_cancelled">لغو شد</string>
+    <string name="reason_no_backend">هیچ روشی این کار را نمی‌کند — Shizuku، روت یا دسترس‌پذیری را راه‌اندازی کنید</string>
+    <string name="reason_a11y_off">سرویس دسترس‌پذیری خاموش است</string>
+    <string name="reason_a11y_not_running">دسترس‌پذیری روشن است ولی سرویسش اجرا نمی‌شود — FrostPro را در تنظیمات دسترس‌پذیری خاموش و روشن کنید</string>
+    <string name="reason_skipped_busy">رد شد: سرویس پیش‌زمینه در حال اجرا (موسیقی، مسیریابی، تماس…)</string>
+    <string name="reason_restarted">متوقف شد، ولی بلافاصله دوباره اجرا شد</string>
+    <string name="reason_vpn_always_on">VPN هنوز وصل است: این برنامه «VPN همیشه روشن» است و اندروید دوباره اجرایش می‌کند — برای توقف، «VPN همیشه روشن» را خاموش کنید</string>
+    <string name="reason_vpn_still_on">VPN بعد از توقف اجباری هنوز وصل است («VPN همیشه روشن» یا برنامه خودش دوباره اجرا شد)</string>
+    <string name="reason_vpn_down">VPN قطع شد</string>
+    <string name="reason_screen_locked">صفحه قفل است</string>
+    <string name="reason_queued">تا باز شدن قفل گوشی در صف ماند</string>
+    <string name="reason_not_touched">دسترس‌پذیری به آن دست نمی‌زند (رابط سیستم / لانچر / کیبورد / FrostPro)</string>
+    <string name="reason_not_verified">اندروید تأیید نکرد</string>
+    <string name="reason_screen">صفحه</string>
+    <string name="reason_page_recognised">صفحه‌ی برنامه شناخته شد</string>
+    <string name="reason_name_missing">نام برنامه روی صفحه نبود</string>
+    <string name="reason_texts">متن‌ها</string>
 </resources>
