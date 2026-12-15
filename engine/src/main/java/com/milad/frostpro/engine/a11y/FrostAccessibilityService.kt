@@ -1066,6 +1066,8 @@ class FrostAccessibilityService : AccessibilityService() {
                 texts += tx
             }
             if (!isDialog) continue
+            // a data-worded button in the same dialog ("Clear all data", "Delete") makes it unsafe whatever the title says
+            if (buttons.any { CacheSafety.isDataDanger(it.text, l) }) return Triple(CacheSafety.Dialog.UNSAFE, null, cacheRow)
             val verdict = CacheSafety.dialog(texts, l)
             if (verdict != CacheSafety.Dialog.SAFE) return Triple(verdict, null, cacheRow)
             val pos = positive?.takeIf { it.isEnabled && !CacheSafety.isDataDanger(it.text, l) && !(it.text?.let { t -> Labels.norm(t) in l.cancel || Labels.norm(t) in Labels.CANCEL } ?: false) }

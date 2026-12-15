@@ -76,6 +76,13 @@ object CacheSafety {
         "predpomnilnik", "bộ nhớ đệm", "แคช", "कैश", "कैशे", "välimuisti", "vahemälu", "memoria cache", "memória cache",
     ).map { Labels.norm(it) }
 
+    /** Verbs of a clear action: a fuzzy cache match must also say "clear" (a "Cache  12 MB" row is not a button). */
+    val CLEAR_VERBS: List<String> = listOf(
+        "clear", "delete", "empty", "wipe", "erase", "پاک", "حذف", "مسح", "очист", "удал", "limpiar", "borrar", "eliminar", "vider", "effacer",
+        "leeren", "löschen", "svuota", "cancella", "limpar", "apagar", "清除", "清理", "删除", "削除", "クリア", "지우", "삭제", "temizle", "hapus",
+        "bersihkan", "kosongkan", "xóa", "ล้าง", "wyczyść", "usuń", "vymazat", "törl", "मिटा", "साफ़",
+    ).map { Labels.norm(it) }
+
     // ---- built-in labels (fallback; the phone's own Settings strings are read first) -------------------------
 
     val BUILTIN_CLEAR_CACHE = listOf(
@@ -132,8 +139,8 @@ object CacheSafety {
         if (n.length > 48) return false
         if (isDataDanger(text, l)) return false
         if (n in l.clearCache) return true
-        // e.g. a ROM that words it differently: must still say "cache" and be short like a button
-        return has(n, CACHE_WORDS) && n.length <= 32 && n !in l.cacheTitle
+        // e.g. a ROM that words it differently: must still say "cache", say "clear" and be short like a button
+        return has(n, CACHE_WORDS) && has(n, CLEAR_VERBS) && n.length <= 32 && n !in l.cacheTitle
     }
 
     /** HyperOS / MIUI Security-app "Clear data" menu button (opens the sheet). Rule 2. */

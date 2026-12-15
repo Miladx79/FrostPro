@@ -219,14 +219,13 @@ fun CacheScreen() {
                             FrostChip(stringResource(R.string.cache_filter_user), filter == CacheSelection.Filter.USER, { filter = CacheSelection.Filter.USER }, icon = R.drawable.ms_person)
                             FrostChip(stringResource(R.string.cache_filter_system), filter == CacheSelection.Filter.SYSTEM, { filter = CacheSelection.Filter.SYSTEM }, icon = R.drawable.ms_android)
                             FrostChip(stringResource(R.string.cache_filter_all), filter == CacheSelection.Filter.ALL, { filter = CacheSelection.Filter.ALL }, icon = R.drawable.ms_apps)
-                            Spacer(Modifier.weight(1f))
-                            SortToggle(sort) { sort = it }
                         }
-                        if (canClean) {
-                            FlowRow(
-                                Modifier.fillMaxWidth().padding(top = 10.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
+                        FlowRow(
+                            Modifier.fillMaxWidth().padding(top = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            SortToggle(sort) { sort = it }
+                            if (canClean) {
                                 val inView = PickerSelection.countIn(sel, shownPkgs)
                                 BulkChip(R.drawable.ms_select_all, stringResource(R.string.picker_select_all), inView < shownPkgs.size) {
                                     sel = PickerSelection.selectAll(sel, shownPkgs); touched = true
@@ -307,6 +306,7 @@ private fun CacheHero(reclaimable: Long, apps: Int, known: Boolean, scanning: Bo
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(painterResource(R.drawable.ms_storage), null, tint = c.onPrimary.copy(alpha = 0.85f), modifier = Modifier.size(18.dp))
                         Text(pct((sweep.value * 100).toInt()), style = MaterialTheme.typography.titleLarge, color = c.onPrimary, fontWeight = FontWeight.ExtraBold)
+                        Text(stringResource(R.string.cache_storage_used), style = MaterialTheme.typography.labelSmall, color = c.onPrimary.copy(alpha = 0.8f))
                     }
                 }
                 Spacer(Modifier.width(18.dp))
@@ -335,7 +335,7 @@ private fun CacheHero(reclaimable: Long, apps: Int, known: Boolean, scanning: Bo
             if (!scanning) {
                 Spacer(Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HeroPill(R.drawable.ms_history, if (lastCleaned > 0) stringResource(R.string.cache_last_cleaned, localDate(lastCleaned, withTime = true, dateStyle = android.icu.text.DateFormat.SHORT))
+                    HeroPill(R.drawable.ms_history, if (lastCleaned > 0) stringResource(R.string.cache_last_cleaned, localDate(lastCleaned, dateStyle = android.icu.text.DateFormat.SHORT))
                         else stringResource(R.string.cache_home_never), Modifier.weight(1f, fill = false))
                     if (totalFreed > 0) HeroPill(R.drawable.ms_trending_up, stringResource(R.string.cache_total_freed, AppLocale.size(ctx, totalFreed)), Modifier.weight(1f, fill = false))
                 }
@@ -535,8 +535,11 @@ private fun CleanBar(count: Int, bytes: Long, sizesKnown: Boolean, onClean: () -
             IconTile(R.drawable.ms_cleaning_services, c.primaryContainer, c.onPrimaryContainer, 40.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(if (count == 0) stringResource(R.string.cache_clean_pick) else stringResource(R.string.cache_selected_summary, count, if (sizesKnown) AppLocale.size(ctx, bytes) else "—"),
-                    style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                if (count == 0) Text(stringResource(R.string.cache_clean_pick), style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                else {
+                    Text(if (sizesKnown) AppLocale.size(ctx, bytes) else "—", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                    Text(pluralStringResource(R.plurals.cache_apps, count, count), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant, maxLines = 1)
+                }
             }
             Spacer(Modifier.width(8.dp))
             Button(

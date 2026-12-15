@@ -663,7 +663,8 @@
     <string name="result_not_running">%1$d تا در حال اجرا نبودند</string>
     <!-- 1.2.0: پاک‌سازی کش -->
     <string name="cache_title">پاک‌سازی کش</string>
-    <string name="cache_subtitle">آزاد کردن فضا بدون دست زدن به داده‌های برنامه‌ها</string>
+    <string name="cache_subtitle">فقط کش؛ داده‌ها دست نمی‌خورند</string>
+    <string name="cache_storage_used">استفاده‌شده</string>
     <string name="cache_home_reclaimable">%1$s قابل آزادسازی</string>
     <string name="cache_home_scanning">در حال اندازه‌گیری کش‌ها…</string>
     <string name="cache_home_last">آخرین پاک‌سازی %1$s · %2$s آزاد شد</string>
@@ -691,7 +692,7 @@
     <string name="cache_backend_shizuku">شیزوکو کش‌ها را فوری و بدون باز کردن هیچ صفحه‌ای پاک می‌کند.</string>
     <string name="cache_backend_root">روت کش‌ها را فوری و بدون باز کردن هیچ صفحه‌ای پاک می‌کند.</string>
     <string name="cache_backend_a11y">دسترس‌پذیری صفحهٔ فضای ذخیره‌سازی هر برنامه را باز می‌کند و فقط «پاک کردن حافظهٔ پنهان» را می‌زند — هرگز «پاک کردن داده‌ها». حدود ۳ ثانیه برای هر برنامه؛ صفحه را روشن نگه دارید.</string>
-    <string name="cache_backend_none">برای پاک کردن کش برنامه‌های دیگر، شیزوکو، روت یا دسترس‌پذیری را راه‌اندازی کنید. یا صفحهٔ «اطلاعات برنامه» را باز کنید و خودتان کش را پاک کنید (ⓘ کنار هر برنامه).</string>
+    <string name="cache_backend_none">برای پاک کردن کش برنامه‌های دیگر، شیزوکو، روت یا دسترس‌پذیری را راه‌اندازی کنید. یا صفحهٔ «اطلاعات برنامه» را باز کنید و خودتان کش را پاک کنید (دکمهٔ کنار هر برنامه).</string>
     <string name="cache_usage_needed">اندروید حجم کش‌ها را فقط با «دسترسی به میزان استفاده» نشان می‌دهد.</string>
     <string name="cache_safe_note">فقط کش حذف می‌شود. ورود به حساب‌ها، گفتگوها، عکس‌ها، فایل‌ها و تنظیمات سر جایشان می‌مانند؛ برنامه‌ها هنگام استفاده کششان را دوباره می‌سازند.</string>
     <string name="cache_last_cleaned">آخرین پاک‌سازی %1$s</string>

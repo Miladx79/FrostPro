@@ -44,6 +44,15 @@ class Cache120Test {
         for (t in ok) assertTrue("should be a cache target: $t", CacheSafety.isClearCacheTarget(t, l))
     }
 
+    @Test fun aCacheSizeRowIsNotAButton() {
+        // AOSP storage page rows / HyperOS breakdown: "Cache", "Cache 12 MB" must never be taken for the clear button
+        for (t in listOf("Cache", "Cache 12 MB", "حافظهٔ پنهان", "حافظه پنهان", "Кэш", "缓存"))
+            assertFalse("not a button: $t", CacheSafety.isClearCacheTarget(t, l))
+        // a ROM-specific wording with a verb still works
+        assertTrue(CacheSafety.isClearCacheTarget("Delete cache", l))
+        assertTrue(CacheSafety.isClearCacheTarget("حذف کش", l))
+    }
+
     @Test fun dataWordsAreDangerous() {
         assertTrue(CacheSafety.isDataDanger("Clear storage", l))
         assertTrue(CacheSafety.isDataDanger("پاک کردن داده‌ها", l))

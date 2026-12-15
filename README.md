@@ -25,6 +25,7 @@ or **Dhizuku** — and it picks the best one automatically.
 </p>
 <p align="center">
 <img src="docs/screenshots/en_home_dark_firouzeh.png" width="200" alt="en_home_dark_firouzeh"> <img src="docs/screenshots/en_backends_light.png" width="200" alt="en_backends_light"> <img src="docs/screenshots/en_setup_a11y_light.png" width="200" alt="en_setup_a11y_light"> <img src="docs/screenshots/en_onboarding_light.png" width="200" alt="en_onboarding_light">
+<img src="docs/screenshots/en_cache_light.png" width="200" alt="en_cache_light"> <img src="docs/screenshots/en_cache_dark.png" width="200" alt="en_cache_dark">
 </p>
 
 <sub>Rendered from the real Compose UI by the <code>Screenshots</code> workflow (Robolectric + Roborazzi). Palettes shown: Yakh (default) and Firouzeh.</sub>
@@ -47,6 +48,16 @@ Grab `FrostPro-vX.Y.Z.apk` from the [Releases](https://github.com/Miladx79/Frost
 - Per-app level override, per-group level, one-off "freeze with a level…"
 - **Safety guard**: system core, privilege tools and today's defaults (launcher, keyboard, dialer, SMS, enabled
   accessibility services, device admins) are never frozen; WebView / Play services can only be force-stopped
+
+**Clear cache (1.2.0)**
+- Scans every app's cache (Usage access), shows the **reclaimable** total, sort by size / name, search, user / system
+  filter, Select all / Deselect all / Invert, per-app **exclusions**, last-cleaned time and history
+- **Shizuku / root**: instant, no screen (`IPackageManager.deleteApplicationCacheFilesAsUser`, root falls back to
+  emptying only the app's `cache` / `code_cache` folders). **Accessibility**: App info → Storage → **Clear cache**
+  (HyperOS: Clear data menu → **Clear cache** row → confirm). Never `pm clear`, never "Clear data / storage"
+- Safety classifier (unit-tested): only clear-cache labels are tapped, only cache dialogs are confirmed, anything
+  that mentions data is cancelled; every app is verified by re-reading its cache size
+- Home tile, Quick Settings tile, daily / weekly schedule (waits for unlock with Accessibility)
 
 **One-tap & surfaces**
 - **Boost**: force-stop every running app (except exceptions) with **RAM before / after**
@@ -154,6 +165,7 @@ Every adapted source and every library with its licence is listed in [THIRD_PART
 </p>
 <p align="center">
 <img src="docs/screenshots/fa_home_dark_firouzeh.png" width="200" alt="fa_home_dark_firouzeh"> <img src="docs/screenshots/fa_backends_light.png" width="200" alt="fa_backends_light"> <img src="docs/screenshots/fa_frozen_light.png" width="200" alt="fa_frozen_light"> <img src="docs/screenshots/fa_setup_a11y_light.png" width="200" alt="fa_setup_a11y_light">
+<img src="docs/screenshots/fa_cache_light.png" width="200" alt="fa_cache_light"> <img src="docs/screenshots/fa_cache_dark.png" width="200" alt="fa_cache_dark">
 </p>
 
 ### دانلود
@@ -170,6 +182,10 @@ Every adapted source and every library with its licence is listed in [THIRD_PART
 - موتور چندروشی با **جایگزینی خودکار** و ثبت روش و سطحی که هر برنامه با آن فریز شده (آزادسازی همیشه با همان روش)
 - **بررسی نتیجه** با پرچم‌های خود اندروید، و **محافظ ایمنی** برای برنامه‌های سیستمی و پیش‌فرض
 - **بوست** با یک لمس همراه با نمایش رم قبل و بعد
+- **پاک‌سازی کش** (۱.۲.۰): اسکن کش همهٔ برنامه‌ها و حجم قابل آزادسازی، مرتب‌سازی، جستجو، فیلتر، انتخاب همه/لغو/برعکس،
+  مستثناها؛ با شیزوکو/روت فوری و بدون صفحه، با دسترس‌پذیری از مسیر «اطلاعات برنامه ← فضای ذخیره‌سازی ← پاک کردن حافظهٔ
+  پنهان». هرگز «پاک کردن داده‌ها» زده نمی‌شود و هر برنامه با خواندن دوبارهٔ حجم کش بررسی می‌شود. کاشی خانه، کاشی
+  تنظیمات سریع و زمان‌بندی روزانه/هفتگی
 - **فهرست فریز** (فریز خودکار) و **استثناها** (هرگز دست‌زده نمی‌شوند)
 - **کشوی برنامه‌های فریزشده** مثل یک لانچر کوچک: لمس = آزادسازی و باز کردن، و فریز دوباره پس از خروج
 - کاشی‌های تنظیمات سریع، **ویجت** صفحهٔ اصلی، میان‌برهای لانچر و آیکن «آزادسازی و باز کردن» برای هر برنامه

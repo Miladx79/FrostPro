@@ -96,7 +96,7 @@ fun CacheCard() {
                 color = if (reclaimable > 0) c.primary else c.onSurfaceVariant, maxLines = 2)
             Spacer(Modifier.height(2.dp))
             Text(
-                if (lastCleaned > 0) stringResource(R.string.cache_home_last, localDate(lastCleaned, withTime = true, dateStyle = android.icu.text.DateFormat.SHORT), AppLocale.size(ctx, lastFreed))
+                if (lastCleaned > 0) stringResource(R.string.cache_home_last, localDate(lastCleaned, dateStyle = android.icu.text.DateFormat.SHORT), AppLocale.size(ctx, lastFreed))
                 else stringResource(R.string.cache_home_never),
                 style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )

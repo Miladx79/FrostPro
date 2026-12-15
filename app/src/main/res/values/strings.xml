@@ -663,7 +663,8 @@
     <string name="result_not_running">%1$d weren\'t running</string>
     <!-- 1.2.0: clear cache -->
     <string name="cache_title">Clear cache</string>
-    <string name="cache_subtitle">Free storage without touching app data</string>
+    <string name="cache_subtitle">Only cache — app data stays</string>
+    <string name="cache_storage_used">storage used</string>
     <string name="cache_home_reclaimable">%1$s can be freed</string>
     <string name="cache_home_scanning">Measuring caches…</string>
     <string name="cache_home_last">Last cleaned %1$s · %2$s freed</string>
@@ -691,7 +692,7 @@
     <string name="cache_backend_shizuku">Shizuku clears caches instantly, without opening any screen.</string>
     <string name="cache_backend_root">Root clears caches instantly, without opening any screen.</string>
     <string name="cache_backend_a11y">Accessibility opens each app\'s storage page and taps “Clear cache” — never “Clear data”. About 3 s per app; keep the screen on.</string>
-    <string name="cache_backend_none">To clear other apps\' caches, set up Shizuku, root or Accessibility. Or open an app\'s App info and clear its cache yourself (ⓘ on each row).</string>
+    <string name="cache_backend_none">To clear other apps\' caches, set up Shizuku, root or Accessibility. Or open an app\'s App info and clear its cache yourself (the button on each row).</string>
     <string name="cache_usage_needed">Android shows cache sizes only with Usage access.</string>
     <string name="cache_safe_note">Only the cache is removed. Logins, chats, photos, files and settings stay; apps rebuild their cache as you use them.</string>
     <string name="cache_last_cleaned">Last cleaned %1$s</string>

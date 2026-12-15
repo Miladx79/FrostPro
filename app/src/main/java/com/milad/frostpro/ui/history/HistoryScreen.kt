@@ -143,7 +143,7 @@ private fun HistoryRow(e: HistoryEntry, time: String) {
                 e.kind == "auto" -> R.drawable.ms_schedule to c.tertiary
                 else -> R.drawable.ms_ac_unit to c.primary
             }
-            Box(Modifier.align(Alignment.BottomEnd).size(18.dp).clip(CircleShape).background(col), contentAlignment = Alignment.Center) {
+            if (!(cacheRun && e.ok)) Box(Modifier.align(Alignment.BottomEnd).size(18.dp).clip(CircleShape).background(col), contentAlignment = Alignment.Center) {
                 Icon(painterResource(icon), null, tint = Color.White, modifier = Modifier.size(12.dp))
             }
         }
