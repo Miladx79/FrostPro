@@ -128,6 +128,7 @@ private fun HistoryRow(e: HistoryEntry, time: String) {
             if (e.pkg.isNotEmpty()) AppIcon(e.pkg, 40.dp) else Box(Modifier.size(40.dp))
             val (icon, col) = when {
                 !e.ok -> R.drawable.ms_warning to c.error
+                e.kind == "info" -> R.drawable.ms_info to c.outline
                 e.kind == "unfreeze" -> R.drawable.ms_lock_open to Color(0xFF00A383)
                 e.kind == "boost" -> R.drawable.ms_rocket_launch to Color(0xFFF59E0B)
                 e.kind == "auto" -> R.drawable.ms_schedule to c.tertiary
@@ -143,8 +144,8 @@ private fun HistoryRow(e: HistoryEntry, time: String) {
             val ctx = LocalContext.current
             val what = remember(e) {
                 buildString {
-                    append(e.method.replace('_', ' '))
-                    BackendId.of(e.backend)?.let { append(" · "); append(it.key) }
+                    append(methodLabel(ctx, e.method, e.ok))
+                    BackendId.of(e.backend)?.let { append(" · "); append(ctx.getString(com.milad.frostpro.ui.common.backendTitle(it))) }
                     if (e.message.isNotBlank()) { append(" · "); append(Reasons.localize(ctx, e.message)) }
                 }
             }
@@ -223,3 +224,16 @@ private fun Bar(label: String, value: Int, fraction: Float, color: Color) {
         }
     }
 }
+
+/** "force_stop" / "suspend+restrict" / a level key → words in the UI language (1.0.2: was the raw English key). */
+private fun methodLabel(ctx: android.content.Context, key: String, ok: Boolean): String =
+    key.split('+').filter { it.isNotBlank() }.joinToString(" + ") { k ->
+        val level = com.milad.frostpro.engine.Level.entries.firstOrNull { it.key == k }
+        val method = com.milad.frostpro.engine.Method.of(k)
+        when {
+            !ok && level != null -> ctx.getString(com.milad.frostpro.ui.common.levelTitle(level))
+            method != null -> ctx.getString(com.milad.frostpro.ui.common.methodTitle(method))
+            level != null -> ctx.getString(com.milad.frostpro.ui.common.levelTitle(level))
+            else -> k.replace('_', ' ')
+        }
+    }
