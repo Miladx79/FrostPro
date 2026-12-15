@@ -124,11 +124,22 @@ class FreezeEngine private constructor(private val context: Context) {
         val exceptions = settings.exceptions.value
         val foreground = FrostAccessibilityService.foreground.value
         val byLevel = LinkedHashMap<Level, MutableList<String>>()
+        val history = ArrayList<HistoryEntry>()
+        val idle = if (shouldSkipIdle(pkgs, source)) idleNow(pkgs) else emptySet()
         for (pkg in pkgs) {
             val st = inspector.state(pkg)
             val lv = levelFor(pkg, level)
+            val facts = if (st.installed) inspector.facts(pkg) else null
             when {
                 !st.installed -> results += OpResult.Skipped(pkg, SkipReason.NOT_INSTALLED)
+                facts != null && !TargetFilter.eligible(facts, context.packageName) && pkg != context.packageName -> {
+                    results += OpResult.Skipped(pkg, SkipReason.NOT_APPLICABLE)
+                    history += HistoryEntry(System.currentTimeMillis(), "info", pkg, inspector.label(pkg), "", Method.FORCE_STOP.key, true, RunControl.NOT_APPLICABLE)
+                }
+                pkg in idle -> {
+                    results += OpResult.Skipped(pkg, SkipReason.NOT_RUNNING)
+                    history += HistoryEntry(System.currentTimeMillis(), "info", pkg, inspector.label(pkg), BackendId.ACCESSIBILITY.key, Method.FORCE_STOP.key, true, RunControl.SKIPPED_IDLE)
+                }
                 respectExceptions && pkg in exceptions -> results += OpResult.Skipped(pkg, SkipReason.EXCEPTION)
                 source != Source.USER && pkg == foreground && foreground != context.packageName -> results += OpResult.Skipped(pkg, SkipReason.FOREGROUND)
                 else -> {
@@ -147,12 +158,12 @@ class FreezeEngine private constructor(private val context: Context) {
         suspend fun caps(b: Backend) = capsCache.getOrPut(b.id) { runCatching { b.capabilities() }.getOrDefault(emptySet()) }
         val restrict = settings.restrictOnFreeze.value
         val records = ArrayList<FreezeRecord>()
-        val history = ArrayList<HistoryEntry>()
 
         for ((lv, group) in byLevel.entries.sortedByDescending { it.key.rank }) {
             var pending = group.toList()
             val lastError = HashMap<String, String>()
             val lastBackend = HashMap<String, String>()
+            val lastMethod = HashMap<String, String>()
             for (method in methodsFor(lv)) {
                 if (pending.isEmpty() || RunControl.cancelled) break
                 for (b in orderedBackends()) {
@@ -175,8 +186,11 @@ class FreezeEngine private constructor(private val context: Context) {
                             val at = RunControl.stampOf(pkg) ?: System.currentTimeMillis()
                             if (method == Method.FORCE_STOP && b.id != BackendId.ACCESSIBILITY && RunControl.noteOf(pkg) == null && !inspector.isStopped(pkg))
                                 RunControl.note(pkg, RunControl.RESTARTED)
-                            val note = RunControl.noteOf(pkg)
-                            results += OpResult.Done(pkg, b.id, method, note ?: if (method.rankOf() < lv.rank) "degraded" else null)
+                            // Accessibility (or a backend without that level) could only force-stop: say so instead of
+                            // pretending the requested level happened.
+                            val degraded = if (method.rankOf() < lv.rank) RunControl.degraded(lv) else null
+                            val note = listOfNotNull(RunControl.noteOf(pkg), degraded).joinToString(" · ").ifEmpty { null }
+                            results += OpResult.Done(pkg, b.id, method, note)
                             records += FreezeRecord(pkg, b.id.key, method.key, at, label,
                                 restricted = restrict && method in setOf(Method.SUSPEND, Method.DISABLE) || method == Method.RESTRICT, source = source.key)
                             history += HistoryEntry(at, if (source == Source.AUTO || source == Source.SCHEDULE) "auto" else if (verb == Progress.Verb.BOOST) "boost" else "freeze",
@@ -184,6 +198,7 @@ class FreezeEngine private constructor(private val context: Context) {
                         } else {
                             lastError[pkg] = err ?: "not verified"
                             lastBackend[pkg] = b.id.key
+                            lastMethod[pkg] = method.key
                             if (err == AccessibilityBackend.SCREEN_LOCKED) PendingQueue.add(context, pkg)
                         }
                     }
@@ -200,7 +215,8 @@ class FreezeEngine private constructor(private val context: Context) {
                     continue
                 }
                 results += if (lastError.isEmpty() && capsCache.values.all { it.isEmpty() }) OpResult.Skipped(pkg, SkipReason.NO_BACKEND) else OpResult.Failed(pkg, err)
-                history += HistoryEntry(at, "error", pkg, inspector.label(pkg), lastBackend[pkg].orEmpty(), lv.key, false, err)
+                // The method that was really tried (1.0.2 wrote the requested level: "accessibility/suspend").
+                history += HistoryEntry(at, "error", pkg, inspector.label(pkg), lastBackend[pkg].orEmpty(), lastMethod[pkg] ?: lv.key, false, err)
             }
         }
         // records: force-stops are kept too (as non-persistent) so the "recently stopped" list can show them
@@ -218,6 +234,30 @@ class FreezeEngine private constructor(private val context: Context) {
 
     private fun Method.rankOf() = when (this) {
         Method.FORCE_STOP -> 0; Method.RESTRICT -> 1; Method.SUSPEND -> 2; Method.DISABLE, Method.HIDE -> 3
+    }
+
+    /**
+     * Skip apps App info recently showed as not running ([IdleMemo]) — only for list / automatic runs, and only when
+     * the accessibility backend is the one that would act (privileged force-stops are cheap and exact anyway).
+     */
+    private suspend fun shouldSkipIdle(pkgs: List<String>, source: Source): Boolean {
+        if (!settings.skipIdleApps.value) return false
+        if (source == Source.USER && pkgs.size <= 1) return false
+        return orderedBackends().none { it.id != BackendId.ACCESSIBILITY && runCatching { it.capabilities() }.getOrDefault(emptySet()).isNotEmpty() }
+    }
+
+    /** The packages of [pkgs] that [IdleMemo] says are still idle (usage events and a connected VPN wake them). */
+    private fun idleNow(pkgs: List<String>): Set<String> {
+        val memo = IdleMemo.all(context)
+        if (memo.isEmpty()) return emptySet()
+        val now = System.currentTimeMillis()
+        val from = pkgs.mapNotNull { memo[it] }.minOrNull() ?: return emptySet()
+        val events = UsageFacts.lastEvents(context, from, now)
+        val vpnUp = VpnFacts.vpnActive(context)
+        val vpnApps = if (vpnUp) VpnFacts.vpnPackages(context) else emptySet()
+        return pkgs.filter { pkg ->
+            pkg !in vpnApps && IdleMemo.shouldSkip(memo[pkg], now, events?.get(pkg))
+        }.toSet()
     }
 
     private suspend fun verifyWithRetry(pkg: String, method: Method): Boolean {
@@ -329,6 +369,7 @@ class FreezeEngine private constructor(private val context: Context) {
 
     /** Unfreezes [pkg] if needed and opens it. Returns false when it could not be unfrozen or has no launcher entry. */
     suspend fun unfreezeAndLaunch(pkg: String, source: Source = Source.USER): Boolean {
+        IdleMemo.wake(context, pkg)
         if (isFrozen(pkg)) {
             val r = unfreeze(listOf(pkg), source)
             if (r.failed.isNotEmpty()) return false
@@ -374,7 +415,8 @@ class FreezeEngine private constructor(private val context: Context) {
                 .map { it.activityInfo.packageName }.toHashSet()
         }.getOrDefault(hashSetOf())
         @Suppress("DEPRECATION")
-        val apps = runCatching { pm.getInstalledApplications(0) }.getOrDefault(emptyList()).map {
+        val apps = runCatching { pm.getInstalledApplications(0) }.getOrDefault(emptyList())
+            .filter { TargetFilter.eligible(TargetFilter.fromInfo(it, it.packageName in launchable), context.packageName) }.map {
             BoostTargets.Candidate(
                 pkg = it.packageName,
                 system = it.flags and ApplicationInfo.FLAG_SYSTEM != 0,
@@ -396,6 +438,7 @@ class FreezeEngine private constructor(private val context: Context) {
             running = exact?.keys,
             usedSince = if (usage != null && hours > 0) now - hours * 3600_000L else null,
             vpn = VpnFacts.vpnPackages(context),
+            idle = if (exact == null && settings.skipIdleApps.value) idleNow(apps.map { it.pkg }) else emptySet(),
         )
         BoostTargets.selectDetailed(apps, policy)
     }

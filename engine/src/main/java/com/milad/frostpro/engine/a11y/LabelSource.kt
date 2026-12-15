@@ -1,3 +1,12 @@
+/*
+ * FrostPro — Copyright (C) 2026 Miladx79
+ * Portions adapted from SD Maid SE — Copyright (C) darken (d4rken-org) and contributors
+ * (https://github.com/d4rken-org/sdmaid-se), licensed under the GNU General Public License v3.0.
+ *
+ * This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+ * License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+ * version. This program is distributed WITHOUT ANY WARRANTY; see <https://www.gnu.org/licenses/>.
+ */
 package com.milad.frostpro.engine.a11y
 
 import android.annotation.SuppressLint
@@ -21,6 +30,8 @@ class Labels(
     val confirm: Set<String>,
     val dialogTitle: Set<String>,
     val danger: Set<String>,
+    /** Cancel / No words read from the Settings apps (1.1.0); [CANCEL] is the built-in list. */
+    val cancel: Set<String> = emptySet(),
 ) {
     fun isForceStop(t: CharSequence?) = t != null && norm(t) in forceStop
     fun isConfirm(t: CharSequence?) = t != null && norm(t).let { it in confirm || it in forceStop }
@@ -28,7 +39,7 @@ class Labels(
     fun isDanger(t: CharSequence?) = t != null && norm(t) in danger
     /** A confirm word that is not also a Force-stop label. */
     fun isConfirmWord(t: CharSequence?) = t != null && norm(t).let { it in confirm && it !in forceStop }
-    fun isCancel(t: CharSequence?) = t != null && norm(t) in CANCEL
+    fun isCancel(t: CharSequence?) = t != null && norm(t).let { it in CANCEL || it in cancel }
 
     companion object {
         /** Lower-case, no bidi / zero-width marks (ZWNJ too), Arabic ي/ك/ى folded to Persian ی/ک, no trailing ?!.: */
@@ -77,13 +88,19 @@ object LabelSource {
         "com.android.permissioncontroller",
     )
 
-    private val FORCE_STOP_KEYS = listOf("force_stop", "force_stop_button", "app_manager_force_stop", "am_force_stop", "force_close", "common_force_stop", "app_manager_force_stop_text", "force_stop_app")
+    // 1.1.0: "menu_item_force_stop" is the real key in com.miui.securitycenter (HyperOS / MIUI app details) and
+    // "oplus_force_stop" the ColorOS / OxygenOS confirm label — both from SD Maid SE's per-ROM specs (GPL-3.0,
+    // d4rken-org: HyperOsLabels.kt, ColorOSLabels.kt).
+    private val FORCE_STOP_KEYS = listOf("force_stop", "menu_item_force_stop", "oplus_force_stop", "force_stop_button", "app_manager_force_stop", "am_force_stop", "force_close", "common_force_stop", "app_manager_force_stop_text", "force_stop_app")
     private val CONFIRM_KEYS = listOf("dlg_ok", "okay", "ok", "app_manager_dlg_ok", "dialog_ok", "yes", "confirm", "ok_button", "button_ok", "app_manager_force_stop_ok")
+    private val CANCEL_KEYS = listOf("cancel", "dlg_cancel")
     private val TITLE_KEYS = listOf("force_stop_dlg_title", "app_manager_force_stop_dlg_title", "force_stop_dialog_title")
     private val DANGER_KEYS = listOf("uninstall_text", "disable_text", "uninstall_all_users_text", "clear_user_data_text", "archive", "app_archive_button", "uninstall")
 
     /** FrostPro's own fallback words (several languages). */
     private val BUILTIN_FORCE_STOP = listOf(
+        // HyperOS 3 (Android 16) relabels the button "Close app" / «Закрыть» (SD Maid SE HyperOsLabels fallbacks)
+        "Close app", "Закрыть",
         "Force stop", "Force Stop", "FORCE STOP", "Force close", "Stop",
         "توقف اجباری", "اجبار به توقف", "متوقف کردن اجباری", "توقف اجباری برنامه", "بستن اجباری", "خروج اجباری", "توقف اجبارى", "فرض الإيقاف", "إيقاف إجباري",
         "Forzar detención", "Forzar cierre", "Stopp erzwingen", "Beenden erzwingen", "Forcer l'arrêt", "Forcer l’arrêt",
@@ -125,7 +142,7 @@ object LabelSource {
 
     @SuppressLint("DiscouragedApi")
     private fun load(context: Context, locales: List<Locale>): Labels {
-        val fs = HashSet<String>(); val ok = HashSet<String>(); val title = HashSet<String>(); val danger = HashSet<String>()
+        val fs = HashSet<String>(); val ok = HashSet<String>(); val title = HashSet<String>(); val danger = HashSet<String>(); val cancel = HashSet<String>()
         val pm = context.packageManager
         for (pkg in SOURCE_PACKAGES) {
             val base = runCatching { pm.getResourcesForApplication(pkg) }.getOrNull() ?: continue
@@ -137,7 +154,7 @@ object LabelSource {
                         if (id != 0) runCatching { res.getString(id) }.getOrNull()?.takeIf { it.isNotBlank() && it.length < 40 }?.let { into += Labels.norm(it) }
                     }
                 }
-                read(FORCE_STOP_KEYS, fs); read(CONFIRM_KEYS, ok); read(TITLE_KEYS, title); read(DANGER_KEYS, danger)
+                read(FORCE_STOP_KEYS, fs); read(CONFIRM_KEYS, ok); read(TITLE_KEYS, title); read(DANGER_KEYS, danger); read(CANCEL_KEYS, cancel)
             }
         }
         // the framework's own OK / Yes
@@ -153,7 +170,9 @@ object LabelSource {
         // a word must never be both a target and a danger
         danger.removeAll(fs); danger.removeAll(ok)
         fs.remove(""); ok.remove("")
-        return Labels(fs, ok, title, danger)
+        // a cancel word is never a confirm / force-stop word (some ROMs reuse short words)
+        cancel.removeAll(fs); cancel.removeAll(ok); cancel.remove("")
+        return Labels(fs, ok, title, danger, cancel)
     }
 
     @Suppress("DEPRECATION")

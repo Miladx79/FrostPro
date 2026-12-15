@@ -77,6 +77,11 @@ class FrostSettings(context: Context) {
     val boostIncludeSystem = bool("boostIncludeSystem", false)
     /** Boost without Shizuku/root: only apps used in the last N hours (0 = every app not in the stopped state). */
     val boostRecentHours = int("boostRecentHours", 12)
+    /**
+     * 1.1.0: with Accessibility only, skip apps App info recently showed as not running (greyed Force stop) and that
+     * have not run since — Freeze list / Boost then only open App info for apps that may really be running.
+     */
+    val skipIdleApps = bool("skipIdleApps", true)
     /** Protect default launcher, keyboard, dialer, SMS and alarm apps. */
     val protectDefaults = bool("protectDefaults", true)
 

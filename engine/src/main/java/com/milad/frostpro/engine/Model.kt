@@ -55,7 +55,13 @@ sealed interface OpResult {
     data class Failed(override val pkg: String, val error: String) : OpResult
 }
 
-enum class SkipReason { PROTECTED, EXCEPTION, NOT_INSTALLED, ALREADY, FOREGROUND, SELF, NO_BACKEND, CANCELLED, QUEUED }
+enum class SkipReason {
+    PROTECTED, EXCEPTION, NOT_INSTALLED, ALREADY, FOREGROUND, SELF, NO_BACKEND, CANCELLED, QUEUED,
+    /** 1.1.0: nothing that can run (resource overlay / no code / static library) — never a freeze target. */
+    NOT_APPLICABLE,
+    /** 1.1.0: App info showed it greyed recently and it has not run since ([IdleMemo]) — nothing to stop. */
+    NOT_RUNNING,
+}
 
 /** Result of a batch, with RAM measured around it (bytes available before / after; -1 when unknown). */
 data class Report(
@@ -120,6 +126,7 @@ object RunControl {
     const val A11Y_OFF = "accessibility service is off"
     const val NO_BACKEND = "no backend can do this — set up Shizuku, root or Accessibility"
     const val BUTTON_NOT_FOUND = "force-stop button not found"
+    /** 1.0.2 only (kept so old History rows still translate). Since 1.1.0 a greyed button counts as success. */
     const val BUTTON_GREYED_RUNNING = "force-stop button is greyed out but the app is still running"
     const val DIALOG_NOT_FOUND = "confirmation dialog not found"
     const val CLICK_REFUSED = "click refused"
@@ -129,4 +136,18 @@ object RunControl {
     const val RESTARTED = "stopped, but it started again right away"
     const val VPN_ALWAYS_ON = "VPN still connected: this app is the Always-on VPN, so Android restarts it — turn off Always-on VPN to stop it"
     const val VPN_STILL_ON = "VPN still connected after force stop (Always-on VPN or the app restarted itself)"
+
+    // 1.1.0 — success notes and skip reasons.
+    /** The Force-stop button in App info was greyed: the app has no running process (HyperOS / MIUI) or is already stopped (AOSP). */
+    const val NOT_RUNNING = "was not running — nothing to stop"
+    const val ALREADY_STOPPED = "already stopped"
+    /** OK was pressed and the dialog closed, but neither the button nor Android's stopped flag changed in time. */
+    const val UNVERIFIED = "confirmed in App info (Android did not report it stopped)"
+    /** Skipped by Freeze list / Boost because App info showed it not running and it has not run since. */
+    const val SKIPPED_IDLE = "skipped: not running since the last check"
+    const val NOT_APPLICABLE = "resource-only package (overlay / library) — nothing that can run"
+    /** Prefix; followed by the requested level key, e.g. "needs Shizuku or root for suspend — force-stopped instead". */
+    const val DEGRADED = "needs Shizuku or root for"
+    const val DIALOG_STUCK = "the confirmation dialog did not close"
+    fun degraded(level: Level) = "$DEGRADED ${level.key} — force-stopped instead"
 }

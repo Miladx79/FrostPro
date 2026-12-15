@@ -216,6 +216,15 @@ fun methodTitle(m: Method?): Int = when (m) {
     null -> R.string.method_unknown
 }
 
+/** Short capability name ("Force stop", "Suspend"…) for backend status pills (1.1.0: was the raw key in English). */
+fun methodShort(m: Method): Int = when (m) {
+    Method.FORCE_STOP -> R.string.level_force_stop
+    Method.RESTRICT -> R.string.level_restrict
+    Method.SUSPEND -> R.string.level_suspend
+    Method.DISABLE -> R.string.method_short_disable
+    Method.HIDE -> R.string.method_short_hide
+}
+
 fun backendTitle(b: BackendId?): Int = when (b) {
     BackendId.SHIZUKU -> R.string.backend_shizuku
     BackendId.ROOT -> R.string.backend_root

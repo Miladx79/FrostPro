@@ -128,9 +128,13 @@ Accessibility service is used only for the narrow purpose described above and in
 
 ### Licence
 
-© 2026 Miladx79 — all rights reserved. Third-party notices: [NOTICE](NOTICE).
-FrostPro is written from scratch; no code was taken from KillApps or other proprietary apps, and GPL projects were
-used only as documentation of Android behaviour.
+FrostPro is free software: you can redistribute it and/or modify it under the terms of the **GNU General Public
+License, version 3 or (at your option) any later version** — see [LICENSE](LICENSE). Copyright © 2026 Miladx79.
+
+Since 1.1.0 the accessibility force-stop engine adapts code and per-ROM data from
+[SD Maid SE](https://github.com/d4rken-org/sdmaid-se) (GPL-3.0, © darken / d4rken-org), which is why FrostPro is GPL.
+Every adapted source and every library with its licence is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+(and [NOTICE](NOTICE)). No code from closed-source apps (KillApps, Greenify, Ice Box…) is used.
 
 ---
 
@@ -208,6 +212,8 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 
 ### مجوز
 
-© ۲۰۲۶ Miladx79 — تمامی حقوق محفوظ است. اعلان‌های شخص ثالث در فایل [NOTICE](NOTICE).
+فراست‌پرو نرم‌افزار آزاد است و تحت **مجوز عمومی همگانی گنو (GPL) نسخهٔ ۳ یا (به انتخاب شما) هر نسخهٔ بعدی** منتشر می‌شود؛ متن کامل در [LICENSE](LICENSE). © ۲۰۲۶ Miladx79.
+
+از نسخهٔ ۱.۱.۰ موتور توقف اجباری با دسترس‌پذیری، کد و داده‌های مخصوص هر رام را از [SD Maid SE](https://github.com/d4rken-org/sdmaid-se) (GPL-3.0) اقتباس کرده است؛ فهرست کامل منابع و کتابخانه‌ها با مجوزشان در [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) و [NOTICE](NOTICE). از هیچ برنامهٔ بسته‌ای (KillApps، Greenify، Ice Box…) کدی استفاده نشده است.
 
 </div>

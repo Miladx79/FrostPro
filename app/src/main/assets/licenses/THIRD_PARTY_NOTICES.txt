@@ -1,10 +1,16 @@
-FrostPro — © 2026 Miladx79. All rights reserved.
+FrostPro — Copyright (C) 2026 Miladx79
+Licensed under the GNU General Public License v3.0 or later (see LICENSE).
 
-FrostPro is written from scratch. It contains no code from KillApps, Hibernator, Greenify, Ice Box or any other
-proprietary app, and no code from GPL-licensed projects (Hail, SD Maid SE, KillMyApps, App Manager, Shelter, …), which
-were studied only as documentation of Android platform behaviour.
+Since version 1.1.0 FrostPro adapts code and per-ROM data from SD Maid SE (GPL-3.0); see THIRD_PARTY_NOTICES.md for
+the exact files. It contains no code from KillApps, Hibernator, Greenify, Ice Box, AppSleep or any other proprietary
+app (nothing was decompiled).
 
 It uses or adapts the following third-party components:
+
+• SD Maid SE — Copyright (C) darken (d4rken-org) and contributors — GNU General Public License v3.0
+  Force-stop accessibility automation: per-ROM label keys and fallbacks (AOSP / MIUI / HyperOS / ColorOS), "disabled
+  Force-stop button = nothing to stop", busy-node wait, notification-shade dismiss on retry, launcher-activity label
+  identity check, gesture bounds guard. https://github.com/d4rken-org/sdmaid-se
 
 • Material Color Utilities — © 2021 Google LLC — Apache License 2.0
   Ported HCT / CAM16 / TonalPalette classes in core-ui (com.milad.frostpro.ui.color); headers kept.
@@ -35,7 +41,7 @@ It uses or adapts the following third-party components:
   Apache License 2.0
 
 • Theme system, settings layout and several UI components are adapted from the author's own app Mi Cloner
-  (© Milad, all rights reserved; reused by the same author).
+  (© Milad; reused by the same author and released here under FrostPro's GPL-3.0-or-later licence).
 
 Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
 MIT License: https://opensource.org/licenses/MIT

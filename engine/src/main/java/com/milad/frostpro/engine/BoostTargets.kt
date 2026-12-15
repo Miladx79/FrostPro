@@ -39,6 +39,8 @@ object BoostTargets {
          * VPN to be stopped too, so "skip busy apps" never applies to them; only the exceptions list protects a VPN.
          */
         val vpn: Set<String> = emptySet(),
+        /** 1.1.0: apps App info showed as not running and that have not run since ([IdleMemo]); not a target. */
+        val idle: Set<String> = emptySet(),
     )
 
     /** What Boost will stop, plus the running apps it leaves alone because they are busy (shown to the user). */
@@ -58,6 +60,7 @@ object BoostTargets {
             .filter { p.includeSystem || !it.system }
             .filter { it.pkg !in p.exceptions && it.pkg !in p.protected }
             .filter { it.pkg != p.foreground }
+            .filter { p.running != null || it.pkg !in p.idle }
             .filter { c ->
                 val exact = p.running
                 if (exact != null) c.pkg in exact

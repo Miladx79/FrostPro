@@ -43,6 +43,8 @@ data class AppInfo(
     val version: String,
     val targetSdk: Int,
     val sizeBytes: Long,
+    /** 1.1.0: can run at all (not an overlay / code-less / static library package) — see TargetFilter. */
+    val eligible: Boolean = true,
 ) {
     val frozen get() = suspended || disabled || hidden
 }
@@ -138,6 +140,8 @@ class AppsRepository(private val context: Context, private val scope: CoroutineS
                 version = p.versionName ?: "",
                 targetSdk = ai.targetSdkVersion,
                 sizeBytes = runCatching { java.io.File(ai.sourceDir).length() }.getOrDefault(0L),
+                eligible = com.milad.frostpro.engine.TargetFilter.eligible(
+                    com.milad.frostpro.engine.TargetFilter.fromInfo(ai, p.packageName in launchable), context.packageName),
             )
         }
         return out.sortedBy { it.label.lowercase() }

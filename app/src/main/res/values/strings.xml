@@ -472,7 +472,7 @@
     <string name="diag_no_crashes">No crashes recorded</string>
     <string name="licenses">Open-source licences</string>
     <string name="licenses_sub">Libraries and fonts FrostPro uses</string>
-    <string name="copyright">© 2026 Miladx79 · All rights reserved</string>
+    <string name="copyright">© 2026 Miladx79 · GPL-3.0-or-later</string>
     <string name="onb_welcome_title">Welcome to FrostPro</string>
     <string name="onb_welcome_body">Stop the apps that drain your battery and memory — and keep the ones you rarely use frozen until you need them.</string>
     <string name="onb_point_1">One-tap Boost with RAM before and after</string>
@@ -621,4 +621,44 @@
     <string name="reason_page_recognised">app page recognised</string>
     <string name="reason_name_missing">app name not on screen</string>
     <string name="reason_texts">texts</string>
+    <!-- 1.1.0 -->
+    <string name="picker_filter_user">User apps</string>
+    <string name="picker_filter_all">All (incl. system)</string>
+    <string name="picker_select_all">Select all</string>
+    <string name="picker_deselect_all">Deselect all</string>
+    <string name="picker_invert">Invert</string>
+    <string name="picker_hint_user">Apps you installed (and updated system apps). Parts of Android that can never run are not listed.</string>
+    <string name="picker_hint_all">Also lists pre-installed system apps. Stopping some of them can break features (notifications, sync, camera) until they start again. Overlays and libraries that can never run are not listed.</string>
+    <string name="picker_system_warning">%1$d system apps selected. They can be stopped, but some features may not work until they start again.</string>
+    <string name="picker_bulk_note">Select all / Deselect all act on the %1$d apps shown (filter and search).</string>
+    <string name="help_open">How it works</string>
+    <string name="help_title">Boost, Freeze and levels</string>
+    <string name="help_boost_title">Boost</string>
+    <string name="help_boost">One tap: force-stops the apps that are running right now (except your Exceptions and apps busy with music, navigation or calls) to free memory and battery. It is a one-time clean-up: the apps start normally when you open them again.</string>
+    <string name="help_freeze_title">Freeze</string>
+    <string name="help_freeze">Acts only on the apps you chose (the Freeze list, a group or one app), each with its own level, by hand or automatically (screen off, schedules, after some time in the background). The goal is to keep these apps from running in the background.</string>
+    <string name="help_levels_title">Levels</string>
+    <string name="help_levels">Force stop closes the app now; it stays closed until something opens it. Restrict, Suspend and Deep freeze keep it paused or disabled until you unfreeze it. Those need Shizuku, root, Device Owner or Dhizuku. With Accessibility only, every level works as Force stop.</string>
+    <string name="help_filters_title">User apps / All</string>
+    <string name="help_filters">User apps = apps you installed. All = also the pre-installed system apps. Overlays and libraries, which never run, are never listed.</string>
+    <string name="help_greyed_title">Greyed Force stop button</string>
+    <string name="help_greyed">When Android\'s App info shows Force stop greyed, the app is not running, so there is nothing to stop. FrostPro counts it as done and skips it in later runs until it runs again.</string>
+    <string name="help_usage_title">Usage access</string>
+    <string name="help_usage">Optional. It lets FrostPro see which apps were used recently, so Boost and the Freeze list only open App info for apps that may really be running.</string>
+    <string name="usage_card_text">Allow Usage access so Boost and the Freeze list know which apps are really running: faster runs, fewer misses. FrostPro reads only app usage times.</string>
+    <string name="usage_card_allow">Allow</string>
+    <string name="usage_card_later">Not now</string>
+    <string name="skip_idle_title">Skip apps that aren\'t running</string>
+    <string name="skip_idle_sub">Accessibility only: an app whose Force stop button was greyed is skipped by Boost and the Freeze list until it runs again (at most 3 hours).</string>
+    <string name="a11y_levels_note">With Accessibility only, every level works as Force stop. Suspend and Deep freeze need Shizuku, root, Device Owner or Dhizuku.</string>
+    <string name="reason_not_running">Wasn\'t running: nothing to stop</string>
+    <string name="reason_already_stopped">Already stopped</string>
+    <string name="reason_unverified">Confirmed in App info (Android didn\'t report it as stopped)</string>
+    <string name="reason_skipped_idle">Skipped: not running since the last check</string>
+    <string name="reason_not_applicable">Resource-only package (overlay / library): nothing that can run</string>
+    <string name="reason_degraded">This level needs Shizuku or root, so the app was force-stopped instead</string>
+    <string name="reason_dialog_stuck">The confirmation dialog didn\'t close</string>
+    <string name="method_short_disable">Disable</string>
+    <string name="method_short_hide">Hide</string>
+    <string name="result_not_running">%1$d weren\'t running</string>
 </resources>

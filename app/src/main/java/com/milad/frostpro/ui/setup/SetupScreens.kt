@@ -160,7 +160,7 @@ private fun BackendRow(b: BackendId, methods: Set<Method>?, preferred: Boolean, 
             when {
                 methods == null -> StatusPill(stringResource(R.string.checking), c.surfaceContainerHighest, c.onSurfaceVariant)
                 methods.isEmpty() -> StatusPill(stringResource(R.string.status_not_ready), c.surfaceContainerHighest, c.onSurfaceVariant, icon = R.drawable.ms_close)
-                else -> StatusPill(methods.sortedBy { it.ordinal }.joinToString(" · ") { m -> m.key.replace('_', ' ') },
+                else -> StatusPill(methods.sortedBy { it.ordinal }.map { m -> stringResource(com.milad.frostpro.ui.common.methodShort(m)) }.joinToString(" · "),
                     Color(0xFF00A383).copy(alpha = 0.15f), Color(0xFF00805F), icon = R.drawable.ms_check)
             }
         }

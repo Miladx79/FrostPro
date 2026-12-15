@@ -51,7 +51,9 @@ object LogExport {
             appendLine("Usage access: ${UsageFacts.hasAccess(context)}")
             appendLine("VPN active (as seen by FrostPro): ${VpnFacts.vpnActive(context)} · Always-on VPN app: ${VpnFacts.alwaysOnApp(context) ?: "unknown"}")
             appendLine("Settings: boost level ${app.data.settings.boostLevel.value}, skip busy ${app.data.settings.skipMedia.value}, " +
-                "a11y speed ${app.data.settings.a11ySpeed.value}")
+                "a11y speed ${app.data.settings.a11ySpeed.value}, default level ${app.data.settings.defaultLevel.value}, " +
+                "skip idle ${app.data.settings.skipIdleApps.value} (${com.milad.frostpro.engine.IdleMemo.all(context).size} remembered as not running), " +
+                "Freeze list ${app.data.settings.frostList.value.size} apps")
             appendLine()
             appendLine("History (newest first):")
             append(app.data.history.exportText())

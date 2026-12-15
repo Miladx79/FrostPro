@@ -46,6 +46,17 @@ class FrostApp : Application(), androidx.work.Configuration.Provider {
             runCatching { Schedules.rescheduleAll(this@FrostApp) }
             runCatching { Shortcuts.publishDynamic(this@FrostApp) }
             runCatching { engine.reconcile() }
+            // 1.1.0: 1.0.x let the "All" filter add overlays / code-less packages to the Freeze list; drop them once.
+            runCatching {
+                val st = data.settings
+                if (st.lastSeenVersion.value < 4) {
+                    val keep = st.frostList.value.filter { pkg ->
+                        engine.inspector.facts(pkg)?.let { com.milad.frostpro.engine.TargetFilter.eligible(it, packageName) } ?: true
+                    }.toSet()
+                    if (keep.size != st.frostList.value.size) st.frostList.value = keep
+                }
+                st.lastSeenVersion.value = BuildConfig.VERSION_CODE
+            }
         }
         Automation.sync(this)
         apps.start()

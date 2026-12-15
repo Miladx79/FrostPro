@@ -14,6 +14,15 @@ import com.milad.frostpro.engine.RunControl
 object Reasons {
     private val table: List<Pair<String, Int>> = listOf(
         RunControl.A11Y_NOT_RUNNING to R.string.reason_a11y_not_running,
+        // 1.1.0
+        RunControl.NOT_RUNNING to R.string.reason_not_running,
+        RunControl.ALREADY_STOPPED to R.string.reason_already_stopped,
+        RunControl.UNVERIFIED to R.string.reason_unverified,
+        RunControl.SKIPPED_IDLE to R.string.reason_skipped_idle,
+        RunControl.NOT_APPLICABLE to R.string.reason_not_applicable,
+        RunControl.DEGRADED to R.string.reason_degraded,
+        RunControl.DIALOG_STUCK to R.string.reason_dialog_stuck,
+        "degraded" to R.string.reason_degraded,
         RunControl.BUTTON_GREYED_RUNNING to R.string.reason_button_greyed,
         RunControl.BUTTON_NOT_FOUND to R.string.reason_button_not_found,
         RunControl.DIALOG_NOT_FOUND to R.string.reason_dialog_not_found,

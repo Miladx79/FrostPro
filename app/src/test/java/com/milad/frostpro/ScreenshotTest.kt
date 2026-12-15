@@ -19,6 +19,9 @@ import com.milad.frostpro.ui.theme.FrostAppearance
 import com.milad.frostpro.ui.theme.FrostTheme
 import com.milad.frostpro.ui.theme.ThemeMode
 import com.milad.frostpro.engine.BackendId
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,13 +51,19 @@ open class ScreenshotTest {
             Triple("com.amazon.mShop.android.shopping", "Amazon Shopping", 0), Triple("com.facebook.katana", "Facebook", 3),
             Triple("com.twitter.android", "X", 0), Triple("com.whatsapp", "WhatsApp", 0),
             Triple("com.king.candycrushsaga", "Candy Crush Saga", 2), Triple("com.duolingo", "Duolingo", 0),
+            // 1.1.0: two clones with the same name (shown with their package tail on the Frozen screen)
+            Triple("com.chrome.beta", "Chrome Beta", 1), Triple("com.chrome.betu", "Chrome Beta", 1),
+            // system apps: one real (with code), one resource overlay (never offered by the picker)
+            Triple("com.miui.weather2", "Weather", 10), Triple("com.google.android.overlay.modules.documentsui", "Files overlay", 11),
         )
-        // state: 0 = active, 1 = stopped, 2 = suspended, 3 = disabled
+        // state: 0 = active, 1 = stopped, 2 = suspended, 3 = disabled, 10 = system app, 11 = system overlay (no code)
         apps.forEach { (pkg, label, state) ->
             val ai = ApplicationInfo().apply {
                 packageName = pkg; nonLocalizedLabel = label; enabled = state != 3
                 flags = ApplicationInfo.FLAG_INSTALLED or (if (state == 1) ApplicationInfo.FLAG_STOPPED else 0) or
-                    (if (state == 2) ApplicationInfo.FLAG_SUSPENDED or ApplicationInfo.FLAG_STOPPED else 0)
+                    (if (state == 2) ApplicationInfo.FLAG_SUSPENDED or ApplicationInfo.FLAG_STOPPED else 0) or
+                    (if (state != 11) ApplicationInfo.FLAG_HAS_CODE else 0) or
+                    (if (state >= 10) ApplicationInfo.FLAG_SYSTEM else 0)
                 sourceDir = "/data/app/$pkg/base.apk"; targetSdkVersion = 35
             }
             pm.installPackage(PackageInfo().apply { packageName = pkg; applicationInfo = ai; versionName = "1.0"; firstInstallTime = 1L; lastUpdateTime = 2L })
@@ -66,6 +75,8 @@ open class ScreenshotTest {
             FreezeRecord("com.netflix.mediaclient", BackendId.SHIZUKU.key, "suspend", System.currentTimeMillis() - 3_600_000, "Netflix"),
             FreezeRecord("com.king.candycrushsaga", BackendId.SHIZUKU.key, "suspend", System.currentTimeMillis() - 7_200_000, "Candy Crush Saga"),
             FreezeRecord("com.facebook.katana", BackendId.ROOT.key, "disable", System.currentTimeMillis() - 86_400_000, "Facebook"),
+            FreezeRecord("com.chrome.beta", BackendId.ACCESSIBILITY.key, "force_stop", System.currentTimeMillis() - 60_000, "Chrome Beta"),
+            FreezeRecord("com.chrome.betu", BackendId.ACCESSIBILITY.key, "force_stop", System.currentTimeMillis() - 60_000, "Chrome Beta"),
         ))
         if (app.data.history.entries.value.isEmpty()) {
             val now = System.currentTimeMillis()
@@ -77,6 +88,12 @@ open class ScreenshotTest {
                     rc.BUTTON_NOT_FOUND + " · screen com.miui.securitycenter/com.miui.appmanager.ApplicationsDetailsActivity · app name not on screen"),
                 com.milad.frostpro.data.HistoryEntry(now - 3_000, "error", "com.duolingo", "Duolingo", "accessibility", "force_stop", false, rc.VPN_STILL_ON),
                 com.milad.frostpro.data.HistoryEntry(now - 1_000, "info", "com.spotify.music", "Spotify", "", "force_stop", true, rc.SKIPPED_BUSY),
+                // 1.1.0 wording
+                com.milad.frostpro.data.HistoryEntry(now - 800, "freeze", "com.chrome.beta", "Chrome Beta", "accessibility", "force_stop", true,
+                    rc.NOT_RUNNING + " · " + rc.degraded(com.milad.frostpro.engine.Level.SUSPEND)),
+                com.milad.frostpro.data.HistoryEntry(now - 600, "info", "com.chrome.betu", "Chrome Beta", "accessibility", "force_stop", true, rc.SKIPPED_IDLE),
+                com.milad.frostpro.data.HistoryEntry(now - 400, "info", "com.google.android.overlay.modules.documentsui", "Files overlay", "", "force_stop", true, rc.NOT_APPLICABLE),
+                com.milad.frostpro.data.HistoryEntry(now - 200, "freeze", "com.ubercab", "Uber", "accessibility", "force_stop", true, rc.UNVERIFIED),
             ))
         }
         app.apps.refresh()
@@ -98,6 +115,44 @@ open class ScreenshotTest {
         }
         repeat(6) { rule.mainClock.advanceTimeBy(500); Thread.sleep(150) }
         rule.onRoot().captureRoboImage("build/screenshots/${prefix}_$name.png")
+    }
+
+    /** Renders [content] on a themed surface (bottom-sheet contents without the sheet window). */
+    private fun content(name: String, dark: Boolean = false, body: @androidx.compose.runtime.Composable () -> Unit) {
+        val app = FrostApp.from(rule.activity)
+        seed(app)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            FrostTheme(FrostAppearance(mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT, themeId = "yakh", motion = "standard")) {
+                CompositionLocalProvider(LocalApp provides app) {
+                    androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow) {
+                        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(top = 16.dp)) { body() }
+                    }
+                }
+            }
+        }
+        repeat(6) { rule.mainClock.advanceTimeBy(500); Thread.sleep(150) }
+        rule.onRoot().captureRoboImage("build/screenshots/${prefix}_$name.png")
+    }
+
+    // 1.1.0: picker with Select all / Deselect all / Invert, filter hints and the system-app warning; help sheet.
+    @Test fun picker_user_light() = content("picker_user_light") {
+        com.milad.frostpro.ui.common.AppPickerContent("Freeze list", setOf("com.instagram.android"), {}, {},
+            androidx.compose.ui.Modifier.fillMaxSize())
+    }
+    @Test fun picker_all_dark() = content("picker_all_dark", dark = true) {
+        com.milad.frostpro.ui.common.AppPickerContent("Freeze list", setOf("com.instagram.android"), {}, {},
+            androidx.compose.ui.Modifier.fillMaxSize(), initialSystem = true,
+            preselect = setOf("com.instagram.android", "com.miui.weather2", "com.ubercab"))
+    }
+    @Test fun help_light() = content("help_light") { com.milad.frostpro.ui.common.HelpContent() }
+    @Test fun help_dark() = content("help_dark", dark = true) { com.milad.frostpro.ui.common.HelpContent() }
+    @Test fun backends_dark() {
+        // Accessibility switched on → its pill must read "Force stop" / «توقف اجباری» (was the raw key "force stop").
+        val a = rule.activity
+        android.provider.Settings.Secure.putString(a.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            com.milad.frostpro.engine.a11y.FrostAccessibilityService.component(a).flattenToString())
+        shot("backends_dark", dark = true, route = Route.Backends)
     }
 
     @Test fun home_light() = shot("home_light")

@@ -52,6 +52,26 @@ class UsageFacts(
             }.getOrNull()
         }
 
+        /**
+         * package → time of its latest usage event of any kind (activity, foreground service, notification seen…) in
+         * [from]..[to]; null without Usage access. Used to wake packages from [IdleMemo] (1.1.0).
+         */
+        fun lastEvents(context: Context, from: Long, to: Long): Map<String, Long>? {
+            if (!hasAccess(context)) return null
+            val usm = context.getSystemService(UsageStatsManager::class.java) ?: return null
+            return runCatching {
+                val out = HashMap<String, Long>()
+                val ev = usm.queryEvents(from, to)
+                val e = UsageEvents.Event()
+                while (ev.hasNextEvent()) {
+                    ev.getNextEvent(e)
+                    val p = e.packageName ?: continue
+                    if (e.timeStamp > (out[p] ?: 0L)) out[p] = e.timeStamp
+                }
+                out
+            }.getOrNull()
+        }
+
         /** UsageEvents.Event.FOREGROUND_SERVICE_START / _STOP (API 29 constants, values stable since API 28). */
         private const val EVENT_FGS_START = 19
         private const val EVENT_FGS_STOP = 20

@@ -80,7 +80,13 @@ fun FrozenScreen() {
     val stopped = remember(apps, records) {
         val byPkg = apps.orEmpty().associateBy { it.pkg }
         records.values.filter { Method.of(it.method) == Method.FORCE_STOP }.mapNotNull { byPkg[it.pkg] }
-            .filter { it.stopped && !it.frozen }.sortedBy { it.label.lowercase() }
+            .filter { it.stopped && !it.frozen }.distinctBy { it.pkg }.sortedBy { it.label.lowercase() }
+    }
+    // 1.1.0: clones / channels with the same name (Chrome Beta ×2, MT Manager + MT Manager Canary) looked like
+    // duplicates — each tile is a different package, so show its package tail under the name.
+    val sameName = remember(frozen, stopped) {
+        (frozen + stopped).groupBy { it.label.trim().lowercase() }.filterValues { g -> g.map { it.pkg }.distinct().size > 1 }
+            .values.flatten().map { it.pkg }.toSet()
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -103,13 +109,13 @@ fun FrozenScreen() {
                     MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.secondary, Modifier.padding(4.dp))
             }
             items(frozen, key = { it.pkg }) { a ->
-                DrawerCell(a, Modifier.animateItem(placementSpec = spring(0.8f, 380f)))
+                DrawerCell(a, Modifier.animateItem(placementSpec = spring(0.8f, 380f)), tag = if (a.pkg in sameName) pkgTag(a.pkg) else null)
             }
             if (stopped.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(stringResource(R.string.recently_stopped), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp, top = 18.dp, bottom = 6.dp))
                 }
-                items(stopped, key = { "s_" + it.pkg }) { a -> DrawerCell(a, Modifier.animateItem(), stoppedOnly = true) }
+                items(stopped, key = { "s_" + it.pkg }) { a -> DrawerCell(a, Modifier.animateItem(), stoppedOnly = true, tag = if (a.pkg in sameName) pkgTag(a.pkg) else null) }
             }
         }
     }
@@ -117,7 +123,7 @@ fun FrozenScreen() {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DrawerCell(a: AppInfo, modifier: Modifier, stoppedOnly: Boolean = false) {
+private fun DrawerCell(a: AppInfo, modifier: Modifier, stoppedOnly: Boolean = false, tag: String? = null) {
     val ui = LocalUi.current
     val haptics = LocalHapticFeedback.current
     var menu by remember { mutableStateOf(false) }
@@ -134,6 +140,8 @@ private fun DrawerCell(a: AppInfo, modifier: Modifier, stoppedOnly: Boolean = fa
             if (stoppedOnly) AppIcon(a.pkg, 54.dp) else AppIconBadged(a.pkg, 54.dp, true)
             Spacer(Modifier.height(8.dp))
             Text(a.label, style = MaterialTheme.typography.labelMedium, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
+            if (tag != null) Text("\u2066$tag\u2069", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
         }
         DropdownMenu(menu, onDismissRequest = { menu = false }, shape = MaterialTheme.shapes.large) {
             DropdownMenuItem(text = { Text(stringResource(R.string.action_open)) }, leadingIcon = { Icon(painterResource(R.drawable.ms_play_arrow), null) },
@@ -145,3 +153,6 @@ private fun DrawerCell(a: AppInfo, modifier: Modifier, stoppedOnly: Boolean = fa
         }
     }
 }
+
+/** The distinctive end of a package name ("com.chrome.betu" → "betu", "bin.mt.plus.canary" → "canary"). */
+private fun pkgTag(pkg: String): String = pkg.substringAfterLast('.')

@@ -144,6 +144,8 @@ private fun HistoryRow(e: HistoryEntry, time: String) {
             val ctx = LocalContext.current
             val what = remember(e) {
                 buildString {
+                    // An "info" row (skipped / queued) did nothing: say why, without a method or backend (1.1.0).
+                    if (e.kind == "info" && e.message.isNotBlank()) { append(Reasons.localize(ctx, e.message)); return@buildString }
                     append(methodLabel(ctx, e.method, e.ok))
                     BackendId.of(e.backend)?.let { append(" · "); append(ctx.getString(com.milad.frostpro.ui.common.backendTitle(it))) }
                     if (e.message.isNotBlank()) { append(" · "); append(Reasons.localize(ctx, e.message)) }

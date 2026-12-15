@@ -1,3 +1,12 @@
+/*
+ * FrostPro — Copyright (C) 2026 Miladx79
+ * Portions adapted from SD Maid SE — Copyright (C) darken (d4rken-org) and contributors
+ * (https://github.com/d4rken-org/sdmaid-se), licensed under the GNU General Public License v3.0.
+ *
+ * This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+ * License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+ * version. This program is distributed WITHOUT ANY WARRANTY; see <https://www.gnu.org/licenses/>.
+ */
 package com.milad.frostpro.engine
 
 import android.content.Context
@@ -79,8 +88,22 @@ class AppInspector(private val context: Context) {
                 runCatching { pctx.createConfigurationContext(conf).resources.getString(ai.labelRes) }.getOrNull()?.let(out::add)
             }
         }
+        // The launcher activity's own label (some apps label it differently from the application) — SD Maid SE
+        // checkIdentifiers does the same (GPL-3.0, d4rken-org).
+        runCatching {
+            pm.getLaunchIntentForPackage(pkg)?.component?.let { comp ->
+                pm.getActivityInfo(comp, 0).loadLabel(pm).toString()
+            }
+        }.getOrNull()?.let(out::add)
         out.removeAll { it.isBlank() }
         return out.ifEmpty { setOf(pkg) }
+    }
+
+    /** Facts for [TargetFilter] (1.1.0); null when not installed. */
+    fun facts(pkg: String): TargetFilter.Facts? {
+        val ai = info(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES or PackageManager.MATCH_DISABLED_COMPONENTS) ?: return null
+        val launchable = runCatching { pm.getLaunchIntentForPackage(pkg) != null }.getOrDefault(false)
+        return TargetFilter.fromInfo(ai, launchable)
     }
 
     fun uid(pkg: String): Int = info(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES or PackageManager.MATCH_DISABLED_COMPONENTS)?.uid ?: -1

@@ -131,6 +131,8 @@ fun HomeScreen() {
         a11yOn && com.milad.frostpro.engine.OemCompat.miuiBackgroundStart(ctx) == com.milad.frostpro.engine.OemCompat.Perm.DENIED
     }
 
+    var help by remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (help) com.milad.frostpro.ui.common.HelpSheet { help = false }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = navClearance()),
     ) {
@@ -139,6 +141,7 @@ fun HomeScreen() {
             CircleIconButton(if (dark) R.drawable.ms_sunny else R.drawable.ms_dark_mode, stringResource(R.string.toggle_theme), {
                 app.data.settings.themeMode.value = if (dark) "light" else "dark"
             })
+            CircleIconButton(R.drawable.ms_info, stringResource(R.string.help_open), { help = true })
             CircleIconButton(R.drawable.ms_history, stringResource(R.string.history), { ui.push(Route.History) })
         }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -172,6 +175,21 @@ fun HomeScreen() {
                     TextButton(onClick = {
                         runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }) { Text(stringResource(R.string.open_a11y_settings)) }
+                }
+            }
+            // 1.1.0: Usage access tells Boost / Freeze list which apps really ran (no exact list without Shizuku/root).
+            val hints by app.data.settings.hintsSeen.flow.collectAsState()
+            val usageMissing by produceState(false, tick, privileged, hints) {
+                value = !privileged && "usage_card" !in hints &&
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { !app.apps.hasUsageAccess() }
+            }
+            AnimatedVisibility(usageMissing, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                NoticeCard(R.drawable.ms_data_usage, stringResource(R.string.usage_card_text),
+                    MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.secondary) {
+                    Row {
+                        TextButton(onClick = { app.data.settings.markHint("usage_card") }) { Text(stringResource(R.string.usage_card_later)) }
+                        TextButton(onClick = { com.milad.frostpro.ui.common.openUsageAccess(ctx) }) { Text(stringResource(R.string.usage_card_allow)) }
+                    }
                 }
             }
             EngineCard(status, onSetup = { ui.push(Route.Backends) })

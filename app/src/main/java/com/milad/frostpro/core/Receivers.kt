@@ -76,7 +76,11 @@ object Actions {
             else -> context.getString(R.string.result_partial, r.done.size, r.failed.size)
         }
         val cancelled = r.skipped.count { it.reason == com.milad.frostpro.engine.SkipReason.CANCELLED }
-        val withCancel = if (cancelled > 0) base + " · " + context.resources.getQuantityString(R.plurals.result_cancelled, cancelled, cancelled) else base
+        val withCancel0 = if (cancelled > 0) base + " · " + context.resources.getQuantityString(R.plurals.result_cancelled, cancelled, cancelled) else base
+        // 1.1.0: apps that were not running (skipped, or App info showed nothing to stop) are not failures.
+        val idle = r.skipped.count { it.reason == com.milad.frostpro.engine.SkipReason.NOT_RUNNING } +
+            r.done.count { it.note?.startsWith(com.milad.frostpro.engine.RunControl.NOT_RUNNING) == true }
+        val withCancel = if (idle > 0) withCancel0 + " · " + context.getString(R.string.result_not_running, idle) else withCancel0
         return if (r.freedBytes > 0) withCancel + " · " + context.getString(R.string.freed_ram, com.milad.frostpro.ui.common.AppLocale.size(context, r.freedBytes)) else withCancel
     }
 }

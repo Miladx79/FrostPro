@@ -1,3 +1,12 @@
+/*
+ * FrostPro — Copyright (C) 2026 Miladx79
+ * Portions adapted from SD Maid SE — Copyright (C) darken (d4rken-org) and contributors
+ * (https://github.com/d4rken-org/sdmaid-se), licensed under the GNU General Public License v3.0.
+ *
+ * This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+ * License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+ * version. This program is distributed WITHOUT ANY WARRANTY; see <https://www.gnu.org/licenses/>.
+ */
 package com.milad.frostpro.engine.a11y
 
 import android.accessibilityservice.AccessibilityService
@@ -15,6 +24,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import com.milad.frostpro.engine.AppInspector
+import com.milad.frostpro.engine.IdleMemo
 import com.milad.frostpro.engine.OemCompat
 import com.milad.frostpro.engine.RunControl
 import com.milad.frostpro.engine.ScreenState
@@ -151,6 +161,7 @@ class FrostAccessibilityService : AccessibilityService() {
         if (pkg == "com.android.systemui" || pkg == imePackage || pkg == "android") return
         if (_foreground.value != pkg) {
             _foreground.value = pkg
+            runCatching { IdleMemo.wake(this, pkg) }
             runCatching { onForegroundChanged?.invoke(pkg) }
         }
     }
@@ -221,6 +232,7 @@ class FrostAccessibilityService : AccessibilityService() {
         automationActive = true
         var blockedStreak = 0
         var blocked = false
+        var prevNames: Set<String> = emptySet()
         try {
             // Chrome / WebView last: stopping them first can make the Settings page flicker on some ROMs.
             val ordered = pkgs.sortedBy { if (it.contains("chrome") || it.contains("webview")) 1 else 0 }
@@ -233,6 +245,9 @@ class FrostAccessibilityService : AccessibilityService() {
                 onEach(i, pkg)
                 val label = inspector.label(pkg)
                 val names = inspector.labelVariants(pkg) + label
+                // Names of the previous app: its page may linger for a moment (with a greyed button — we just stopped it).
+                val otherNames = prevNames.filterNot { o -> names.any { Labels.key(it) == Labels.key(o) } }.toSet()
+                prevNames = names
                 if (cover != null) {
                     val icon: Drawable? = runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull()
                     withContext(Dispatchers.Main) { cover.update(i, ordered.size, label, icon) }
@@ -240,10 +255,10 @@ class FrostAccessibilityService : AccessibilityService() {
                 val isVpn = pkg in vpnApps
                 val vpnBefore = isVpn && VpnFacts.vpnActive(this@FrostAccessibilityService)
                 val cancelledNow = { isCancelled() || cover?.cancelled == true }
-                suspend fun attemptAll(): String? = if (inspector.isStopped(pkg) && !vpnBefore) null else Watchdog.retrying(
+                suspend fun attemptAll(): String? = if (inspector.isStopped(pkg) && !vpnBefore) { RunControl.note(pkg, RunControl.ALREADY_STOPPED); null } else Watchdog.retrying(
                     tries = 2, timeoutMs = t.attempt, isCancelled = cancelledNow,
                     noRetry = { it == RunControl.CANCELLED },
-                ) { attempt -> stopOnce(pkg, names, inspector, labels, t, attempt) }
+                ) { attempt -> stopOnce(pkg, names, otherNames, inspector, labels, t, attempt) }
                 var r = attemptAll()
                 if (r == null && vpnBefore) {
                     r = vpnCheck(pkg, inspector, alwaysOn)
@@ -253,6 +268,8 @@ class FrostAccessibilityService : AccessibilityService() {
                     }
                 }
                 if (r == RunControl.TIMEOUT && inspector.isStopped(pkg)) r = null
+                // Not running any more (stopped now, or App info said there was nothing to stop): later runs may skip it.
+                if (r == null && RunControl.noteOf(pkg) != RunControl.UNVERIFIED) IdleMemo.markIdle(this@FrostAccessibilityService, pkg)
                 out[pkg] = r
                 RunControl.stamp(pkg)
                 if (r == RunControl.LAUNCH_BLOCKED) {
@@ -287,8 +304,19 @@ class FrostAccessibilityService : AccessibilityService() {
         return verdict
     }
 
-    /** One attempt for one app: open App info, press Force stop, confirm, verify. null = verified stopped. */
-    private suspend fun stopOnce(pkg: String, names: Set<String>, inspector: AppInspector, labels: Labels, t: Timing, attempt: Int): String? {
+    /**
+     * One attempt for one app: open App info, press Force stop, confirm, verify. null = done (a remark, if any, is in
+     * [RunControl.note]); otherwise a [RunControl] reason. The decisions are [StopVerdict]'s (unit-tested).
+     *
+     * Step machine adapted from SD Maid SE's Stepper / AOSP·MIUI·HyperOS specs (GPL-3.0, d4rken-org): launch window →
+     * window check (a Settings package + the app's identity) → node action with recovery (wait on busy "…" nodes,
+     * scroll) → confirm dialog → verify; on a retry the notification shade is dismissed first.
+     */
+    private suspend fun stopOnce(pkg: String, names: Set<String>, otherNames: Set<String>, inspector: AppInspector, labels: Labels, t: Timing, attempt: Int): String? {
+        if (attempt > 0 && android.os.Build.VERSION.SDK_INT >= 31) {
+            // A notification shade / heads-up left over from the first try can sit above App info.
+            runCatching { performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE) }
+        }
         val t0 = SystemClock.uptimeMillis()
         if (!openDetails(pkg, alternate = attempt > 0)) return RunControl.CANNOT_OPEN
         // 1) Did a Settings window appear at all? If not, the ROM blocked the launch (Xiaomi background pop-ups).
@@ -296,66 +324,97 @@ class FrostAccessibilityService : AccessibilityService() {
             if (lastSettingsWindowAt > t0 || lastSettingsEventAt > t0) SystemClock.uptimeMillis() else null
         }
         if (RunControl.cancelled) return RunControl.CANCELLED
-        if (appeared == null) return if (inspector.isStopped(pkg)) null else RunControl.LAUNCH_BLOCKED
+        if (appeared == null) return if (inspector.isStopped(pkg)) { RunControl.note(pkg, RunControl.ALREADY_STOPPED); null } else RunControl.LAUNCH_BLOCKED
         // 2) Wait for this app's page with its Force-stop button. The page is recognised by the app's name in any of
-        //    its languages; without a name match the button is accepted once the page has been stable for a moment
-        //    (the result is verified with Android's stopped flag anyway). Scroll down when nothing is found.
+        //    its languages; without a name match the button is accepted once the page has been stable for a moment.
+        //    A page that still shows the previous app's name is ignored (its button is greyed: we just stopped it).
         var seenUnnamed = 0
         var scrolls = 0
         var last: Scan? = null
+        var greyedSince = 0L
+        var decided: StopVerdict.Step? = null
         val scan = waitFor(t.page, t.poll) {
-            val s = scan(names, pkg, labels) ?: return@waitFor null
+            val s = scan(names, otherNames, pkg, labels) ?: return@waitFor null
             last = s
-            val since = SystemClock.uptimeMillis() - appeared
+            val now = SystemClock.uptimeMillis()
+            val since = now - appeared
+            if (s.stale) { greyedSince = 0L; return@waitFor null }
+            val trusted = s.find != null && (s.identity || (++seenUnnamed >= 3 && since >= 900))
             when {
-                s.find != null && s.identity -> s
-                s.find != null -> if (++seenUnnamed >= 3 && since >= 900) s else null
-                else -> {
-                    if (scrolls < 3 && since > 600L * (scrolls + 1)) { if (scrollForward()) scrolls++ else scrolls = 3 }
+                s.find == null -> {
+                    greyedSince = 0L
+                    // Busy page ("Computing…", "…"): wait instead of scrolling (SD Maid SE defaultNodeRecovery).
+                    if (!s.busy && scrolls < 3 && since > 600L * (scrolls + 1)) { if (scrollForward()) scrolls++ else scrolls = 3 }
                     null
+                }
+                !trusted -> null
+                s.find is Find.Button -> { greyedSince = 0L; s }
+                else -> { // greyed
+                    if (greyedSince == 0L) greyedSince = now
+                    val step = StopVerdict.onButton(StopVerdict.Button.DISABLED, now - greyedSince, inspector.isStopped(pkg))
+                    if (step is StopVerdict.Step.Ok) { decided = step; s } else null
                 }
             }
         }
         if (scan == null) {
             if (RunControl.cancelled) return RunControl.CANCELLED
-            if (inspector.isStopped(pkg)) return null
+            if (inspector.isStopped(pkg)) { RunControl.note(pkg, RunControl.ALREADY_STOPPED); return null }
+            // Greyed but not yet "stable" when time ran out: still nothing to stop.
+            if (greyedSince > 0L) { RunControl.note(pkg, RunControl.NOT_RUNNING); return null }
             return RunControl.BUTTON_NOT_FOUND + " · " + describeScreen(last)
         }
-        val target: Find.Button = when (val f = scan.find) {
-            Find.Disabled, null -> {
-                // A greyed-out button means "already stopped" only when Android agrees.
-                return if (waitFor(400, 60) { if (inspector.isStopped(pkg)) true else null } != null) null
-                else RunControl.BUTTON_GREYED_RUNNING
-            }
-            is Find.Button -> f
-        }
+        (decided as? StopVerdict.Step.Ok)?.let { ok -> ok.note?.let { RunControl.note(pkg, it) }; return null }
+        val target = scan.find as? Find.Button ?: return RunControl.BUTTON_NOT_FOUND + " · " + describeScreen(scan)
         if (!press(target)) return RunControl.CLICK_REFUSED
         val confirm = waitFor(t.confirm, t.poll) { findConfirm(labels, target) }
         if (confirm == null) {
-            return if (inspector.isStopped(pkg)) null else RunControl.DIALOG_NOT_FOUND + " · " + describeScreen(null)
+            val now = buttonState(names, otherNames, pkg, labels)
+            return when (val s = StopVerdict.noDialog(inspector.isStopped(pkg), now)) {
+                is StopVerdict.Step.Ok -> { s.note?.let { RunControl.note(pkg, it) }; null }
+                is StopVerdict.Step.Fail -> s.reason + " · " + describeScreen(null)
+                else -> RunControl.DIALOG_NOT_FOUND
+            }
         }
         if (!press(confirm)) return RunControl.CLICK_REFUSED
-        // 3) Verify: Android's stopped flag (fresh ApplicationInfo each poll). If the dialog is still up, press once more.
-        var sawGreyed = false
+        // 3) Verify: the button turns disabled (every ROM) or Android's stopped flag is set. Dialog still up halfway → OK again.
+        val pressedAt = SystemClock.uptimeMillis()
         var pressedAgain = false
-        val half = SystemClock.uptimeMillis() + t.verify / 2
-        val ok = waitFor(t.verify, 50) {
-            if (inspector.isStopped(pkg)) return@waitFor true
-            if (!sawGreyed && scan(names, pkg, labels)?.find == Find.Disabled) sawGreyed = true
-            if (!pressedAgain && SystemClock.uptimeMillis() > half) {
-                pressedAgain = true
-                findConfirm(labels, target)?.let { c -> runCatching { c.node.performAction(AccessibilityNodeInfo.ACTION_CLICK) } }
+        var outcome: StopVerdict.Step? = null
+        waitFor(t.verify + 400, 50) {
+            val elapsed = SystemClock.uptimeMillis() - pressedAt
+            val dialog = findConfirm(labels, target)
+            val step = StopVerdict.afterConfirm(
+                stoppedFlag = inspector.isStopped(pkg),
+                button = if (dialog == null) buttonState(names, otherNames, pkg, labels) else StopVerdict.Button.ENABLED,
+                dialogVisible = dialog != null,
+                elapsedMs = elapsed, verifyMs = t.verify, pressedAgain = pressedAgain,
+            )
+            when (step) {
+                StopVerdict.Step.PressAgain -> {
+                    pressedAgain = true
+                    dialog?.let { c -> runCatching { c.node.performAction(AccessibilityNodeInfo.ACTION_CLICK) } }
+                    null
+                }
+                is StopVerdict.Step.Ok, is StopVerdict.Step.Fail -> { outcome = step; true }
+                else -> null
             }
-            null
         }
-        if (ok != null) return null
-        if (sawGreyed) {
-            // Settings greyed the button (the stop happened) but the app is running again: a service bound by the
-            // system (Always-on VPN, accessibility / notification listener…) or the app restarted itself.
-            RunControl.note(pkg, RunControl.RESTARTED)
-            return null
+        return when (val o = outcome) {
+            is StopVerdict.Step.Ok -> { o.note?.let { RunControl.note(pkg, it) }; null }
+            is StopVerdict.Step.Fail -> o.reason
+            else -> if (RunControl.cancelled) RunControl.CANCELLED else if (inspector.isStopped(pkg)) null else RunControl.DIALOG_STUCK
         }
-        return RunControl.NOT_STOPPED
+    }
+
+    /** The Force-stop button's state on the page right now (trusting any page of this app / an unnamed one). */
+    private fun buttonState(names: Set<String>, otherNames: Set<String>, pkg: String, labels: Labels): StopVerdict.Button {
+        val s = scan(names, otherNames, pkg, labels) ?: return StopVerdict.Button.MISSING
+        if (s.stale) return StopVerdict.Button.MISSING
+        return when (s.find) {
+            null -> StopVerdict.Button.MISSING
+            Find.Disabled -> StopVerdict.Button.DISABLED
+            is Find.Button -> StopVerdict.Button.ENABLED
+        }
     }
 
     /** Packages that answer ACTION_APPLICATION_DETAILS_SETTINGS on this phone. */
@@ -390,7 +449,11 @@ class FrostAccessibilityService : AccessibilityService() {
         class Button(val node: AccessibilityNodeInfo, val windowId: Int, val bounds: Rect, val tapOnly: Boolean = false) : Find
     }
 
-    private class Scan(val identity: Boolean, val find: Find?, val window: String, val texts: List<String>)
+    /**
+     * @param stale the page shows the previous app's name and not this one's (a lingering page)
+     * @param busy a short "…" / "..." text is showing (the page is still computing)
+     */
+    private class Scan(val identity: Boolean, val find: Find?, val window: String, val texts: List<String>, val stale: Boolean = false, val busy: Boolean = false)
 
     /** Root nodes of the Settings-like windows on screen (never FrostPro's own windows, the cover or System UI). */
     private fun roots(): List<AccessibilityNodeInfo> {
@@ -432,10 +495,12 @@ class FrostAccessibilityService : AccessibilityService() {
         n.isClickable || n.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK }
 
     /** One pass over the Settings windows: is the target app's page showing, and where is its Force-stop button? */
-    private fun scan(names: Set<String>, pkg: String, labels: Labels): Scan? {
+    private fun scan(names: Set<String>, otherNames: Set<String>, pkg: String, labels: Labels): Scan? {
         val rs = roots()
         if (rs.isEmpty()) return null
         var identity = false
+        var other = false
+        var busy = false
         var find: Find? = null
         val texts = ArrayList<String>()
         for (root in rs) {
@@ -446,6 +511,8 @@ class FrostAccessibilityService : AccessibilityService() {
                 if (text != null && texts.size < 8 && text.length in 1..28) texts += text.toString()
                 if (!identity && (text != null && Labels.isIdentity(text, names, pkg) ||
                         n.contentDescription?.let { Labels.isIdentity(it, names, pkg) } == true)) identity = true
+                if (!other && otherNames.isNotEmpty() && text != null && Labels.isIdentity(text, otherNames, "")) other = true
+                if (!busy && text != null && text.length <= 30 && (text.contains("…") || text.contains("..."))) busy = true
                 if (matchesId(n)) byId += n
                 else if (labels.isForceStop(text) || labels.isForceStop(n.contentDescription)) byText += n
             }
@@ -465,7 +532,8 @@ class FrostAccessibilityService : AccessibilityService() {
                 find = Find.Button(target, target.windowId, b); break
             }
         }
-        return Scan(identity, find, lastWindow.ifBlank { rs.first().packageName?.toString().orEmpty() }, texts)
+        return Scan(identity, find, lastWindow.ifBlank { rs.first().packageName?.toString().orEmpty() }, texts,
+            stale = other && !identity, busy = busy)
     }
 
     /** Human-readable hint for the History when the button could not be found (helps support on new skins). */
@@ -573,7 +641,16 @@ class FrostAccessibilityService : AccessibilityService() {
             val p = b.node.parent
             if (p != null && clickable(p) && runCatching { p.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)) return true
         }
+        // Never tap outside the node's own window (e.g. onto the navigation bar) — SD Maid SE clickGestureAtCoords guard.
+        if (!insideWindow(b.windowId, b.bounds)) return false
         return tap(b.bounds)
+    }
+
+    private fun insideWindow(windowId: Int, r: Rect): Boolean {
+        if (r.isEmpty) return false
+        val w = runCatching { windows.firstOrNull { it.id == windowId } }.getOrNull() ?: return true
+        val wb = Rect().also { w.getBoundsInScreen(it) }
+        return wb.isEmpty || wb.contains(r.centerX(), r.centerY())
     }
 
     private suspend fun tap(r: Rect): Boolean {
