@@ -48,9 +48,56 @@ class Cache120Test {
         // AOSP storage page rows / HyperOS breakdown: "Cache", "Cache 12 MB" must never be taken for the clear button
         for (t in listOf("Cache", "Cache 12 MB", "حافظهٔ پنهان", "حافظه پنهان", "Кэш", "缓存"))
             assertFalse("not a button: $t", CacheSafety.isClearCacheTarget(t, l))
-        // a ROM-specific wording with a verb still works
-        assertTrue(CacheSafety.isClearCacheTarget("Delete cache", l))
-        assertTrue(CacheSafety.isClearCacheTarget("حذف کش", l))
+        // 1.2.0 safety: no fuzzy matching any more — only an exact clear-cache label is ever pressed
+        assertFalse(CacheSafety.isClearCacheTarget("Delete cache", l))
+        assertFalse(CacheSafety.isClearCacheTarget("حذف کش", l))
+        assertFalse(CacheSafety.isClearCacheTarget("Clear all cache", l))
+    }
+
+    // ---- 1.2.0 safety re-audit: HyperOS sheet + data / all dialogs ---------------------------------------------
+
+    @Test fun hyperOsSheetWithAllDataAndCachePicksTheCacheRow() {
+        val rows = listOf("Clear all data" to true, "Clear cache" to true, "Cancel" to true)
+        assertEquals(CacheSafety.Sheet.Pick(1), CacheSafety.sheet(rows, l))
+        // order does not matter, and Persian works too
+        assertEquals(CacheSafety.Sheet.Pick(0), CacheSafety.sheet(listOf("Clear cache" to true, "Clear all data" to true), l))
+        assertEquals(CacheSafety.Sheet.Pick(2), CacheSafety.sheet(listOf("پاک کردن داده‌ها" to true, "پاک کردن همه داده‌ها" to true, "پاک کردن حافظهٔ پنهان" to true), l))
+    }
+
+    @Test fun hyperOsSheetWithOnlyAllDataAborts() {
+        assertEquals(CacheSafety.Sheet.OnlyData, CacheSafety.sheet(listOf("Clear all data" to true, "Cancel" to true), l))
+        assertEquals(CacheSafety.Sheet.OnlyData, CacheSafety.sheet(listOf("پاک کردن همه داده‌ها" to true), l))
+        // a disabled "Clear cache" row is never pressed either
+        assertEquals(CacheSafety.Sheet.OnlyData, CacheSafety.sheet(listOf("Clear all data" to true, "Clear cache" to false), l))
+        // a row that mixes cache and data is not a distinct cache row
+        assertEquals(CacheSafety.Sheet.OnlyData, CacheSafety.sheet(listOf("Clear cache and data" to true), l))
+        // nothing recognisable: keep waiting (Back at the deadline), never press
+        assertEquals(CacheSafety.Sheet.Wait, CacheSafety.sheet(listOf("Cancel" to true, "Manage space" to true), l))
+        assertEquals(CacheSafety.Sheet.Wait, CacheSafety.sheet(emptyList(), l))
+    }
+
+    @Test fun clearAllAppDataDialogIsCancelled() {
+        assertEquals(Dialog.UNSAFE, CacheSafety.dialog(listOf("Clear all app data?"), l))
+        assertEquals(CacheSafety.DialogAction.CANCEL, CacheSafety.dialogAction(listOf("Clear all app data?"), listOf("OK"), l))
+        assertEquals(CacheSafety.DialogAction.CANCEL, CacheSafety.dialogAction(listOf("Delete app data?", "This app's data will be deleted."), listOf("Delete"), l))
+        assertEquals(CacheSafety.DialogAction.CANCEL, CacheSafety.dialogAction(listOf("همه داده‌های برنامه پاک شود؟"), listOf("تأیید"), l))
+        // a dialog that names the cache but also data / storage / "all" is cancelled too (strict since 1.2.0)
+        assertEquals(CacheSafety.DialogAction.CANCEL, CacheSafety.dialogAction(listOf("Clear cache?", "All files of this app will be deleted"), listOf("OK"), l))
+        assertEquals(CacheSafety.DialogAction.CANCEL, CacheSafety.dialogAction(listOf("Clear cache?", "Storage will be freed"), listOf("OK"), l))
+        assertEquals(CacheSafety.DialogAction.CANCEL, CacheSafety.dialogAction(listOf("Clear cache?"), listOf("Clear all data"), l))
+        // the plain cache dialog is confirmed; an unknown one waits (cancelled at the deadline)
+        assertEquals(CacheSafety.DialogAction.CONFIRM, CacheSafety.dialogAction(listOf("Clear cache?"), listOf("OK"), l))
+        assertEquals(CacheSafety.DialogAction.CONFIRM, CacheSafety.dialogAction(listOf("حافظهٔ پنهان پاک شود؟"), listOf("تأیید"), l))
+        assertEquals(CacheSafety.DialogAction.WAIT, CacheSafety.dialogAction(listOf("Are you sure?"), listOf("OK"), l))
+    }
+
+    @Test fun allWordsAreWholeWords() {
+        assertTrue(CacheSafety.mentionsAll("clear all data"))
+        assertTrue(CacheSafety.mentionsAll("پاک کردن همه داده‌ها"))
+        assertTrue(CacheSafety.mentionsAll("удалить все данные"))
+        assertFalse(CacheSafety.mentionsAll("clear cache"))
+        assertFalse(CacheSafety.mentionsAll("install small"))
+        assertFalse(CacheSafety.mentionsAll("всего"))
     }
 
     @Test fun dataWordsAreDangerous() {
@@ -140,6 +187,20 @@ class Cache120Test {
         assertEquals(listOf("com.big", "com.mid"), CacheSelection.autoTargets(items, policy))
         assertEquals(listOf("com.big", "com.sys", "com.mid"), CacheSelection.autoTargets(items, policy.copy(includeSystem = true)))
         assertEquals(940_000_000L, CacheSelection.reclaimable(items, policy))
+    }
+
+    @Test fun cacheListReplacesTheAutomaticRules() {
+        // the list wins: excluded / system / small apps are taken when listed; apps not on the list never
+        val p = policy.copy(list = setOf("com.excluded", "com.sys", "com.mid", "com.milad.frostpro", "com.notinstalled"))
+        val t = CacheSelection.autoTargets(items, p)
+        assertFalse("com.big" in t)
+        assertFalse("com.milad.frostpro" in t)
+        assertFalse("com.notinstalled" in t)
+        assertTrue(t.containsAll(listOf("com.sys", "com.mid")))
+        assertEquals(t.sortedByDescending { pk -> items.first { it.pkg == pk }.cacheBytes }, t)
+        assertEquals(t.toSet().let { s -> items.filter { it.pkg in s }.sumOf { it.cacheBytes.coerceAtLeast(0) } }, CacheSelection.reclaimable(items, p))
+        // an empty list keeps the automatic rules
+        assertEquals(CacheSelection.autoTargets(items, policy), CacheSelection.autoTargets(items, policy.copy(list = emptySet())))
     }
 
     @Test fun visibleListFiltersSearchesAndSorts() {

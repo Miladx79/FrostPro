@@ -126,6 +126,13 @@ class FrostSettings(context: Context) {
     val cacheTotalFreed = long("cacheTotalFreed", 0L)
     /** A scheduled clean waited for the screen (Accessibility): run it at the next unlock. */
     val cachePending = bool("cachePending", false)
+    /**
+     * The Cache list («فهرست کش»): when not empty, "Clean", the tile, a schedule and Home clean only these apps
+     * (one-off picks on the Clear-cache screen are still possible).
+     */
+    val cacheList = set("cacheList")
+    /** The user checked the first Accessibility clean (one app, a test run) and said it looked right. */
+    val cacheA11yTrialOk = bool("cacheA11yTrialOk", false)
 
     // ---- app --------------------------------------------------------------------------------------------------
     val onboardingDone = bool("onboardingDone", false)
@@ -152,7 +159,7 @@ class FrostSettings(context: Context) {
     fun markHint(id: String) { hintsSeen.value = hintsSeen.value + id }
 
     /** Keys that are device-specific or transient and never go into a backup. */
-    private val notBackedUp = setOf("cachePending", "cacheLastCleaned", "cacheLastFreed", "cacheTotalFreed", "lastUpdateCheck", "skippedUpdate", "lastSeenVersion", "onboardingDone", "a11yDisclosureAccepted", "rootEnabled")
+    private val notBackedUp = setOf("cachePending", "cacheA11yTrialOk", "cacheLastCleaned", "cacheLastFreed", "cacheTotalFreed", "lastUpdateCheck", "skippedUpdate", "lastSeenVersion", "onboardingDone", "a11yDisclosureAccepted", "rootEnabled")
 
     fun exportJson(): JSONObject {
         val o = JSONObject()

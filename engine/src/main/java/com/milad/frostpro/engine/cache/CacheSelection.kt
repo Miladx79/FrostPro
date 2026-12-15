@@ -21,17 +21,37 @@ object CacheSelection {
         val exclusions: Set<String> = emptySet(),
         val includeSystem: Boolean = false,
         val minBytes: Long = 1_000_000,
+        /**
+         * The user's Cache list. Not empty → the automatic clean takes exactly these apps (that have any cache or an
+         * unknown size), whatever the other rules say; exclusions, the system switch and the minimum do not apply.
+         */
+        val list: Set<String> = emptySet(),
     )
 
-    /** The apps an automatic clean (tile, schedule, Home) would clean, biggest first. */
-    fun autoTargets(items: List<CacheItem>, p: Policy): List<String> = items.asSequence()
+    /** The apps an automatic clean (tile, schedule, Home, Clean) would clean, biggest first. */
+    fun autoTargets(items: List<CacheItem>, p: Policy): List<String> =
+        if (p.list.isNotEmpty()) listTargets(items, p) else ruleTargets(items, p)
+
+    /** Cache list: the listed apps that are installed (in the scan) and have cache (> 64 kB) or an unknown size. */
+    fun listTargets(items: List<CacheItem>, p: Policy): List<String> = items.asSequence()
+        .filter { it.pkg != p.self && it.pkg in p.list }
+        .filter { it.cacheBytes < 0 || it.cacheBytes > CacheVerify.EMPTY_BYTES }
+        .sortedByDescending { it.cacheBytes }
+        .map { it.pkg }
+        .toList()
+
+    /** Total cache of the Cache list's apps (known sizes only). */
+    fun listBytes(items: List<CacheItem>, list: Set<String>): Long =
+        items.filter { it.pkg in list }.sumOf { it.cacheBytes.coerceAtLeast(0) }
+
+    private fun ruleTargets(items: List<CacheItem>, p: Policy): List<String> = items.asSequence()
         .filter { it.pkg != p.self && it.pkg !in p.exclusions && (p.includeSystem || !it.system) }
         .filter { it.cacheBytes >= 0 && it.cacheBytes >= p.minBytes && it.cacheBytes > 0 }
         .sortedByDescending { it.cacheBytes }
         .map { it.pkg }
         .toList()
 
-    /** Bytes an automatic clean would free (estimate: the current cache sizes of [autoTargets]). */
+    /** Bytes an automatic clean would free (estimate: the current cache sizes of [autoTargets]; the list's when set). */
     fun reclaimable(items: List<CacheItem>, p: Policy): Long {
         val t = autoTargets(items, p).toHashSet()
         return items.filter { it.pkg in t }.sumOf { it.cacheBytes.coerceAtLeast(0) }

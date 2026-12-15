@@ -50,6 +50,7 @@ class CacheCleaner internal constructor(private val context: Context, private va
         exclusions = settings.cacheExclusions.value,
         includeSystem = settings.cacheIncludeSystem.value,
         minBytes = settings.cacheMinMb.value.coerceAtLeast(0) * 1_000_000L,
+        list = settings.cacheList.value,
     )
 
     /** Scans all apps that can run (no overlays / libraries), off the main thread. */
@@ -77,6 +78,12 @@ class CacheCleaner internal constructor(private val context: Context, private va
             }
         }
     }
+
+    /** The user looked at the test run and said it was right: later Accessibility cleans run in full. */
+    fun approveTrial() { settings.cacheA11yTrialOk.value = true; _lastReport.value = _lastReport.value?.copy(trialRemaining = emptyList(), trial = false) }
+
+    /** The user stopped after the test run: forget the waiting apps (the next clean tests one app again). */
+    fun dismissTrial() { _lastReport.value = _lastReport.value?.copy(trialRemaining = emptyList(), trial = false) }
 
     /** For screenshot tests / previews: show a prepared scan. */
     fun publish(scan: CacheScan?) { _scan.value = scan }
@@ -106,8 +113,15 @@ class CacheCleaner internal constructor(private val context: Context, private va
         val selfFreed = clearOwnCache()
         val installed = wanted.filter { it != context.packageName && engine.inspector.state(it).installed }
         val gone = wanted.filter { it != context.packageName && it !in installed }
-        val order = CacheSelection.runOrder(installed, sizes)
+        val allOrder = CacheSelection.runOrder(installed, sizes)
         val backend = backend()
+        // Safety (1.2.0): the first Accessibility clean on this phone is a test run on ONE app. The others wait until
+        // the user has looked at the result (and at that app's data) and said it looked right.
+        val trial = backend == CacheBackend.ACCESSIBILITY && !settings.cacheA11yTrialOk.value && allOrder.isNotEmpty()
+        // the test app: the biggest cache that Accessibility may actually work on
+        val trialPkg = if (trial) (allOrder.firstOrNull { it !in a11yNever() } ?: allOrder.first()) else null
+        val order = if (trialPkg != null) listOf(trialPkg) else allOrder
+        val trialRemaining = if (trialPkg != null) allOrder - trialPkg else emptyList()
         val results = ArrayList<CacheResult>()
         gone.forEach { results += CacheResult.Skipped(it, CacheText.NOT_INSTALLED) }
         val total = order.size
@@ -124,7 +138,8 @@ class CacheCleaner internal constructor(private val context: Context, private va
             CacheBackend.NONE -> order.forEach { results += CacheResult.Skipped(it, CacheText.NEEDS_BACKEND) }
         }
         engine.setProgress(null)
-        val report = CacheReport(results, backend, System.currentTimeMillis() - t0, selfFreed)
+        trialRemaining.forEach { results += CacheResult.Skipped(it, CacheText.TRIAL_WAIT) }
+        val report = CacheReport(results, backend, System.currentTimeMillis() - t0, selfFreed, trialRemaining, trial)
         record(report, source)
         // Keep the list in step without another full scan: subtract what was freed.
         val freedBy = report.cleaned.associate { it.pkg to it.freedBytes }
@@ -165,6 +180,9 @@ class CacheCleaner internal constructor(private val context: Context, private va
         }
     }
 
+    /** Never driven through App info by Accessibility: the apps that host App info / the screen itself. */
+    private fun a11yNever() = setOf("com.android.settings", "com.miui.securitycenter", "com.android.systemui", "android", context.packageName)
+
     private suspend fun accessibility(order: List<String>, progress: (Int, String?) -> Unit): List<CacheResult> {
         val svc = FrostAccessibilityService.awaitConnected(context)
             ?: return order.map {
@@ -172,7 +190,7 @@ class CacheCleaner internal constructor(private val context: Context, private va
             }
         if (!ScreenState.usable(context)) return order.map { CacheResult.Skipped(it, CacheText.SCREEN_OFF) }
         // Never drive App info of the apps that host App info / the screen itself.
-        val never = setOf("com.android.settings", "com.miui.securitycenter", "com.android.systemui", "android", context.packageName)
+        val never = a11yNever()
         val (skip, run) = order.partition { it in never }
         val s = settings
         val res = svc.clearCaches(run, engine.inspector, overlay = s.a11yOverlay.value, speed = s.a11ySpeed.value, finish = s.a11yFinish.value,
@@ -199,7 +217,7 @@ class CacheCleaner internal constructor(private val context: Context, private va
         val skippedWhy = r.skipped.map { it.reason }.firstOrNull { it == CacheText.NEEDS_BACKEND || it == CacheText.SCREEN_OFF }
         rows += HistoryEntry(now, KIND, "", "", r.backend.key, METHOD, r.failed.isEmpty() || r.cleaned.isNotEmpty(),
             listOfNotNull(CacheText.freed(r.freedBytes), "apps ${r.cleaned.count { it.freedBytes > 0 }}", skippedWhy,
-                CacheText.CANCELLED.takeIf { r.cancelled }).joinToString(" · "))
+                CacheText.CANCELLED.takeIf { r.cancelled }, CacheText.TRIAL_NOTE.takeIf { r.trial }).joinToString(" · "))
         engine.data.history.add(rows.sortedBy { it.time })
         if (source == Source.SCHEDULE || source == Source.AUTO) engine.data.history.countRun("auto")
         settings.cacheLastCleaned.value = now

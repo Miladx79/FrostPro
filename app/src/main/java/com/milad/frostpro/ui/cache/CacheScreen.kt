@@ -42,6 +42,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -151,6 +152,8 @@ fun CacheScreen() {
     val minMb by app.data.settings.cacheMinMb.flow.collectAsState()
     val lastCleaned by app.data.settings.cacheLastCleaned.flow.collectAsState()
     val totalFreed by app.data.settings.cacheTotalFreed.flow.collectAsState()
+    val cacheList by app.data.settings.cacheList.flow.collectAsState()
+    var listPicker by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val tick = com.milad.frostpro.ui.setup.rememberResumeTick()
     val backend by produceState<CacheBackend?>(null, changes, tick) { value = cleaner.backend() }
@@ -165,7 +168,7 @@ fun CacheScreen() {
     var sort by rememberSaveable { mutableStateOf(CacheSelection.Sort.SIZE) }
     var query by rememberSaveable { mutableStateOf("") }
     var help by remember { mutableStateOf(false) }
-    val policy = remember(exclusions, includeSystem, minMb) { cleaner.policy() }
+    val policy = remember(exclusions, includeSystem, minMb, cacheList) { cleaner.policy() }
     val items = scan?.items.orEmpty()
     // Selection: the automatic targets until the user changes it; recomputed after each clean / rescan.
     var touched by remember { mutableStateOf(false) }
@@ -183,6 +186,12 @@ fun CacheScreen() {
     val busy = progress != null
 
     if (help) com.milad.frostpro.ui.common.HelpSheet { help = false }
+    if (listPicker) com.milad.frostpro.ui.common.AppPickerSheet(
+        stringResource(R.string.cache_list_title), cacheList,
+        onDone = { app.data.settings.cacheList.value = it; listPicker = false; touched = false },
+        onDismiss = { listPicker = false },
+        sizes = remember(items) { items.associate { it.pkg to it.cacheBytes } },
+    )
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -210,7 +219,17 @@ fun CacheScreen() {
                             }
                         }
                         BackendNotice(backend) { ui.push(Route.Backends) }
+                        val pendingTrial = report?.takeIf { it.trial }
+                        if (pendingTrial != null && ui.cacheTrial == null) {
+                            NoticeCard(R.drawable.ms_verified_user, stringResource(R.string.cache_trial_notice),
+                                MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary) {
+                                TextButton(onClick = { ui.cacheTrial = pendingTrial }) { Text(stringResource(R.string.cache_trial_review)) }
+                            }
+                        }
                     }
+                }
+                item(key = "list") {
+                    CacheListCard(cacheList, items, known = scan?.sizesKnown != false) { listPicker = true }
                 }
                 item(key = "controls") {
                     Column(Modifier.padding(top = 8.dp)) {
@@ -247,7 +266,8 @@ fun CacheScreen() {
                 items(shown, key = { it.pkg }) { item ->
                     CacheRow(
                         item = item, maxBytes = maxBytes, checked = item.pkg in sel, selectable = canClean,
-                        excluded = item.pkg in exclusions,
+                        excluded = item.pkg in exclusions, inList = item.pkg in cacheList,
+                        onList = { on -> app.data.settings.toggleIn(app.data.settings.cacheList, item.pkg, on); touched = false },
                         onToggle = { sel = if (item.pkg in sel) sel - item.pkg else sel + item.pkg; touched = true },
                         onExclude = { on -> app.data.settings.toggleIn(app.data.settings.cacheExclusions, item.pkg, on); if (on) sel = sel - item.pkg },
                         onAppInfo = { openAppInfo(ctx, item.pkg) },
@@ -403,6 +423,7 @@ private fun BulkChip(icon: Int, text: String, enabled: Boolean, onClick: () -> U
 @Composable
 private fun CacheRow(
     item: CacheItem, maxBytes: Long, checked: Boolean, selectable: Boolean, excluded: Boolean,
+    inList: Boolean, onList: (Boolean) -> Unit,
     onToggle: () -> Unit, onExclude: (Boolean) -> Unit, onAppInfo: () -> Unit,
 ) {
     val c = MaterialTheme.colorScheme
@@ -423,6 +444,7 @@ private fun CacheRow(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(item.label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (inList) { Spacer(Modifier.width(6.dp)); StatusPill(stringResource(R.string.cache_in_list), c.primary.copy(alpha = 0.14f), c.primary) }
                 if (excluded) { Spacer(Modifier.width(6.dp)); StatusPill(stringResource(R.string.cache_excluded), amberInk().copy(alpha = 0.14f), amberInk()) }
             }
             Spacer(Modifier.height(4.dp))
@@ -449,6 +471,11 @@ private fun CacheRow(
             Icon(painterResource(R.drawable.ms_more_vert), stringResource(R.string.cache_app_info),
                 Modifier.size(40.dp).clip(CircleShape).clickable { menu = true }.padding(9.dp), tint = c.onSurfaceVariant)
             DropdownMenu(menu, { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (inList) R.string.cache_list_remove else R.string.cache_list_add)) },
+                    leadingIcon = { Icon(painterResource(if (inList) R.drawable.ms_close else R.drawable.ms_checklist), null) },
+                    onClick = { menu = false; onList(!inList) },
+                )
                 DropdownMenuItem(
                     text = { Text(stringResource(if (excluded) R.string.cache_include else R.string.cache_exclude)) },
                     leadingIcon = { Icon(painterResource(if (excluded) R.drawable.ms_check else R.drawable.ms_shield), null) },
@@ -508,6 +535,9 @@ private fun AutoCard(includeSystem: Boolean, minMb: Int) {
             }
         }
         Spacer(Modifier.height(10.dp))
+        val hasList by app.data.settings.cacheList.flow.collectAsState()
+        if (hasList.isNotEmpty()) Text(stringResource(R.string.cache_list_rules_note), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.tertiary, modifier = Modifier.padding(bottom = 6.dp))
         SwitchRow(stringResource(R.string.cache_include_system), null, includeSystem, { app.data.settings.cacheIncludeSystem.value = it })
         Spacer(Modifier.height(6.dp))
         Text(stringResource(R.string.cache_min_label), style = MaterialTheme.typography.labelLarge)
@@ -587,5 +617,87 @@ fun CacheConfirmDialog(pkgs: List<String>, onStart: () -> Unit, onDismiss: () ->
         },
         confirmButton = { Button(onClick = onStart) { Text(stringResource(R.string.cache_home_clean)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** The saved Cache list («فهرست کش»): how many apps, how much they hold, and Make / Edit (the Freeze-list picker). */
+@Composable
+private fun CacheListCard(list: Set<String>, items: List<CacheItem>, known: Boolean, onEdit: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val ctx = LocalContext.current
+    val bytes = remember(list, items) { CacheSelection.listBytes(items, list) }
+    SectionCard(stringResource(R.string.cache_list_title), icon = R.drawable.ms_checklist, modifier = Modifier.padding(top = 8.dp)) {
+        if (list.isEmpty()) {
+            Text(stringResource(R.string.cache_list_empty), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(pluralStringResource(R.plurals.cache_apps, list.size, list.size), style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1)
+                if (known) {
+                    Spacer(Modifier.width(10.dp))
+                    StatusPill(stringResource(R.string.cache_home_reclaimable, AppLocale.size(ctx, bytes)), c.primary.copy(alpha = 0.14f), c.primary)
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.cache_list_hint), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        }
+        Spacer(Modifier.height(8.dp))
+        FilledTonalButton(onClick = onEdit, shape = CircleShape) {
+            Icon(painterResource(if (list.isEmpty()) R.drawable.ms_add else R.drawable.ms_edit), null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(if (list.isEmpty()) R.string.cache_list_make else R.string.cache_list_edit))
+        }
+    }
+}
+
+/**
+ * 1.2.0 safety: the first Accessibility clean on this phone cleaned ONE app. Shows what happened to it, a shortcut to
+ * its App info (to check that its data is still there), and lets the user continue with the others or stop.
+ */
+@Composable
+fun CacheTrialDialog(r: com.milad.frostpro.engine.cache.CacheReport, onContinue: () -> Unit, onStop: () -> Unit) {
+    val app = LocalApp.current
+    val ctx = LocalContext.current
+    val tested = r.results.firstOrNull { it !is com.milad.frostpro.engine.cache.CacheResult.Skipped || it.reason != com.milad.frostpro.engine.cache.CacheText.TRIAL_WAIT }
+    val label = tested?.let { app.engine.inspector.label(it.pkg) } ?: ""
+    val ok = tested is com.milad.frostpro.engine.cache.CacheResult.Cleaned
+    val left = r.trialRemaining.size
+    AlertDialog(
+        onDismissRequest = {},
+        icon = { Icon(painterResource(R.drawable.ms_verified_user), null) },
+        title = { Text(stringResource(R.string.cache_trial_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.cache_trial_text, label), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(10.dp))
+                val outcome = when (tested) {
+                    is com.milad.frostpro.engine.cache.CacheResult.Cleaned ->
+                        if (tested.freedBytes > 0) stringResource(R.string.reason_cache_freed, AppLocale.size(ctx, tested.freedBytes))
+                        else com.milad.frostpro.ui.common.Reasons.localize(ctx, tested.note ?: com.milad.frostpro.engine.cache.CacheText.NOTHING)
+                    is com.milad.frostpro.engine.cache.CacheResult.Failed -> com.milad.frostpro.ui.common.Reasons.localize(ctx, tested.error)
+                    is com.milad.frostpro.engine.cache.CacheResult.Skipped -> com.milad.frostpro.ui.common.Reasons.localize(ctx, tested.reason)
+                    null -> ""
+                }
+                Text(
+                    if (ok) stringResource(R.string.cache_trial_result, outcome) else stringResource(R.string.cache_trial_failed, outcome),
+                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                    color = if (ok) greenInk() else MaterialTheme.colorScheme.error,
+                )
+                if (ok && left > 0) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.cache_trial_left, pluralStringResource(R.plurals.cache_apps, left, left)),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (tested != null) TextButton(onClick = { openAppInfo(ctx, tested.pkg) }, modifier = Modifier.padding(top = 4.dp)) {
+                    Icon(painterResource(R.drawable.ms_open_in_new), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.cache_app_info))
+                }
+            }
+        },
+        confirmButton = {
+            if (ok) Button(onClick = onContinue) { Text(stringResource(if (left > 0) R.string.cache_trial_continue else R.string.cache_trial_done)) }
+        },
+        dismissButton = { TextButton(onClick = onStop) { Text(stringResource(R.string.cache_trial_stop)) } },
     )
 }

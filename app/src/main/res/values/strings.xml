@@ -751,4 +751,29 @@
         <item quantity="one">Clear the cache of %1$d app?</item>
         <item quantity="other">Clear the cache of %1$d apps?</item>
     </plurals>
+    <string name="reason_cache_safety_stop">Not started: the run stopped after two safety stops</string>
+    <string name="reason_cache_trial_wait">Waiting: the first run tests one app</string>
+    <string name="reason_cache_trial_note">Test run (one app)</string>
+    <string name="cache_trial_title">Test run: check one app</string>
+    <string name="cache_trial_text">This is the first clean with Accessibility on this phone, so FrostPro cleaned only %1$s. Open its App info and check that only the cache went: the app\'s data is still there and you\'re still signed in.</string>
+    <string name="cache_trial_result">Result: %1$s</string>
+    <string name="cache_trial_failed">The test didn\'t clear the cache (%1$s). Nothing else was pressed. The next clean tests one app again.</string>
+    <string name="cache_trial_left">Waiting: %1$s</string>
+    <string name="cache_trial_continue">Looks right, continue</string>
+    <string name="cache_trial_done">Looks right</string>
+    <string name="cache_trial_stop">Stop</string>
+    <string name="cache_trial_notice">Test run finished. Check the result before the other apps are cleaned.</string>
+    <string name="cache_trial_review">Review</string>
+    <string name="cache_trial_notif">Test run: one app cleaned. Open FrostPro to check it and continue.</string>
+    <string name="cache_list_title">Cache list</string>
+    <string name="cache_list_empty">No Cache list yet. Clean, the tile and schedules use the automatic choice (apps above the minimum size). Make a list to clean only the apps you pick.</string>
+    <string name="cache_list_hint">Clean, the tile and schedules clean only these apps.</string>
+    <string name="cache_list_make">Make a list</string>
+    <string name="cache_list_edit">Edit list</string>
+    <string name="cache_list_add">Add to Cache list</string>
+    <string name="cache_list_remove">Remove from Cache list</string>
+    <string name="cache_in_list">In list</string>
+    <string name="cache_list_rules_note">These two rules apply only while the Cache list is empty.</string>
+    <string name="help_cache_safety_title">Clear cache: safeguards</string>
+    <string name="help_cache_safety">With Accessibility FrostPro only ever presses a button or row whose text is exactly “Clear cache” in your phone\'s language. Any dialog that mentions data, storage or “all” is cancelled and that app is skipped. On HyperOS, if the “Clear data” menu shows no separate “Clear cache” row, FrostPro goes Back without pressing anything. After two safety stops the run ends. The very first Accessibility clean does one app only and shows you the result before the rest.</string>
 </resources>

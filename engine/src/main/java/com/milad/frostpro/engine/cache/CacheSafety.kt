@@ -50,14 +50,15 @@ class CacheLabels(
  * The guard rails of the Accessibility clear-cache flow (pure; unit-tested). The one thing that must never happen is a
  * tap that wipes an app's data (logins, chats, settings). Rules:
  *
- *  1. A node is a **clear-cache target** only when its text is a known clear-cache label, or names the cache
- *     ([CACHE_WORDS]) — and in both cases it must contain no data / storage word ([DATA_WORDS]) and must not be a
- *     known clear-data label. "Clear storage", "Clear data", "Clear all data", «پاک کردن داده‌ها» are never targets.
+ *  1. A node is a **clear-cache target** only when its text is exactly a known clear-cache label (no fuzzy match)
+ *     and it contains no data / storage / "all" word ([DATA_WORDS], [mentionsAll]) and is not a known clear-data label. "Clear storage", "Clear data", "Clear all data", «پاک کردن داده‌ها» are never targets.
  *  2. The only data-worded node FrostPro ever taps is HyperOS / MIUI's "Clear data" *menu* button in the Security
  *     app's App info, which only opens a sheet (Clear all data / Clear cache / Cancel). That tap is allowed only for
  *     that exact label, only in `com.miui.securitycenter`, and it is never confirmed by itself.
- *  3. A confirmation dialog is accepted only when it names the cache and shows no clear-data wording ([dialog]).
- *     Anything else (unknown dialog, "Delete app data?") is cancelled, never confirmed.
+ *  3. A confirmation dialog is accepted only when it names the cache and no text or button mentions data, storage or
+ *     "all" ([dialogAction]). A data / all dialog is cancelled at once and the app is aborted; an unknown one is
+ *     cancelled at the deadline. Never confirmed.
+ *  4. The HyperOS sheet: only a distinct row that is exactly "Clear cache" ([sheet]); no such row → Back.
  */
 object CacheSafety {
 
@@ -132,15 +133,39 @@ object CacheSafety {
         return has(n, DATA_WORDS)
     }
 
-    /** May this text be tapped as the clear-cache action? (Rule 1.) */
+    /**
+     * May this text be tapped as the clear-cache action? (Rule 1, tightened in 1.2.0.) Only a text that **is exactly**
+     * a known clear-cache label (read from the phone's own Settings / Security app in every enabled language, plus the
+     * built-in list) and that holds no data / storage / "all" wording. No fuzzy matching: "Delete cache", "Cache 12 MB"
+     * or a ROM's unknown wording are never pressed.
+     */
     fun isClearCacheTarget(text: CharSequence?, l: CacheLabels): Boolean {
         if (text.isNullOrBlank()) return false
         val n = Labels.norm(text)
         if (n.length > 48) return false
-        if (isDataDanger(text, l)) return false
-        if (n in l.clearCache) return true
-        // e.g. a ROM that words it differently: must still say "cache", say "clear" and be short like a button
-        return has(n, CACHE_WORDS) && has(n, CLEAR_VERBS) && n.length <= 32 && n !in l.cacheTitle
+        if (isDataDanger(text, l) || mentionsAll(n)) return false
+        return n in l.clearCache
+    }
+
+    /** Words meaning "all" (a dialog / row that says "all" is never confirmed: "Clear all data", "Delete all app data?"). */
+    private val ALL_LATIN = Regex("(?U)\\b(all|alle|alles|tous|toutes|tout|todos|todas|todo|tutti|tutte|tüm|tümü|semua|wszystkie|toate|alla|kaikki)\\b")
+    val ALL_WORDS: List<String> = listOf("همه", "همهٔ", "تمام", "تمامی", "جميع", "كل", "کل", "все", "всё", "всі", "全部", "所有", "すべて", "全て", "모든", "전체", "tất cả", "ทั้งหมด", "सभी")
+        .map { Labels.norm(it) }
+
+    /** Does the (normalized) text say "all"? Latin words as whole words; other scripts as substrings. */
+    fun mentionsAll(n: String): Boolean {
+        if (ALL_LATIN.containsMatchIn(n)) return true
+        return ALL_WORDS.any { w ->
+            var i = n.indexOf(w)
+            while (i >= 0) {
+                // Persian / Arabic / Cyrillic words: a whole word (not "کلید", "همهمه" or "всего")
+                val before = i == 0 || !n[i - 1].isLetter()
+                val after = i + w.length >= n.length || !n[i + w.length].isLetter()
+                if ((before && after) || w.any { it.code in 0x3000..0xD7FF || it.code in 0x0E00..0x0E7F || it.code in 0x0900..0x097F }) return true
+                i = n.indexOf(w, i + 1)
+            }
+            false
+        }
     }
 
     /** HyperOS / MIUI Security-app "Clear data" menu button (opens the sheet). Rule 2. */
@@ -162,35 +187,70 @@ object CacheSafety {
     enum class Dialog { SAFE, UNSAFE, UNKNOWN }
 
     /**
-     * What a confirmation dialog is about, from its texts (title, message; not its buttons). SAFE only when one text
-     * names the cache (a cache title / label, or a short text with a cache word and no data word) and no text is a
-     * clear-data title / label. A sheet that still lists "Clear all data" next to "Clear cache" is UNSAFE: confirming
-     * there could pick the wrong row.
+     * What a confirmation dialog is about, from its texts (title, message; not its buttons). Since 1.2.0 the rule is
+     * strict: **any** text that mentions data, storage or "all" makes the dialog UNSAFE, even when it also names the
+     * cache. SAFE only when some text names the cache (a known cache title / label, or a short text with a cache word)
+     * and nothing mentions data / storage / all. A sheet that still lists "Clear all data" next to "Clear cache" is
+     * UNSAFE too: confirming there could pick the wrong row.
      */
     fun dialog(texts: Collection<CharSequence>, l: CacheLabels): Dialog {
         var cache = false
         for (t in texts) {
             if (t.isBlank()) continue
             val n = Labels.norm(t)
-            if (n in l.clearData) return Dialog.UNSAFE
-            val hasCache = has(n, CACHE_WORDS)
-            val hasData = has(n, DATA_WORDS)
-            // a short data-worded text without the cache ("Delete app data?", "Clear storage") is a data dialog
-            if (hasData && !hasCache && n.length <= 60) return Dialog.UNSAFE
+            if (n in l.clearData || has(n, DATA_WORDS) || mentionsAll(n)) return Dialog.UNSAFE
+            if (l.clearData.any { it.length >= 6 && n.startsWith(it) && !has(n, CACHE_WORDS) }) return Dialog.UNSAFE
             if (n in l.cacheTitle || n in l.clearCache || l.cacheTitle.any { it.length >= 4 && n.startsWith(it) }) { cache = true; continue }
-            if (hasCache && !hasData && n.length <= 60) { cache = true; continue }
-            // a longer text that starts like a clear-data label and never mentions the cache
-            if (!hasCache && l.clearData.any { it.length >= 6 && n.startsWith(it) }) return Dialog.UNSAFE
+            if (has(n, CACHE_WORDS) && n.length <= 60) cache = true
         }
         return if (cache) Dialog.SAFE else Dialog.UNKNOWN
+    }
+
+    /** What to do with a dialog on screen. */
+    enum class DialogAction { CONFIRM, CANCEL, WAIT }
+
+    /**
+     * The decision for a dialog: [texts] = its title / message, [buttons] = its button texts. A data / storage / "all"
+     * word anywhere (texts or buttons) → CANCEL at once (Cancel / Back, the app is aborted). A cache dialog with a
+     * button that may confirm → CONFIRM. Anything else → WAIT (and Cancel / Back at the deadline).
+     */
+    fun dialogAction(texts: Collection<CharSequence>, buttons: Collection<CharSequence>, l: CacheLabels): DialogAction {
+        if (buttons.any { isDataDanger(it, l) || mentionsAll(Labels.norm(it)) }) return DialogAction.CANCEL
+        return when (dialog(texts, l)) {
+            Dialog.UNSAFE -> DialogAction.CANCEL
+            Dialog.SAFE -> if (buttons.isEmpty() || buttons.any { isConfirmButton(it, l) }) DialogAction.CONFIRM else DialogAction.WAIT
+            Dialog.UNKNOWN -> DialogAction.WAIT
+        }
+    }
+
+    /** The HyperOS / MIUI sheet opened by the "Clear data" menu, one scan. */
+    sealed interface Sheet {
+        /** Press row [index]: its text is exactly a clear-cache label (the only row FrostPro ever presses). */
+        data class Pick(val index: Int) : Sheet
+        /** Data rows ("Clear all data") and no clear-cache row: this app has no cache → Back, press nothing. */
+        data object OnlyData : Sheet
+        /** Nothing recognisable yet (keep waiting; Back at the deadline). */
+        data object Wait : Sheet
+    }
+
+    /**
+     * Picks the row to press in the HyperOS sheet from its row texts (in screen order) and whether each is enabled.
+     * Only a distinct, enabled row whose text is exactly a clear-cache label; never a data / all row; never a row that
+     * holds both (a row text that also mentions data is refused by [isClearCacheTarget]).
+     */
+    fun sheet(rows: List<Pair<CharSequence, Boolean>>, l: CacheLabels): Sheet {
+        val pick = rows.indexOfFirst { (t, enabled) -> enabled && isClearCacheTarget(t, l) }
+        if (pick >= 0) return Sheet.Pick(pick)
+        if (rows.any { (t, _) -> isDataDanger(t, l) }) return Sheet.OnlyData
+        return Sheet.Wait
     }
 
     /** May this button confirm a SAFE dialog? A confirm word or the clear-cache label itself; never data / cancel. */
     fun isConfirmButton(text: CharSequence?, l: CacheLabels): Boolean {
         if (text.isNullOrBlank()) return false
         val n = Labels.norm(text)
-        if (isDataDanger(text, l) || n in l.cancel || n in Labels.CANCEL) return false
-        return n in l.confirm || n in l.clearCache || isClearCacheTarget(text, l)
+        if (isDataDanger(text, l) || mentionsAll(n) || n in l.cancel || n in Labels.CANCEL) return false
+        return n in l.confirm || isClearCacheTarget(text, l)
     }
 
     /** Apps whose App info has the "Clear data" menu → sheet flow (HyperOS / MIUI Security app). */

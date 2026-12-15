@@ -167,7 +167,23 @@ class FrostUi(val app: FrostApp, val scope: CoroutineScope, private val context:
         WorkService.start(context, WorkService.CLEAN_CACHE, Source.USER)
     }
 
+    /** 1.2.0: the first Accessibility clean was a one-app test run; the dialog shows its result (null = no dialog). */
+    var cacheTrial by mutableStateOf<com.milad.frostpro.engine.cache.CacheReport?>(null)
+
+    /** The user checked the test app and said it was right: remember it and clean the apps that waited. */
+    fun continueCacheTrial(r: com.milad.frostpro.engine.cache.CacheReport) {
+        cacheTrial = null
+        app.engine.cache.approveTrial()
+        if (r.trialRemaining.isNotEmpty()) startCleanCache(r.trialRemaining)
+    }
+
+    fun stopCacheTrial() {
+        cacheTrial = null
+        app.engine.cache.dismissTrial()
+    }
+
     private fun cacheReport(title: String, r: com.milad.frostpro.engine.cache.CacheReport) {
+        if (r.trial) { cacheTrial = r; return }
         if (r.failed.any { it.error == com.milad.frostpro.engine.RunControl.LAUNCH_BLOCKED }) {
             show(Banner(context.getString(R.string.blocked_title), context.getString(R.string.blocked_text), error = true, icon = R.drawable.ms_warning,
                 actionLabel = context.getString(R.string.fix_it), action = { push(Route.FixBackground) }))

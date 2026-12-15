@@ -751,11 +751,14 @@ class FrostAccessibilityService : AccessibilityService() {
         var blockedStreak = 0
         var blocked = false
         var prevNames: Set<String> = emptySet()
+        var safetyAborts = 0
         try {
             for ((i, pkg) in pkgs.withIndex()) {
                 val cancelledNow = { isCancelled() || cover?.cancelled == true }
                 when {
                     cancelledNow() -> { out[pkg] = CacheResult.Skipped(pkg, CacheText.CANCELLED); continue }
+                    // two apps where the screen offered to delete data: something on this phone is unexpected, stop
+                    safetyAborts >= 2 -> { out[pkg] = CacheResult.Skipped(pkg, CacheText.SAFETY_STOP); continue }
                     blocked -> { out[pkg] = CacheResult.Failed(pkg, RunControl.LAUNCH_BLOCKED); continue }
                     !ScreenState.usable(this@FrostAccessibilityService) -> { out[pkg] = CacheResult.Skipped(pkg, CacheText.SCREEN_OFF); continue }
                 }
@@ -784,6 +787,7 @@ class FrostAccessibilityService : AccessibilityService() {
                     cacheNote[pkg] == CacheText.NOTHING -> CacheResult.Cleaned(pkg, 0, CacheText.NOTHING)
                     else -> verifyCache(pkg, before, sizeOf)
                 }
+                if (r == CacheText.SAFETY_ABORT) safetyAborts++
                 if (r == RunControl.LAUNCH_BLOCKED) {
                     if (++blockedStreak >= 2) { blocked = true; _launchBlocked.value = true }
                 } else {
@@ -924,37 +928,47 @@ class FrostAccessibilityService : AccessibilityService() {
         if (RunControl.cancelled) return RunControl.CANCELLED
         val p = page ?: return CacheText.STORAGE_NOT_FOUND + " · " + describeCache(last)
         return when {
-            p.opener != null -> sheetFlow(p.opener, l, t)
+            // an exact "Clear cache" button on the page is always preferred over HyperOS's "Clear data" menu
             p.direct != null -> { if (!press(p.direct)) RunControl.CLICK_REFUSED else optionalConfirm(l, t) }
+            p.opener != null -> sheetFlow(p.opener, l, t)
             p.directDisabled || p.manageSpaceOnly -> { cacheNote[pkg] = CacheText.NOTHING; null }
             p.storage != null -> storageFlow(pkg, p.storage, l, t)
             else -> CacheText.STORAGE_NOT_FOUND
         }
     }
 
-    /** HyperOS / MIUI: the "Clear data" menu opens a sheet; only its "Clear cache" row is pressed. */
+    /**
+     * HyperOS / MIUI: the "Clear data" menu opens a sheet; only a distinct row whose text is exactly "Clear cache" is
+     * pressed ([CacheSafety.sheet]). A sheet with only data rows ("Clear all data"), or no clear-cache row before the
+     * deadline → BACK (or the sheet's Cancel), nothing else is ever pressed.
+     */
     private suspend fun sheetFlow(opener: Find.Button, l: CacheLabels, t: Timing): String? {
         if (!press(opener)) return RunControl.CLICK_REFUSED
         var allDataSeenAt = 0L
         val option = waitFor(t.confirm + 1_500, t.poll) {
-            var found: Find.Button? = null
-            var onlyData = false
+            val rows = ArrayList<Pair<CharSequence, Boolean>>()
+            val nodes = ArrayList<Pair<AccessibilityNodeInfo, AccessibilityNodeInfo>>()
             for (root in roots()) {
+                // the sheet is a new window on top of App info: rows of the App-info page behind it are not sheet rows
+                if (root.windowId == opener.windowId) continue
                 forEachNode(root, limit = 1500) { n ->
                     val tx = n.text ?: return@forEachNode
                     if (!n.isVisibleToUser) return@forEachNode
-                    if (found == null && CacheSafety.isClearCacheTarget(tx, l)) found = cacheTarget(n, root, l)
-                    else if (Labels.norm(tx) in l.clearData && n.windowId != opener.windowId) onlyData = true
+                    rows += tx to n.isEnabled
+                    nodes += n to root
                 }
             }
-            when {
-                found != null -> found
-                onlyData -> {
-                    // The sheet / dialog offers only "Clear all data": this app has no cache. Never confirmed.
+            when (val d = CacheSafety.sheet(rows, l)) {
+                is CacheSafety.Sheet.Pick -> {
+                    val (n, root) = nodes[d.index]
+                    cacheTarget(n, root, l)
+                }
+                CacheSafety.Sheet.OnlyData -> {
+                    // The sheet / dialog offers only "Clear all data": this app has no cache. Never pressed.
                     if (allDataSeenAt == 0L) allDataSeenAt = SystemClock.uptimeMillis()
                     if (SystemClock.uptimeMillis() - allDataSeenAt > 900) NO_CACHE_MARK else null
                 }
-                else -> null
+                CacheSafety.Sheet.Wait -> null
             }
         }
         if (RunControl.cancelled) { backOut(l); return RunControl.CANCELLED }
@@ -1015,40 +1029,51 @@ class FrostAccessibilityService : AccessibilityService() {
      */
     private suspend fun confirmCache(l: CacheLabels, t: Timing, required: Boolean, retap: Find.Button?): String? {
         val wait = if (required) t.confirm + 1_500 else 1_200L
-        var verdict = CacheSafety.Dialog.UNKNOWN
+        var verdict = CacheSafety.DialogAction.WAIT
         var retapped = false
         var sawDialog = false
+        var abort = false
         val button = waitFor(wait, t.poll) {
             val d = findCacheDialog(l) ?: return@waitFor null
             sawDialog = true
-            verdict = d.first
-            when (d.first) {
-                CacheSafety.Dialog.SAFE -> d.second
-                CacheSafety.Dialog.UNSAFE -> {
-                    // Still the sheet (it lists "Clear all data" next to "Clear cache"): the row tap did not land.
-                    if (retap != null && !retapped && d.third) { retapped = true; runCatching { retap.node.performAction(AccessibilityNodeInfo.ACTION_CLICK) } }
-                    null
+            verdict = d.action
+            when (d.action) {
+                CacheSafety.DialogAction.CONFIRM -> d.positive
+                CacheSafety.DialogAction.CANCEL -> {
+                    if (retap != null && d.cacheRow) {
+                        // Still the HyperOS sheet (it lists "Clear all data" next to "Clear cache"): the row tap did not
+                        // land. Press the same exact "Clear cache" row once more, never anything else.
+                        if (!retapped) { retapped = true; runCatching { retap.node.performAction(AccessibilityNodeInfo.ACTION_CLICK) } }
+                        null
+                    } else { abort = true; true }
                 }
-                CacheSafety.Dialog.UNKNOWN -> null
+                CacheSafety.DialogAction.WAIT -> null
             }
         }
+        if (abort) { backOut(l); return CacheText.SAFETY_ABORT }
         if (RunControl.cancelled) { if (sawDialog) backOut(l); return RunControl.CANCELLED }
-        if (button == null) {
+        if (button == null || button !is Find.Button) {
             if (!sawDialog) return if (required) CacheText.DIALOG_UNKNOWN.also { backOut(l) } else null
             backOut(l)
-            return if (verdict == CacheSafety.Dialog.UNSAFE) CacheText.SAFETY_ABORT else CacheText.DIALOG_UNKNOWN
+            return if (verdict == CacheSafety.DialogAction.CANCEL) CacheText.SAFETY_ABORT else CacheText.DIALOG_UNKNOWN
         }
+        // last look right before the press: the dialog must still be the same safe cache dialog
+        val again = findCacheDialog(l)
+        if (again == null || again.action != CacheSafety.DialogAction.CONFIRM) { backOut(l); return CacheText.SAFETY_ABORT }
         if (!press(button)) { backOut(l); return RunControl.CLICK_REFUSED }
         // the dialog closes (or the button greys); a few hundred ms is enough before the size check
         waitFor(1_500, t.poll) { if (findCacheDialog(l) == null) true else null }
         return null
     }
 
+    private class CacheDialog(val action: CacheSafety.DialogAction, val positive: Find.Button?, val cacheRow: Boolean)
+
     /**
      * A dialog-like window on screen: the window holding android:id/button1 or a dialog title / action sheet.
-     * Returns (verdict from its texts, its positive button when safe to press, whether it still shows a cache row).
+     * Returns the decision from its texts and buttons ([CacheSafety.dialogAction]), its positive button when it may be
+     * pressed, and whether it still shows a clear-cache row (the HyperOS sheet).
      */
-    private fun findCacheDialog(l: CacheLabels): Triple<CacheSafety.Dialog, Find.Button?, Boolean>? {
+    private fun findCacheDialog(l: CacheLabels): CacheDialog? {
         for (root in roots()) {
             var positive: AccessibilityNodeInfo? = null
             var isDialog = false
@@ -1060,19 +1085,22 @@ class FrostAccessibilityService : AccessibilityService() {
                 if (id == "android:id/button1") { positive = n; isDialog = true }
                 if (DIALOG_IDS.any { id.endsWith(it) }) isDialog = true
                 val tx = n.text ?: return@forEachNode
-                if (id == "android:id/button1" || id == "android:id/button2" || id == "android:id/button3") return@forEachNode
-                if (n.className?.toString()?.endsWith("Button") == true) { buttons += n; return@forEachNode }
+                if (id == "android:id/button1" || id == "android:id/button2" || id == "android:id/button3" ||
+                    n.className?.toString()?.endsWith("Button") == true) { buttons += n; return@forEachNode }
                 if (CacheSafety.isClearCacheTarget(tx, l)) cacheRow = true
                 texts += tx
             }
             if (!isDialog) continue
-            // a data-worded button in the same dialog ("Clear all data", "Delete") makes it unsafe whatever the title says
-            if (buttons.any { CacheSafety.isDataDanger(it.text, l) }) return Triple(CacheSafety.Dialog.UNSAFE, null, cacheRow)
-            val verdict = CacheSafety.dialog(texts, l)
-            if (verdict != CacheSafety.Dialog.SAFE) return Triple(verdict, null, cacheRow)
-            val pos = positive?.takeIf { it.isEnabled && !CacheSafety.isDataDanger(it.text, l) && !(it.text?.let { t -> Labels.norm(t) in l.cancel || Labels.norm(t) in Labels.CANCEL } ?: false) }
+            // Cancel / negative buttons are not judged (they say "Cancel"); every other button is.
+            val judged = buttons.filter { b ->
+                val id = b.viewIdResourceName.orEmpty()
+                id != "android:id/button2" && b.text?.let { Labels.norm(it) in l.cancel || Labels.norm(it) in Labels.CANCEL } != true
+            }.mapNotNull { it.text }
+            val action = CacheSafety.dialogAction(texts, judged, l)
+            if (action != CacheSafety.DialogAction.CONFIRM) return CacheDialog(action, null, cacheRow)
+            val pos = positive?.takeIf { it.isEnabled && (it.text == null || CacheSafety.isConfirmButton(it.text, l)) }
                 ?: buttons.firstOrNull { it.isEnabled && CacheSafety.isConfirmButton(it.text, l) }
-            return Triple(verdict, pos?.let { Find.Button(it, it.windowId, Rect().also(it::getBoundsInScreen)) }, cacheRow)
+            return CacheDialog(action, pos?.let { Find.Button(it, it.windowId, Rect().also(it::getBoundsInScreen)) }, cacheRow)
         }
         return null
     }

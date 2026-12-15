@@ -194,6 +194,7 @@ fun FrostRoot(ui: FrostUi, openRequest: String?, onOpenConsumed: () -> Unit) {
             ProgressCard(Modifier.align(Alignment.BottomCenter))
             BannerHost(Modifier.align(Alignment.TopCenter))
             ui.boostConfirm?.let { plan -> BoostConfirmDialog(plan, onStart = { ui.startBoost(plan) }, onDismiss = { ui.boostConfirm = null }) }
+            ui.cacheTrial?.let { r -> com.milad.frostpro.ui.cache.CacheTrialDialog(r, onContinue = { ui.continueCacheTrial(r) }, onStop = { ui.stopCacheTrial() }) }
             ui.cacheConfirm?.let { pkgs -> com.milad.frostpro.ui.cache.CacheConfirmDialog(pkgs, onStart = { ui.startCleanCache(pkgs) }, onDismiss = { ui.cacheConfirm = null }) }
             LaunchedEffect(Unit) { ui.listenForResults() }
             ui.detail?.let { pkg -> AppDetailSheet(pkg, onDismiss = { ui.detail = null }) }

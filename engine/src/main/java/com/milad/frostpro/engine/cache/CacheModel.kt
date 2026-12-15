@@ -56,6 +56,13 @@ data class CacheReport(
     val durationMs: Long = 0,
     /** FrostPro's own cache, cleared on every run. */
     val selfFreedBytes: Long = 0,
+    /**
+     * First Accessibility clean (test run): only the first app was cleaned; these apps wait for the user's OK after
+     * he checked the result. Empty = no test run.
+     */
+    val trialRemaining: List<String> = emptyList(),
+    /** This run was the one-app test run. */
+    val trial: Boolean = false,
 ) {
     val cleaned get() = results.filterIsInstance<CacheResult.Cleaned>()
     val failed get() = results.filterIsInstance<CacheResult.Failed>()
@@ -86,4 +93,8 @@ object CacheText {
     const val CANCELLED = "cancelled"
     const val PRIVILEGED_FAILED = "Android refused to clear the cache"
     const val NOT_INSTALLED = "not installed"
+    const val SAFETY_STOP = "not started: the run stopped after two safety stops"
+    /** First Accessibility clean: only one app is cleaned, the rest waits for the user's OK. */
+    const val TRIAL_WAIT = "waiting: first run tests one app"
+    const val TRIAL_NOTE = "test run: one app"
 }

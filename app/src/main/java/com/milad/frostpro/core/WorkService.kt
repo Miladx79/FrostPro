@@ -284,6 +284,8 @@ class WorkService : Service() {
             when {
                 report == null -> if (!inApp) toastMain(context.getString(R.string.work_timed_out))
                 inApp -> {}
+                // the one-app test run always tells the user, whatever started it: the rest waits for his OK in the app
+                report.trial -> Notifications.text(context, title, context.getString(R.string.cache_trial_notif))
                 else -> {
                     if (app.data.settings.notifyResults.value || source == Source.NOTIFICATION) Notifications.text(context, title, CacheTexts.summary(context, report))
                     if (source != Source.SCHEDULE && source != Source.API) toastMain("$title — ${CacheTexts.summary(context, report)}")

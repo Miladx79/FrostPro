@@ -751,4 +751,29 @@
         <item quantity="one">کش %1$d برنامه پاک شود؟</item>
         <item quantity="other">کش %1$d برنامه پاک شود؟</item>
     </plurals>
+    <string name="reason_cache_safety_stop">شروع نشد: اجرا پس از دو توقف ایمنی متوقف شد</string>
+    <string name="reason_cache_trial_wait">در انتظار: اجرای اول فقط یک برنامه را آزمایش می‌کند</string>
+    <string name="reason_cache_trial_note">اجرای آزمایشی (یک برنامه)</string>
+    <string name="cache_trial_title">اجرای آزمایشی: یک برنامه را بررسی کنید</string>
+    <string name="cache_trial_text">این اولین پاک‌سازی با دسترس‌پذیری روی این گوشی است، پس فراست‌پرو فقط کش %1$s را پاک کرد. اطلاعات برنامه‌اش را باز کنید و ببینید فقط کش رفته است: داده‌های برنامه سر جایش است و هنوز وارد حساب هستید.</string>
+    <string name="cache_trial_result">نتیجه: %1$s</string>
+    <string name="cache_trial_failed">آزمایش کش را پاک نکرد (%1$s). هیچ دکمهٔ دیگری زده نشد. پاک‌سازی بعدی دوباره یک برنامه را آزمایش می‌کند.</string>
+    <string name="cache_trial_left">در انتظار: %1$s</string>
+    <string name="cache_trial_continue">درست است، ادامه</string>
+    <string name="cache_trial_done">درست است</string>
+    <string name="cache_trial_stop">توقف</string>
+    <string name="cache_trial_notice">اجرای آزمایشی تمام شد. پیش از پاک شدن کش بقیهٔ برنامه‌ها نتیجه را بررسی کنید.</string>
+    <string name="cache_trial_review">بررسی</string>
+    <string name="cache_trial_notif">اجرای آزمایشی: کش یک برنامه پاک شد. فراست‌پرو را باز کنید، بررسی کنید و ادامه دهید.</string>
+    <string name="cache_list_title">فهرست کش</string>
+    <string name="cache_list_empty">هنوز فهرست کش ندارید. دکمهٔ پاک‌سازی، کاشی و زمان‌بندی‌ها انتخاب خودکار را به کار می‌برند (برنامه‌های بالاتر از حداقل حجم). یک فهرست بسازید تا فقط برنامه‌های انتخابی شما پاک شوند.</string>
+    <string name="cache_list_hint">دکمهٔ پاک‌سازی، کاشی و زمان‌بندی‌ها فقط کش همین برنامه‌ها را پاک می‌کنند.</string>
+    <string name="cache_list_make">ساخت فهرست</string>
+    <string name="cache_list_edit">ویرایش فهرست</string>
+    <string name="cache_list_add">افزودن به فهرست کش</string>
+    <string name="cache_list_remove">حذف از فهرست کش</string>
+    <string name="cache_in_list">در فهرست</string>
+    <string name="cache_list_rules_note">این دو قاعده فقط وقتی فهرست کش خالی است به کار می‌روند.</string>
+    <string name="help_cache_safety_title">پاک‌سازی کش: سازوکارهای ایمنی</string>
+    <string name="help_cache_safety">با دسترس‌پذیری، فراست‌پرو فقط دکمه یا ردیفی را می‌زند که متنش دقیقاً «پاک کردن حافظهٔ پنهان» (به زبان گوشی شما) باشد. هر پنجره‌ای که از داده، فضای ذخیره‌سازی یا «همه» حرف بزند لغو می‌شود و آن برنامه کنار گذاشته می‌شود. در HyperOS اگر منوی «پاک کردن داده‌ها» ردیف جداگانهٔ «پاک کردن حافظهٔ پنهان» نداشته باشد، فراست‌پرو بدون زدن هیچ دکمه‌ای برمی‌گردد. پس از دو توقف ایمنی، اجرا تمام می‌شود. اولین پاک‌سازی با دسترس‌پذیری فقط یک برنامه را انجام می‌دهد و پیش از بقیه نتیجه را به شما نشان می‌دهد.</string>
 </resources>
