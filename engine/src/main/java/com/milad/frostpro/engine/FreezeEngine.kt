@@ -107,10 +107,12 @@ class FreezeEngine private constructor(private val context: Context) {
         source: Source = Source.USER,
         respectExceptions: Boolean = false,
         verb: Progress.Verb = Progress.Verb.FREEZE,
+        /** 1.3.0: false for "Close the app on screen" (the user asked for exactly that app). */
+        skipForeground: Boolean = true,
     ): Report = mutex.withLock {
         RunControl.reset()
         RunControl.verb = verb
-        withContext(Dispatchers.Default) { doFreeze(pkgs.distinct(), level, source, respectExceptions, verb) }
+        withContext(Dispatchers.Default) { doFreeze(pkgs.distinct(), level, source, respectExceptions, verb, skipForeground) }
     }
 
     /**
@@ -132,7 +134,7 @@ class FreezeEngine private constructor(private val context: Context) {
     /** Stops the running batch after the current app (cover / notification / in-app Cancel). */
     fun cancel() { if (busy) RunControl.cancel() }
 
-    private suspend fun doFreeze(pkgs: List<String>, level: Level?, source: Source, respectExceptions: Boolean, verb: Progress.Verb): Report {
+    private suspend fun doFreeze(pkgs: List<String>, level: Level?, source: Source, respectExceptions: Boolean, verb: Progress.Verb, skipForeground: Boolean = true): Report {
         val t0 = System.currentTimeMillis()
         val before = availMem()
         val results = ArrayList<OpResult>()
@@ -157,7 +159,7 @@ class FreezeEngine private constructor(private val context: Context) {
                     history += HistoryEntry(System.currentTimeMillis(), "info", pkg, inspector.label(pkg), BackendId.ACCESSIBILITY.key, Method.FORCE_STOP.key, true, RunControl.SKIPPED_IDLE)
                 }
                 respectExceptions && pkg in exceptions -> results += OpResult.Skipped(pkg, SkipReason.EXCEPTION)
-                source != Source.USER && pkg == foreground && foreground != context.packageName -> results += OpResult.Skipped(pkg, SkipReason.FOREGROUND)
+                skipForeground && source != Source.USER && pkg == foreground && foreground != context.packageName -> results += OpResult.Skipped(pkg, SkipReason.FOREGROUND)
                 else -> {
                     val why = guard.check(pkg, lv, protectDefaults)
                     // A deep level on a "force-stop only" app degrades instead of being refused.
@@ -215,7 +217,7 @@ class FreezeEngine private constructor(private val context: Context) {
                             lastError[pkg] = err ?: "not verified"
                             lastBackend[pkg] = b.id.key
                             lastMethod[pkg] = method.key
-                            if (err == AccessibilityBackend.SCREEN_LOCKED) PendingQueue.add(context, pkg)
+                            if (err == AccessibilityBackend.SCREEN_LOCKED || err == CallGuard.IN_CALL) PendingQueue.add(context, pkg)
                         }
                     }
                     pending = pending - ok.toSet()
@@ -225,9 +227,10 @@ class FreezeEngine private constructor(private val context: Context) {
                 val err = lastError[pkg] ?: if (RunControl.cancelled) RunControl.CANCELLED else RunControl.NO_BACKEND
                 val at = RunControl.stampOf(pkg) ?: System.currentTimeMillis()
                 if (err == RunControl.CANCELLED) { results += OpResult.Skipped(pkg, SkipReason.CANCELLED); continue }
-                if (err == AccessibilityBackend.SCREEN_LOCKED) {
+                if (err == AccessibilityBackend.SCREEN_LOCKED || err == CallGuard.IN_CALL) {
                     results += OpResult.Skipped(pkg, SkipReason.QUEUED)
-                    history += HistoryEntry(at, "info", pkg, inspector.label(pkg), BackendId.ACCESSIBILITY.key, Method.FORCE_STOP.key, true, "queued until unlock")
+                    history += HistoryEntry(at, "info", pkg, inspector.label(pkg), BackendId.ACCESSIBILITY.key, Method.FORCE_STOP.key, true,
+                        if (err == CallGuard.IN_CALL) CallGuard.IN_CALL else "queued until unlock")
                     continue
                 }
                 results += if (lastError.isEmpty() && capsCache.values.all { it.isEmpty() }) OpResult.Skipped(pkg, SkipReason.NO_BACKEND) else OpResult.Failed(pkg, err)
@@ -237,6 +240,13 @@ class FreezeEngine private constructor(private val context: Context) {
         }
         // records: force-stops are kept too (as non-persistent) so the "recently stopped" list can show them
         data.frozen.putAll(records)
+        // 1.3.0: watch force-stopped apps whose stopped flag is really set: do they come back on their own?
+        runCatching {
+            val watch = results.filterIsInstance<OpResult.Done>()
+                .filter { (it.method == Method.FORCE_STOP || it.method == Method.RESTRICT) && inspector.isStopped(it.pkg) }
+                .map { it.pkg }
+            RestartWatch.stopped(context, watch)
+        }
         data.history.add(history.sortedBy { it.time })
         _progress.value = null
         val after = if (results.any { it is OpResult.Done }) { delay(900); availMem() } else before
@@ -486,6 +496,8 @@ class FreezeEngine private constructor(private val context: Context) {
 
     /** Runs accessibility work that was queued while the screen was locked. */
     suspend fun runPending(): Report? {
+        // 1.3.0: still in a call → keep waiting
+        if (CallGuard.inCall(context) || PendingQueue.size(context) == 0) return null
         val pkgs = PendingQueue.take(context)
         if (pkgs.isEmpty()) return null
         return freeze(pkgs, Level.FORCE_STOP, Source.AUTO, respectExceptions = true)

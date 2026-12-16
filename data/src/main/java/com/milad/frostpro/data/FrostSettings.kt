@@ -101,6 +101,14 @@ class FrostSettings(context: Context) {
     /** Keep a small ongoing notification with Freeze-all / Boost actions (also keeps automation alive). */
     val persistentNotification = bool("persistentNotification", false)
     val notifyResults = bool("notifyResults", true)
+    /** 1.3.0: lock the phone after a Freeze list / Boost run started from a tile, shortcut, widget or notification. */
+    val lockAfterRuns = bool("lockAfterRuns", false)
+    /** 1.3.0: switch FrostPro's accessibility service back on (needs WRITE_SECURE_SETTINGS, granted once). */
+    val a11yAutoHeal = bool("a11yAutoHeal", true)
+    /** 1.3.0: the service has been connected at least once on this phone (self-heal only restores what the user set up). */
+    val a11yEverOn = bool("a11yEverOn", false)
+    /** 1.3.0: "not opened in N days" for the Rarely-used suggestions. */
+    val suggestDays = int("suggestDays", 7)
 
     // ---- lists ------------------------------------------------------------------------------------------------
     /** The auto-freeze list ("Frost list"): what automation and "Freeze list" act on. */
@@ -159,7 +167,7 @@ class FrostSettings(context: Context) {
     fun markHint(id: String) { hintsSeen.value = hintsSeen.value + id }
 
     /** Keys that are device-specific or transient and never go into a backup. */
-    private val notBackedUp = setOf("cachePending", "cacheA11yTrialOk", "cacheLastCleaned", "cacheLastFreed", "cacheTotalFreed", "lastUpdateCheck", "skippedUpdate", "lastSeenVersion", "onboardingDone", "a11yDisclosureAccepted", "rootEnabled")
+    private val notBackedUp = setOf("cachePending", "cacheA11yTrialOk", "cacheLastCleaned", "cacheLastFreed", "cacheTotalFreed", "lastUpdateCheck", "skippedUpdate", "lastSeenVersion", "onboardingDone", "a11yDisclosureAccepted", "rootEnabled", "a11yEverOn")
 
     fun exportJson(): JSONObject {
         val o = JSONObject()

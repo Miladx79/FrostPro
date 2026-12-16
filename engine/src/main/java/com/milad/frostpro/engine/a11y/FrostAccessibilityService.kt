@@ -116,6 +116,14 @@ class FrostAccessibilityService : AccessibilityService() {
         /** On in Settings but not bound (killed by the ROM / crashed): the user has to switch it off and on. */
         fun isEnabledButNotRunning(context: Context): Boolean = instance == null && isEnabled(context)
 
+        /** 1.3.0: the last apps that came to the front, newest first (no System UI / keyboard). */
+        private val recent = java.util.concurrent.CopyOnWriteArrayList<String>()
+        fun recentForeground(): List<String> = recent.toList()
+        internal fun pushRecent(pkg: String) {
+            recent.remove(pkg); recent.add(0, pkg)
+            while (recent.size > 8) recent.removeAt(recent.size - 1)
+        }
+
         /** Is the service switched on in Android's settings (it may still be connecting)? */
         fun isEnabled(context: Context): Boolean {
             val list = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
@@ -141,6 +149,11 @@ class FrostAccessibilityService : AccessibilityService() {
         instance = this
         _connected.value = true
         imePackage = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
+        // 1.3.0: the user has set Accessibility up at least once, so self-heal may switch it back on later.
+        runCatching {
+            val st = com.milad.frostpro.data.FrostData.get(this).settings
+            if (!st.a11yEverOn.value) st.a11yEverOn.value = true
+        }
         // Warm the label cache off the main thread (reads the Settings app's resources in every enabled language).
         Thread({ runCatching { LabelSource.get(this) } }, "frost-labels").apply { isDaemon = true }.start()
     }
@@ -166,9 +179,24 @@ class FrostAccessibilityService : AccessibilityService() {
         if (pkg == "com.android.systemui" || pkg == imePackage || pkg == "android") return
         if (_foreground.value != pkg) {
             _foreground.value = pkg
+            pushRecent(pkg)
+            com.milad.frostpro.engine.RestartWatch.opened(pkg)
             runCatching { IdleMemo.wake(this, pkg) }
             runCatching { onForegroundChanged?.invoke(pkg) }
         }
+    }
+
+    /** 1.3.0 "Freeze & lock": the same as the power button (fingerprint / face unlock keep working). API 28+. */
+    fun lockScreen(): Boolean =
+        android.os.Build.VERSION.SDK_INT >= 28 && runCatching { performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) }.getOrDefault(false)
+
+    /** 1.3.0 "Close the app on screen": close the shade and go Home first, so App info is not opened over the app. */
+    suspend fun leaveToHome() = withContext(worker) {
+        if (android.os.Build.VERSION.SDK_INT >= 31) runCatching { performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE) }
+        else runCatching { performGlobalAction(GLOBAL_ACTION_BACK) }
+        delay(250)
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        delay(650)
     }
 
     /** Feedback interruption (TalkBack-style). FrostPro gives no spoken feedback; some ROMs call this often, so no-op. */
@@ -785,6 +813,7 @@ class FrostAccessibilityService : AccessibilityService() {
                     r == RunControl.CANCELLED -> CacheResult.Skipped(pkg, CacheText.CANCELLED)
                     r != null -> CacheResult.Failed(pkg, r)
                     cacheNote[pkg] == CacheText.NOTHING -> CacheResult.Cleaned(pkg, 0, CacheText.NOTHING)
+                    cacheNote[pkg] == CacheText.GREYED -> CacheResult.Skipped(pkg, CacheText.GREYED)
                     else -> verifyCache(pkg, before, sizeOf)
                 }
                 if (r == CacheText.SAFETY_ABORT) safetyAborts++
@@ -827,15 +856,16 @@ class FrostAccessibilityService : AccessibilityService() {
         val identity: Boolean, val stale: Boolean, val busy: Boolean, val window: String?,
         val opener: Find.Button?, val direct: Find.Button?, val directDisabled: Boolean,
         val storage: Find.Button?, val manageSpaceOnly: Boolean, val texts: List<String>,
+        val openerDisabled: Boolean = false,
     ) {
-        val actionable get() = opener != null || direct != null || directDisabled || storage != null || manageSpaceOnly
+        val actionable get() = opener != null || direct != null || directDisabled || storage != null || manageSpaceOnly || openerDisabled
     }
 
     private fun cachePage(names: Set<String>, otherNames: Set<String>, pkg: String, l: CacheLabels): CachePage? {
         val rs = roots()
         if (rs.isEmpty()) return null
         var identity = false; var other = false; var busy = false
-        var opener: Find.Button? = null; var direct: Find.Button? = null; var directDisabled = false
+        var opener: Find.Button? = null; var openerDisabled = false; var direct: Find.Button? = null; var directDisabled = false
         var storage: Find.Button? = null; var manage = false
         val texts = ArrayList<String>()
         for (root in rs) {
@@ -849,8 +879,12 @@ class FrostAccessibilityService : AccessibilityService() {
                 if (!busy && text != null && text.length <= 30 && (text.contains("…") || text.contains("..."))) busy = true
                 if (text == null || !n.isVisibleToUser) return@forEachNode
                 when {
-                    opener == null && CacheSafety.isSheetOpener(text, winPkg, l) ->
-                        opener = cacheTarget(n, root, l, allowOpener = true)
+                    opener == null && !openerDisabled && CacheSafety.isSheetOpener(text, winPkg, l) -> {
+                        // 1.3.0: a greyed "Clear data" menu (HyperOS system apps) can never open: skip the app at once
+                        // instead of waiting for the sheet until the deadline (SD Maid SE PR #2308).
+                        val tgt = cacheTarget(n, root, l, allowOpener = true)
+                        if (!n.isEnabled || (tgt != null && !tgt.tapOnly && !tgt.node.isEnabled)) openerDisabled = true else opener = tgt
+                    }
                     direct == null && !directDisabled && CacheSafety.isClearCacheTarget(text, l) -> {
                         val tgt = cacheTarget(n, root, l)
                         if (tgt == null || !n.isEnabled || !tgt.node.isEnabled) directDisabled = true else direct = tgt
@@ -861,7 +895,7 @@ class FrostAccessibilityService : AccessibilityService() {
             }
         }
         return CachePage(identity, other && !identity, busy, rs.first().packageName?.toString(), opener, direct, directDisabled,
-            storage, manageSpaceOnly = manage && opener == null && direct == null && storage == null, texts)
+            storage, manageSpaceOnly = manage && opener == null && direct == null && storage == null, texts, openerDisabled)
     }
 
     /**
@@ -932,6 +966,8 @@ class FrostAccessibilityService : AccessibilityService() {
             p.direct != null -> { if (!press(p.direct)) RunControl.CLICK_REFUSED else optionalConfirm(l, t) }
             p.opener != null -> sheetFlow(p.opener, l, t)
             p.directDisabled || p.manageSpaceOnly -> { cacheNote[pkg] = CacheText.NOTHING; null }
+            // only a greyed "Clear data" menu and no other way in: nothing can be cleared here, skip at once
+            p.openerDisabled && p.storage == null -> { cacheNote[pkg] = CacheText.GREYED; null }
             p.storage != null -> storageFlow(pkg, p.storage, l, t)
             else -> CacheText.STORAGE_NOT_FOUND
         }

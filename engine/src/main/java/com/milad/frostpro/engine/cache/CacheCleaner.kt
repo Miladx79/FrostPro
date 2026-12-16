@@ -189,6 +189,8 @@ class CacheCleaner internal constructor(private val context: Context, private va
                 CacheResult.Failed(it, if (FrostAccessibilityService.isEnabled(context)) RunControl.A11Y_NOT_RUNNING else RunControl.A11Y_OFF)
             }
         if (!ScreenState.usable(context)) return order.map { CacheResult.Skipped(it, CacheText.SCREEN_OFF) }
+        // 1.3.0: never over a call screen
+        if (com.milad.frostpro.engine.CallGuard.inCall(context)) return order.map { CacheResult.Skipped(it, CacheText.IN_CALL) }
         // Never drive App info of the apps that host App info / the screen itself.
         val never = a11yNever()
         val (skip, run) = order.partition { it in never }

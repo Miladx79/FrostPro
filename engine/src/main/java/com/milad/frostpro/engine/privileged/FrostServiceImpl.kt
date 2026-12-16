@@ -178,7 +178,7 @@ class FrostServiceImpl() : IFrostService.Stub() {
         if (!COMPONENT.matches(flattenedComponent)) return false
         val current = sh("settings", "get", "secure", "enabled_accessibility_services").out.trim()
             .takeUnless { it == "null" || it.isBlank() }.orEmpty()
-        val list = current.split(':').filter { it.isNotBlank() }.toMutableList()
+        val list = current.split(':').map { it.trim() }.filter { it.isNotBlank() }.toMutableList()
         if (list.none { it.equals(flattenedComponent, true) }) list += flattenedComponent
         val ok = shOk("settings", "put", "secure", "enabled_accessibility_services", list.joinToString(":"))
         shOk("settings", "put", "secure", "accessibility_enabled", "1")
@@ -191,6 +191,11 @@ class FrostServiceImpl() : IFrostService.Stub() {
     }
 
     override fun screenOff(): Boolean = shOk("input", "keyevent", "223")
+
+    override fun grantSecureSettings(pkg: String): Boolean {
+        if (!valid(pkg)) return false
+        return shOk("pm", "grant", pkg, "android.permission.WRITE_SECURE_SETTINGS")
+    }
 
     override fun installExisting(pkg: String, userId: Int): Boolean {
         if (!valid(pkg)) return false
