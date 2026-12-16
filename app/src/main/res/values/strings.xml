@@ -806,7 +806,7 @@
     <string name="sc_close_long">Close the app you just left</string>
     <string name="sc_boost_open">Boost &amp; open %1$s</string>
     <string name="lock_after">Lock the phone when done</string>
-    <string name="lock_after_sub">After Freeze list or Boost from a tile, shortcut, widget or notification. Accessibility can\'t work behind the lock screen, so use this instead of the power button.</string>
+    <string name="lock_after_sub">For Freeze list / Boost from a tile, shortcut, widget or notification. Use it instead of the power button: Accessibility can\'t work on the lock screen.</string>
     <string name="lock_unavailable">Locking needs Android 9+ with Accessibility, or Shizuku</string>
     <string name="shortcuts_title">Shortcuts &amp; tiles</string>
     <string name="shortcuts_sub">Add one-tap actions to your home screen or Quick Settings</string>

@@ -285,12 +285,10 @@ open class ScreenshotTest {
     @Test fun setup_a11y_heal_dark() { a11ySetupSeed(); shot("setup_a11y_heal_dark", dark = true, route = Route.Setup(BackendId.ACCESSIBILITY)) }
     @Test fun settings_automation_light() = shot("settings_automation_light", MainTab.SETTINGS, settingsPage = "automation")
     @Test fun settings_automation_dark() = shot("settings_automation_dark", MainTab.SETTINGS, dark = true, settingsPage = "automation")
-    @Test fun home_conflict_light() {
-        val a = rule.activity
-        android.provider.Settings.Secure.putString(a.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-            "com.tafayor.killall/.service.AccService:" + com.milad.frostpro.engine.a11y.FrostAccessibilityService.component(a).flattenToString())
-        shot("home_conflict_light")
-    }
+    @Test fun heal_card_light() = content("heal_card_light") { com.milad.frostpro.ui.common.SelfHealCard() }
+    @Test fun heal_card_dark() = content("heal_card_dark", dark = true) { com.milad.frostpro.ui.common.SelfHealCard() }
+    @Test fun shortcuts_card_light() = content("shortcuts_card_light") { com.milad.frostpro.ui.common.ShortcutsCard() }
+    @Test fun shortcuts_card_dark() = content("shortcuts_card_dark", dark = true) { com.milad.frostpro.ui.common.ShortcutsCard() }
 
     @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
     private fun detailShot(name: String, dark: Boolean) {

@@ -85,6 +85,10 @@ import kotlinx.coroutines.withContext
 // ---------------------------------------------------------------------------------------------------------------
 
 private val Green = Color(0xFF00A383)
+
+/** Soft amber behind warnings (NoticeCard lays it at 55 % over the surface). */
+@Composable
+fun amberContainer(): Color = if (com.milad.frostpro.ui.theme.LocalFrostExtras.current.isDark) Color(0xFF4A3A12) else Color(0xFFFFE3A3)
 private val Amber = Color(0xFFF59E0B)
 
 /** Accessibility self-heal: status, the one-time grant (ADB command / Shizuku), the switch and "Repair now". */
@@ -404,7 +408,7 @@ fun ConflictsCard(preset: List<Conflicts.Found>? = null) {
             }
             return@SectionCard
         }
-        NoticeCard(R.drawable.ms_warning, stringResource(R.string.diag_conflicts_found), Amber.copy(alpha = 0.14f), amberInk())
+        NoticeCard(R.drawable.ms_warning, stringResource(R.string.diag_conflicts_found), amberContainer(), amberInk())
         Spacer(Modifier.height(8.dp))
         found.forEach { f ->
             ClickRow(f.label, f.pkg, R.drawable.ms_touch_app, tint = amberInk()) {
@@ -562,7 +566,7 @@ fun ConflictHomeNotice(modifier: Modifier = Modifier) {
     val found = remember(tick) { runCatching { Conflicts.find(ctx) }.getOrDefault(emptyList()) }
     if (found.isEmpty()) return
     NoticeCard(R.drawable.ms_compare_arrows, stringResource(R.string.conflict_home, found.joinToString(", ") { it.label }),
-        Amber.copy(alpha = 0.14f), amberInk(), modifier) {
+        amberContainer(), amberInk(), modifier) {
         TextButton(onClick = { ui.push(Route.Diagnostics) }) { Text(stringResource(R.string.details)) }
     }
 }

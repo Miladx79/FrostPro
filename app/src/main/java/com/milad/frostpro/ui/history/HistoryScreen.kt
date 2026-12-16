@@ -197,6 +197,8 @@ fun StatsScreen() {
                     StatBlock(com.milad.frostpro.ui.common.num(s.failures), stringResource(R.string.stat_failures), Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
                 }
             }
+            // 1.3.0: apps that came back on their own after FrostPro stopped them
+            com.milad.frostpro.ui.common.OffendersCard(StatsPreview.offenders)
             if (s.perBackend.isNotEmpty()) SectionCard(stringResource(R.string.stat_by_backend), icon = R.drawable.ms_speed) {
                 val max = s.perBackend.values.maxOrNull()?.coerceAtLeast(1) ?: 1
                 s.perBackend.entries.sortedByDescending { it.value }.forEach { (k, v) ->
@@ -215,8 +217,6 @@ fun StatsScreen() {
                     }
                 }
             }
-            // 1.3.0: apps that came back on their own after FrostPro stopped them
-            com.milad.frostpro.ui.common.OffendersCard(StatsPreview.offenders)
             if (s.freezes == 0 && s.boosts == 0) EmptyHint(R.drawable.ms_insights, stringResource(R.string.stats_empty))
         }
     }

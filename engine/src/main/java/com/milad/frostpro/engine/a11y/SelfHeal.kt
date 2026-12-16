@@ -97,7 +97,9 @@ object A11ySelfHeal {
     /** The user set Accessibility up and wants FrostPro to keep it on. */
     fun wanted(context: Context): Boolean {
         val s = FrostData.get(context).settings
-        return s.a11yAutoHeal.value && s.a11yDisclosureAccepted.value && s.a11yEverOn.value
+        // ever connected on this phone, or the user granted the permission on purpose (upgrades from 1.2.0 whose
+        // service HyperOS had already switched off)
+        return s.a11yAutoHeal.value && s.a11yDisclosureAccepted.value && (s.a11yEverOn.value || canWrite(context))
     }
 
     /** Grants WRITE_SECURE_SETTINGS to FrostPro through Shizuku (it stays granted after Shizuku stops). */

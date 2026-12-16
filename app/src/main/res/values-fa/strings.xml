@@ -806,7 +806,7 @@
     <string name="sc_close_long">بستن برنامه‌ای که همین الان از آن بیرون آمدید</string>
     <string name="sc_boost_open">بوست و باز کردن %1$s</string>
     <string name="lock_after">قفل گوشی پس از پایان</string>
-    <string name="lock_after_sub">پس از فریز فهرست یا بوست از کاشی، میان‌بر، ابزارک یا اعلان. دسترس‌پذیری پشت صفحهٔ قفل کار نمی‌کند؛ پس به جای دکمهٔ پاور از این استفاده کنید.</string>
+    <string name="lock_after_sub">برای فریز فهرست / بوست از کاشی، میان‌بر، ابزارک یا اعلان. به جای دکمهٔ پاور از این استفاده کنید: دسترس‌پذیری روی صفحهٔ قفل کار نمی‌کند.</string>
     <string name="lock_unavailable">قفل کردن به اندروید ۹ به بالا با دسترس‌پذیری، یا شیزوکو نیاز دارد</string>
     <string name="shortcuts_title">میان‌برها و کاشی‌ها</string>
     <string name="shortcuts_sub">کارهای یک‌لمسی را به صفحهٔ اصلی یا تنظیمات سریع اضافه کنید</string>

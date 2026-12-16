@@ -72,11 +72,11 @@ fun DiagnosticsScreen() {
             })
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            com.milad.frostpro.ui.common.ConflictsCard(DiagPreview.conflicts)
+            com.milad.frostpro.ui.common.ExitReasonsCard(DiagPreview.exits)
             SectionCard(stringResource(R.string.diag_device), icon = R.drawable.ms_developer_mode) {
                 SelectionContainer { Text(report, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr)) }
             }
-            com.milad.frostpro.ui.common.ConflictsCard(DiagPreview.conflicts)
-            com.milad.frostpro.ui.common.ExitReasonsCard(DiagPreview.exits)
             SectionCard(stringResource(R.string.diag_crashes), icon = R.drawable.ms_bug_report,
                 trailing = { if (crashes.isNotBlank()) TextButton(onClick = { CrashLog.clear(ctx); tick++ }) { Text(stringResource(R.string.clear)) } }) {
                 if (crashes.isBlank()) Text(stringResource(R.string.diag_no_crashes), color = MaterialTheme.colorScheme.onSurfaceVariant)
