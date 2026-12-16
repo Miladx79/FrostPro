@@ -1,0 +1,204 @@
+/*
+ * FrostPro — Copyright (C) 2026 Miladx79
+ * Portions adapted from SD Maid SE — Copyright (C) darken (d4rken-org) and contributors
+ * (https://github.com/d4rken-org/sdmaid-se), licensed under the GNU General Public License v3.0.
+ * GPL-3.0-or-later.
+ */
+package com.milad.frostpro.engine.a11y
+
+import com.milad.frostpro.engine.cache.CacheLabels
+import com.milad.frostpro.engine.cache.CacheSafety
+
+/**
+ * Reads the clear-cache screens (App info, the HyperOS "Clear data" sheet, the storage page, confirmation dialogs)
+ * from node trees and says what may be pressed. Pure: no Android calls, no clicks. [FrostAccessibilityService] does the
+ * waiting and pressing; the unit tests feed recorded AOSP / HyperOS window dumps (1.2.1, e2e work).
+ *
+ * The rules are [CacheSafety]'s (exact clear-cache labels only, data / storage / "all" wording refused, dialogs with
+ * such wording cancelled).
+ */
+object CacheScreens {
+
+    /** What to press: [node] itself, or a gesture tap on [box] when [tapOnly]. */
+    class Target(val node: UiNode, val box: Box, val tapOnly: Boolean = false)
+
+    /** What the app's page offers for the cache (one scan). */
+    class Page(
+        val identity: Boolean, val stale: Boolean, val busy: Boolean, val window: String?,
+        val opener: Target?, val direct: Target?, val directDisabled: Boolean,
+        val storage: Target?, val manageSpaceOnly: Boolean, val texts: List<String>,
+    ) {
+        val actionable get() = opener != null || direct != null || directDisabled || storage != null || manageSpaceOnly
+    }
+
+    fun page(windows: List<UiWindow>, names: Set<String>, otherNames: Set<String>, pkg: String, l: CacheLabels): Page? {
+        if (windows.isEmpty()) return null
+        var identity = false; var other = false; var busy = false
+        var opener: Target? = null; var direct: Target? = null; var directDisabled = false
+        var storage: Target? = null; var manage = false
+        val texts = ArrayList<String>()
+        for (w in windows) {
+            val root = w.root
+            w.root.walk { n ->
+                val text = n.text
+                if (text != null && texts.size < 8 && text.length in 1..28) texts += text.toString()
+                if (!identity && (text != null && Labels.isIdentity(text, names, pkg) ||
+                        n.desc?.let { Labels.isIdentity(it, names, pkg) } == true)) identity = true
+                if (!other && otherNames.isNotEmpty() && text != null && Labels.isIdentity(text, otherNames, "")) other = true
+                if (!busy && text != null && text.length <= 30 && (text.contains("…") || text.contains("..."))) busy = true
+                if (text == null || !n.visible) return@walk
+                when {
+                    opener == null && CacheSafety.isSheetOpener(text, w.pkg, l) ->
+                        opener = target(n, root, l, allowOpener = true)
+                    direct == null && !directDisabled && CacheSafety.isClearCacheTarget(text, l) -> {
+                        val tgt = target(n, root, l)
+                        if (tgt == null || !n.enabled || !tgt.node.enabled) directDisabled = true else direct = tgt
+                    }
+                    storage == null && CacheSafety.isStorageEntry(text, l) -> storage = target(n, root, l, navigation = true)
+                    Labels.norm(text) in l.manageSpace -> manage = true
+                }
+            }
+        }
+        return Page(identity, other && !identity, busy, windows.first().pkg, opener, direct, directDisabled,
+            storage, manageSpaceOnly = manage && opener == null && direct == null && storage == null, texts)
+    }
+
+    /**
+     * The node to press for a label: the label itself when clickable, else a clickable parent (≤ 3 up) whose whole
+     * subtree holds no data wording (a container that also holds "Clear storage" is never pressed), else a gesture
+     * tap on the label's own centre.
+     */
+    fun target(n: UiNode, root: UiNode, l: CacheLabels, allowOpener: Boolean = false, navigation: Boolean = false): Target? {
+        fun dangerIn(x: UiNode): Boolean {
+            var hit = false
+            x.walk(limit = 80) { c ->
+                if (c == n) return@walk
+                val tx = c.text ?: c.desc ?: return@walk
+                // navigation rows may say "… used in internal storage": only a real clear-data label counts there
+                if (if (navigation) Labels.norm(tx) in l.clearData else CacheSafety.isDataDanger(tx, l)) hit = true
+            }
+            return hit
+        }
+        if (!allowOpener && !navigation && CacheSafety.isDataDanger(n.text, l)) return null
+        if (n.clickable && !dangerIn(n)) return Target(n, n.box)
+        var p = n.parent; var depth = 0
+        while (p != null && depth < 3) {
+            if (p.clickable) return if (dangerIn(p)) tapOnly(n) else Target(p, p.box)
+            p = p.parent; depth++
+        }
+        return tapOnly(n)
+    }
+
+    private fun tapOnly(n: UiNode): Target? = n.box.let { if (it.isEmpty) null else Target(n, it, tapOnly = true) }
+
+    /** The HyperOS sheet, one scan: which row to press (only an exact clear-cache row), data-only, or not there yet. */
+    sealed interface SheetScan {
+        class Pick(val target: Target) : SheetScan
+        data object OnlyData : SheetScan
+        data object Wait : SheetScan
+    }
+
+    /**
+     * Rows of the sheet opened by the "Clear data" menu. The sheet is a new window on top of App info: rows of the
+     * App-info window itself ([openerWindowId]) are never sheet rows.
+     */
+    fun sheet(windows: List<UiWindow>, openerWindowId: Int, l: CacheLabels): SheetScan {
+        val rows = ArrayList<Pair<CharSequence, Boolean>>()
+        val nodes = ArrayList<Pair<UiNode, UiNode>>()
+        for (w in windows) {
+            if (w.root.windowId == openerWindowId) continue
+            w.root.walk(limit = 1500) { n ->
+                val tx = n.text ?: return@walk
+                if (!n.visible) return@walk
+                rows += tx to n.enabled
+                nodes += n to w.root
+            }
+        }
+        return when (val d = CacheSafety.sheet(rows, l)) {
+            is CacheSafety.Sheet.Pick -> {
+                val (n, root) = nodes[d.index]
+                target(n, root, l)?.let { SheetScan.Pick(it) } ?: SheetScan.Wait
+            }
+            CacheSafety.Sheet.OnlyData -> SheetScan.OnlyData
+            CacheSafety.Sheet.Wait -> SheetScan.Wait
+        }
+    }
+
+    /** The storage page's "Clear cache" button: found, greyed (no cache) or not on screen (yet). */
+    sealed interface StorageScan {
+        class Found(val target: Target) : StorageScan
+        data object Disabled : StorageScan
+        data object Missing : StorageScan
+    }
+
+    fun storageButton(windows: List<UiWindow>, l: CacheLabels): StorageScan {
+        var found: Target? = null
+        var disabled = false
+        for (w in windows) w.root.walk(limit = 1500) { n ->
+            val tx = n.text ?: return@walk
+            if (found != null || !n.visible || !CacheSafety.isClearCacheTarget(tx, l)) return@walk
+            val tgt = target(n, w.root, l)
+            if (tgt == null || !n.enabled || !tgt.node.enabled) disabled = true else found = tgt
+        }
+        return when {
+            found != null -> StorageScan.Found(found!!)
+            disabled -> StorageScan.Disabled
+            else -> StorageScan.Missing
+        }
+    }
+
+    /** A dialog / action sheet on screen and the decision for it. [positive] only when it may be pressed. */
+    class Dialog(val action: CacheSafety.DialogAction, val positive: Target?, val cacheRow: Boolean, val texts: List<String>)
+
+    /** Ids that mark a dialog / action sheet window (AOSP AlertDialog, MIUIX). A Settings page never has them. */
+    val DIALOG_IDS = listOf("android:id/alertTitle", "id/alertTitle", "id/action_sheet_root_view", "id/action_sheet_content")
+
+    /**
+     * The first dialog-like window (one holding android:id/button1, an alert title or a MIUIX action sheet). Its texts
+     * and non-cancel buttons decide ([CacheSafety.dialogAction]); the positive button is offered only for CONFIRM.
+     */
+    fun dialog(windows: List<UiWindow>, l: CacheLabels): Dialog? {
+        for (w in windows) {
+            var positive: UiNode? = null
+            var isDialog = false
+            var cacheRow = false
+            val texts = ArrayList<CharSequence>()
+            val buttons = ArrayList<UiNode>()
+            w.root.walk(limit = 600) { n ->
+                val id = n.viewId.orEmpty()
+                if (id == "android:id/button1") { positive = n; isDialog = true }
+                if (DIALOG_IDS.any { id.endsWith(it) }) isDialog = true
+                val tx = n.text ?: return@walk
+                if (id == "android:id/button1" || id == "android:id/button2" || id == "android:id/button3" ||
+                    n.className?.toString()?.endsWith("Button") == true) { buttons += n; return@walk }
+                if (CacheSafety.isClearCacheTarget(tx, l)) cacheRow = true
+                texts += tx
+            }
+            if (!isDialog) continue
+            // Cancel / negative buttons are not judged (they say "Cancel"); every other button is.
+            val judged = buttons.filter { b ->
+                val id = b.viewId.orEmpty()
+                id != "android:id/button2" && b.text?.let { Labels.norm(it) in l.cancel || Labels.norm(it) in Labels.CANCEL } != true
+            }.mapNotNull { it.text }
+            val action = CacheSafety.dialogAction(texts, judged, l)
+            val shown = texts.map { it.toString() } + buttons.mapNotNull { it.text?.toString() }
+            if (action != CacheSafety.DialogAction.CONFIRM) return Dialog(action, null, cacheRow, shown)
+            val pos = positive?.takeIf { it.enabled && (it.text == null || CacheSafety.isConfirmButton(it.text, l)) }
+                ?: buttons.firstOrNull { it.enabled && CacheSafety.isConfirmButton(it.text, l) }
+            return Dialog(action, pos?.let { Target(it, it.box) }, cacheRow, shown)
+        }
+        return null
+    }
+
+    /** The Cancel button of a sheet / dialog (pressed to leave without confirming), or null → BACK. */
+    fun cancelButton(windows: List<UiWindow>, l: CacheLabels): UiNode? {
+        var cancel: UiNode? = null
+        for (w in windows) w.root.walk(limit = 600) { n ->
+            if (cancel != null) return@walk
+            val id = n.viewId.orEmpty()
+            val tx = n.text
+            if (id == "android:id/button2" || (tx != null && (Labels.norm(tx) in l.cancel || Labels.norm(tx) in Labels.CANCEL) && n.clickable)) cancel = n
+        }
+        return cancel
+    }
+}

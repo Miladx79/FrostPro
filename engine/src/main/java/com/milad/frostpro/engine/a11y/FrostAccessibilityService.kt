@@ -822,80 +822,14 @@ class FrostAccessibilityService : AccessibilityService() {
         }
     }
 
-    /** What the app's page offers for the cache (one scan). */
-    private class CachePage(
-        val identity: Boolean, val stale: Boolean, val busy: Boolean, val window: String?,
-        val opener: Find.Button?, val direct: Find.Button?, val directDisabled: Boolean,
-        val storage: Find.Button?, val manageSpaceOnly: Boolean, val texts: List<String>,
-    ) {
-        val actionable get() = opener != null || direct != null || directDisabled || storage != null || manageSpaceOnly
-    }
+    /** Settings-like windows as [UiWindow]s for the pure screen readers ([CacheScreens]). */
+    private fun uiWindows(): List<UiWindow> = roots().map { UiWindow(A11yNode(it), it.packageName?.toString()) }
 
-    private fun cachePage(names: Set<String>, otherNames: Set<String>, pkg: String, l: CacheLabels): CachePage? {
-        val rs = roots()
-        if (rs.isEmpty()) return null
-        var identity = false; var other = false; var busy = false
-        var opener: Find.Button? = null; var direct: Find.Button? = null; var directDisabled = false
-        var storage: Find.Button? = null; var manage = false
-        val texts = ArrayList<String>()
-        for (root in rs) {
-            val winPkg = root.packageName?.toString()
-            forEachNode(root) { n ->
-                val text = n.text
-                if (text != null && texts.size < 8 && text.length in 1..28) texts += text.toString()
-                if (!identity && (text != null && Labels.isIdentity(text, names, pkg) ||
-                        n.contentDescription?.let { Labels.isIdentity(it, names, pkg) } == true)) identity = true
-                if (!other && otherNames.isNotEmpty() && text != null && Labels.isIdentity(text, otherNames, "")) other = true
-                if (!busy && text != null && text.length <= 30 && (text.contains("…") || text.contains("..."))) busy = true
-                if (text == null || !n.isVisibleToUser) return@forEachNode
-                when {
-                    opener == null && CacheSafety.isSheetOpener(text, winPkg, l) ->
-                        opener = cacheTarget(n, root, l, allowOpener = true)
-                    direct == null && !directDisabled && CacheSafety.isClearCacheTarget(text, l) -> {
-                        val tgt = cacheTarget(n, root, l)
-                        if (tgt == null || !n.isEnabled || !tgt.node.isEnabled) directDisabled = true else direct = tgt
-                    }
-                    storage == null && CacheSafety.isStorageEntry(text, l) -> storage = cacheTarget(n, root, l, navigation = true)
-                    Labels.norm(text) in l.manageSpace -> manage = true
-                }
-            }
-        }
-        return CachePage(identity, other && !identity, busy, rs.first().packageName?.toString(), opener, direct, directDisabled,
-            storage, manageSpaceOnly = manage && opener == null && direct == null && storage == null, texts)
-    }
+    private fun CacheScreens.Target.toFind(): Find.Button =
+        Find.Button((node as A11yNode).raw, node.windowId, box.toRect(), tapOnly)
 
-    /**
-     * The node to press for a label: the label itself when clickable, else a clickable parent (≤ 3 up) whose whole
-     * subtree holds no data wording (a container that also holds "Clear storage" is never pressed), else a gesture
-     * tap on the label's own centre.
-     */
-    private fun cacheTarget(n: AccessibilityNodeInfo, root: AccessibilityNodeInfo, l: CacheLabels, allowOpener: Boolean = false, navigation: Boolean = false): Find.Button? {
-        fun dangerIn(x: AccessibilityNodeInfo): Boolean {
-            var hit = false
-            forEachNode(x, limit = 80) { c ->
-                if (c == n) return@forEachNode
-                val tx = c.text ?: c.contentDescription ?: return@forEachNode
-                // navigation rows may say "… used in internal storage": only a real clear-data label counts there
-                if (if (navigation) Labels.norm(tx) in l.clearData else CacheSafety.isDataDanger(tx, l)) hit = true
-            }
-            return hit
-        }
-        if (!allowOpener && !navigation && CacheSafety.isDataDanger(n.text, l)) return null
-        if (clickable(n) && !dangerIn(n)) return Find.Button(n, n.windowId, Rect().also { n.getBoundsInScreen(it) })
-        var p = n.parent; var depth = 0
-        while (p != null && depth < 3) {
-            if (clickable(p)) {
-                return if (dangerIn(p)) tapOnly(n) else Find.Button(p, p.windowId, Rect().also { p.getBoundsInScreen(it) })
-            }
-            p = p.parent; depth++
-        }
-        return tapOnly(n)
-    }
-
-    private fun tapOnly(n: AccessibilityNodeInfo): Find.Button? {
-        val b = Rect().also { n.getBoundsInScreen(it) }
-        return if (b.isEmpty) null else Find.Button(n, n.windowId, b, tapOnly = true)
-    }
+    private fun cachePage(names: Set<String>, otherNames: Set<String>, pkg: String, l: CacheLabels): CacheScreens.Page? =
+        CacheScreens.page(uiWindows(), names, otherNames, pkg, l)
 
     /** One try for one app: open App info, find the cache action, press it, confirm only a cache dialog. */
     private suspend fun clearCacheOnce(pkg: String, names: Set<String>, otherNames: Set<String>, l: CacheLabels, t: Timing, attempt: Int): String? {
@@ -909,7 +843,7 @@ class FrostAccessibilityService : AccessibilityService() {
         if (appeared == null) return RunControl.LAUNCH_BLOCKED
         var seenUnnamed = 0
         var scrolls = 0
-        var last: CachePage? = null
+        var last: CacheScreens.Page? = null
         val page = waitFor(t.page + 1_500, t.poll) {
             val s = cachePage(names, otherNames, pkg, l) ?: return@waitFor null
             last = s
@@ -929,10 +863,10 @@ class FrostAccessibilityService : AccessibilityService() {
         val p = page ?: return CacheText.STORAGE_NOT_FOUND + " · " + describeCache(last)
         return when {
             // an exact "Clear cache" button on the page is always preferred over HyperOS's "Clear data" menu
-            p.direct != null -> { if (!press(p.direct)) RunControl.CLICK_REFUSED else optionalConfirm(l, t) }
-            p.opener != null -> sheetFlow(p.opener, l, t)
+            p.direct != null -> { if (!press(p.direct.toFind())) RunControl.CLICK_REFUSED else optionalConfirm(l, t) }
+            p.opener != null -> sheetFlow(p.opener.toFind(), l, t)
             p.directDisabled || p.manageSpaceOnly -> { cacheNote[pkg] = CacheText.NOTHING; null }
-            p.storage != null -> storageFlow(pkg, p.storage, l, t)
+            p.storage != null -> storageFlow(pkg, p.storage.toFind(), l, t)
             else -> CacheText.STORAGE_NOT_FOUND
         }
     }
@@ -946,29 +880,14 @@ class FrostAccessibilityService : AccessibilityService() {
         if (!press(opener)) return RunControl.CLICK_REFUSED
         var allDataSeenAt = 0L
         val option = waitFor(t.confirm + 1_500, t.poll) {
-            val rows = ArrayList<Pair<CharSequence, Boolean>>()
-            val nodes = ArrayList<Pair<AccessibilityNodeInfo, AccessibilityNodeInfo>>()
-            for (root in roots()) {
-                // the sheet is a new window on top of App info: rows of the App-info page behind it are not sheet rows
-                if (root.windowId == opener.windowId) continue
-                forEachNode(root, limit = 1500) { n ->
-                    val tx = n.text ?: return@forEachNode
-                    if (!n.isVisibleToUser) return@forEachNode
-                    rows += tx to n.isEnabled
-                    nodes += n to root
-                }
-            }
-            when (val d = CacheSafety.sheet(rows, l)) {
-                is CacheSafety.Sheet.Pick -> {
-                    val (n, root) = nodes[d.index]
-                    cacheTarget(n, root, l)
-                }
-                CacheSafety.Sheet.OnlyData -> {
+            when (val d = CacheScreens.sheet(uiWindows(), opener.windowId, l)) {
+                is CacheScreens.SheetScan.Pick -> d.target.toFind()
+                CacheScreens.SheetScan.OnlyData -> {
                     // The sheet / dialog offers only "Clear all data": this app has no cache. Never pressed.
                     if (allDataSeenAt == 0L) allDataSeenAt = SystemClock.uptimeMillis()
                     if (SystemClock.uptimeMillis() - allDataSeenAt > 900) NO_CACHE_MARK else null
                 }
-                CacheSafety.Sheet.Wait -> null
+                CacheScreens.SheetScan.Wait -> null
             }
         }
         if (RunControl.cancelled) { backOut(l); return RunControl.CANCELLED }
@@ -990,22 +909,14 @@ class FrostAccessibilityService : AccessibilityService() {
         val openedAt = SystemClock.uptimeMillis()
         var scrolls = 0
         val btn = waitFor(t.page, t.poll) {
-            var found: Find.Button? = null
-            var disabled = false
-            for (root in roots()) forEachNode(root, limit = 1500) { n ->
-                val tx = n.text ?: return@forEachNode
-                if (found != null || !n.isVisibleToUser || !CacheSafety.isClearCacheTarget(tx, l)) return@forEachNode
-                val tgt = cacheTarget(n, root, l)
-                if (tgt == null || !n.isEnabled || !tgt.node.isEnabled) disabled = true else found = tgt
-            }
-            when {
-                found != null -> found
-                disabled -> {
+            when (val b = CacheScreens.storageButton(uiWindows(), l)) {
+                is CacheScreens.StorageScan.Found -> b.target.toFind()
+                CacheScreens.StorageScan.Disabled -> {
                     // AOSP greys "Clear cache" when there is none (re-checked: the size is computed asynchronously).
                     if (disabledSince == 0L) disabledSince = SystemClock.uptimeMillis()
                     if (SystemClock.uptimeMillis() - disabledSince > 1_200) NO_CACHE_MARK else null
                 }
-                else -> {
+                CacheScreens.StorageScan.Missing -> {
                     // the button can sit below the fold (large fonts): scroll a little after a moment
                     if (scrolls < 2 && SystemClock.uptimeMillis() - openedAt > 1_200L * (scrolls + 1)) { if (scrollForward()) scrolls++ else scrolls = 2 }
                     null
@@ -1068,58 +979,18 @@ class FrostAccessibilityService : AccessibilityService() {
 
     private class CacheDialog(val action: CacheSafety.DialogAction, val positive: Find.Button?, val cacheRow: Boolean)
 
-    /**
-     * A dialog-like window on screen: the window holding android:id/button1 or a dialog title / action sheet.
-     * Returns the decision from its texts and buttons ([CacheSafety.dialogAction]), its positive button when it may be
-     * pressed, and whether it still shows a clear-cache row (the HyperOS sheet).
-     */
-    private fun findCacheDialog(l: CacheLabels): CacheDialog? {
-        for (root in roots()) {
-            var positive: AccessibilityNodeInfo? = null
-            var isDialog = false
-            var cacheRow = false
-            val texts = ArrayList<CharSequence>()
-            val buttons = ArrayList<AccessibilityNodeInfo>()
-            forEachNode(root, limit = 600) { n ->
-                val id = n.viewIdResourceName.orEmpty()
-                if (id == "android:id/button1") { positive = n; isDialog = true }
-                if (DIALOG_IDS.any { id.endsWith(it) }) isDialog = true
-                val tx = n.text ?: return@forEachNode
-                if (id == "android:id/button1" || id == "android:id/button2" || id == "android:id/button3" ||
-                    n.className?.toString()?.endsWith("Button") == true) { buttons += n; return@forEachNode }
-                if (CacheSafety.isClearCacheTarget(tx, l)) cacheRow = true
-                texts += tx
-            }
-            if (!isDialog) continue
-            // Cancel / negative buttons are not judged (they say "Cancel"); every other button is.
-            val judged = buttons.filter { b ->
-                val id = b.viewIdResourceName.orEmpty()
-                id != "android:id/button2" && b.text?.let { Labels.norm(it) in l.cancel || Labels.norm(it) in Labels.CANCEL } != true
-            }.mapNotNull { it.text }
-            val action = CacheSafety.dialogAction(texts, judged, l)
-            if (action != CacheSafety.DialogAction.CONFIRM) return CacheDialog(action, null, cacheRow)
-            val pos = positive?.takeIf { it.isEnabled && (it.text == null || CacheSafety.isConfirmButton(it.text, l)) }
-                ?: buttons.firstOrNull { it.isEnabled && CacheSafety.isConfirmButton(it.text, l) }
-            return CacheDialog(action, pos?.let { Find.Button(it, it.windowId, Rect().also(it::getBoundsInScreen)) }, cacheRow)
-        }
-        return null
-    }
+    /** The dialog on screen and the decision for it ([CacheScreens.dialog], unit-tested on AOSP / HyperOS dumps). */
+    private fun findCacheDialog(l: CacheLabels): CacheDialog? =
+        CacheScreens.dialog(uiWindows(), l)?.let { d -> CacheDialog(d.action, d.positive?.toFind(), d.cacheRow) }
 
     /** Leave a sheet / dialog without confirming: its Cancel button, else BACK. */
     private suspend fun backOut(l: CacheLabels) {
-        var cancel: AccessibilityNodeInfo? = null
-        for (root in roots()) forEachNode(root, limit = 600) { n ->
-            if (cancel != null) return@forEachNode
-            val id = n.viewIdResourceName.orEmpty()
-            val tx = n.text
-            if (id == "android:id/button2" || (tx != null && (Labels.norm(tx) in l.cancel || Labels.norm(tx) in Labels.CANCEL) && clickable(n))) cancel = n
-        }
-        val c = cancel
+        val c = (CacheScreens.cancelButton(uiWindows(), l) as? A11yNode)?.raw
         if (c == null || !runCatching { c.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)) performGlobalAction(GLOBAL_ACTION_BACK)
         delay(250)
     }
 
-    private fun describeCache(s: CachePage?): String {
+    private fun describeCache(s: CacheScreens.Page?): String {
         val win = s?.window ?: lastWindow.ifBlank { activePackage().orEmpty() }
         val parts = arrayListOf("screen ${win.ifBlank { "?" }}")
         if (s != null) {
@@ -1129,8 +1000,6 @@ class FrostAccessibilityService : AccessibilityService() {
         return parts.joinToString(" · ")
     }
 
-    /** Ids that mark a dialog / action sheet window (AOSP AlertDialog, MIUIX). A Settings page never has them. */
-    private val DIALOG_IDS = listOf("android:id/alertTitle", "id/alertTitle", "id/action_sheet_root_view", "id/action_sheet_content")
     @Suppress("DEPRECATION")
     private val NO_CACHE_MARK: Find.Button by lazy { Find.Button(AccessibilityNodeInfo.obtain(), -1, Rect(), tapOnly = true) }
 

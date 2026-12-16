@@ -56,6 +56,14 @@ data class Banner(val title: String, val message: String, val error: Boolean = f
 
 /** App-wide UI state and actions (one per activity). */
 class FrostUi(val app: FrostApp, val scope: CoroutineScope, private val context: Context, startTab: MainTab) {
+    init { current = java.lang.ref.WeakReference(this) }
+
+    companion object {
+        /** The UI state of the newest MainActivity (used by the emulator end-to-end tests to open every screen). */
+        @Volatile var current: java.lang.ref.WeakReference<FrostUi>? = null
+            private set
+    }
+
     val stack = mutableStateListOf<Route>()
     var tab by mutableStateOf(startTab)
     /** Package whose detail sheet is open. */
