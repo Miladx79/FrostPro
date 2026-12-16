@@ -57,7 +57,7 @@ class CacheE2ETest {
 
     private fun CacheResult.freed() = (this as? CacheResult.Cleaned)?.freedBytes ?: -1
 
-    @Test fun t01_firstAccessibilityCleanIsAOneAppTestRun() = runBlocking {
+    @Test fun t01_firstAccessibilityCleanIsAOneAppTestRun() = runBlocking<Unit> {
         s.cacheA11yTrialOk.value = false
         fill(CACHE, 12); fill(other, 4)
         assertEquals(CacheBackend.ACCESSIBILITY, engine.cache.backend())
@@ -75,7 +75,7 @@ class CacheE2ETest {
         E2E.screenshot("cache_after_trial")
     }
 
-    @Test fun t02_afterApprovalTheRestIsCleaned() = runBlocking {
+    @Test fun t02_afterApprovalTheRestIsCleaned() = runBlocking<Unit> {
         s.cacheA11yTrialOk.value = true
         fill(other, 4); fill(third, 3)
         val r = engine.cache.clean(listOf(other, third), Source.USER)
@@ -91,7 +91,7 @@ class CacheE2ETest {
         assertTrue("History rows for the clean: $rows", rows.size >= 2 && rows.all { it.ok && it.message.startsWith(CacheText.FREED) })
     }
 
-    @Test fun t03_cacheListLimitsTheAutomaticClean() = runBlocking {
+    @Test fun t03_cacheListLimitsTheAutomaticClean() = runBlocking<Unit> {
         s.cacheA11yTrialOk.value = true
         fill(CACHE, 6); fill(other, 5)
         s.cacheList.value = setOf(CACHE)
@@ -106,7 +106,7 @@ class CacheE2ETest {
         s.cacheList.value = emptySet()
     }
 
-    @Test fun t04_runningAppKeepsItsDataToo() = runBlocking {
+    @Test fun t04_runningAppKeepsItsDataToo() = runBlocking<Unit> {
         // the app is on screen in the background with its prefs loaded; clean, then reopen it and read the prefs again
         s.cacheA11yTrialOk.value = true
         launch(CACHE, "--ei cache_mb 5 --es svc bg"); home()

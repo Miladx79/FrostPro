@@ -197,7 +197,7 @@ class UiE2ETest {
         assertTrue(app.data.history.entries.value.any { it.pkg == pkg && it.kind == "boost" })
     }
 
-    @Test fun u05_logExportFile() = runBlocking {
+    @Test fun u05_logExportFile() = runBlocking<Unit> {
         val text = LogExport.build(ctx)
         val f = LogExport.writeShareFile(ctx, text)
         log("u05 ${f.absolutePath} ${f.length()} B")

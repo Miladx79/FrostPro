@@ -49,7 +49,7 @@ object E2E {
     val ua: UiAutomation get() = instr.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
     val device: UiDevice get() = UiDevice.getInstance(instr)
 
-    fun bulk(i: Int) = "$DUMMY.bulk%02d".format(i)
+    fun bulk(i: Int) = "$DUMMY.bulk%02d".format(java.util.Locale.ROOT, i)
 
     /** Runs a shell command as the shell user and returns stdout (stderr is merged by `2>&1` where it matters). */
     fun sh(cmd: String): String {
@@ -96,6 +96,11 @@ object E2E {
     fun enableAccessibility() {
         val comp = FrostAccessibilityService.component(ctx).flattenToString()
         if (FrostAccessibilityService.instance == null) {
+            // Toggle off → on: after `am instrument` force-stopped the app (or a crash), the same value already in the
+            // setting does not rebind the service.
+            sh("settings put secure enabled_accessibility_services null")
+            sh("settings put secure accessibility_enabled 0")
+            SystemClock.sleep(500)
             sh("settings put secure enabled_accessibility_services $comp")
             sh("settings put secure accessibility_enabled 1")
         }

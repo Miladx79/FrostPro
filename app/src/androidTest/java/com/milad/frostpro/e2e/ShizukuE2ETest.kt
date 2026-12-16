@@ -69,7 +69,7 @@ class ShizukuE2ETest {
         s.deepMethod.value = "disable"
     }
 
-    @Test fun t01_suspendAndUnfreeze() = runBlocking {
+    @Test fun t01_suspendAndUnfreeze() = runBlocking<Unit> {
         val pkg = bulk(20)
         launch(pkg); home()
         val r = engine.freeze(listOf(pkg), Level.SUSPEND, Source.USER)
@@ -83,7 +83,7 @@ class ShizukuE2ETest {
         assertFalse("still suspended", E2E.suspendedInDumpsys(pkg))
     }
 
-    @Test fun t02_disableAndUnfreeze() = runBlocking {
+    @Test fun t02_disableAndUnfreeze() = runBlocking<Unit> {
         val pkg = bulk(21)
         val r = engine.freeze(listOf(pkg), Level.DEEP, Source.USER)
         log("shizuku deep $r")
@@ -95,7 +95,7 @@ class ShizukuE2ETest {
         assertEquals("enabled", E2E.enabledState(pkg))
     }
 
-    @Test fun t03_clearCacheKeepsData() = runBlocking {
+    @Test fun t03_clearCacheKeepsData() = runBlocking<Unit> {
         launch(CACHE, "--ei cache_mb 7", finish = true); home()
         assertTrue(E2E.waitUntil(5_000) { cacheBytes(CACHE) > 6_000_000 })
         assertEquals(CacheBackend.SHIZUKU, engine.cache.backend())
@@ -108,7 +108,7 @@ class ShizukuE2ETest {
         assertSentinels(CACHE, "Shizuku clear cache")
     }
 
-    @Test fun t04_boostUsesTheExactRunningList() = runBlocking {
+    @Test fun t04_boostUsesTheExactRunningList() = runBlocking<Unit> {
         val pkgs = listOf(bulk(22), bulk(23))
         pkgs.forEach { launch(it, "--es svc bg"); home() }
         SystemClock.sleep(1000)

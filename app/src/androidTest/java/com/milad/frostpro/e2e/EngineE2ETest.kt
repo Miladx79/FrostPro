@@ -80,7 +80,7 @@ class EngineE2ETest {
         assertTrue(levels.first { it.id.key == "accessibility" }.ready)
     }
 
-    @Test fun t01_forceStopOneApp() = runBlocking {
+    @Test fun t01_forceStopOneApp() = runBlocking<Unit> {
         val pkg = bulk(1)
         launch(pkg, "--es svc bg"); home()
         assertFalse(stoppedFlag(pkg))
@@ -95,7 +95,7 @@ class EngineE2ETest {
         assertEquals("accessibility", h.backend)
     }
 
-    @Test fun t02_boostStopsRunningAppsAndLeavesBusyOnes() = runBlocking {
+    @Test fun t02_boostStopsRunningAppsAndLeavesBusyOnes() = runBlocking<Unit> {
         val a = bulk(2); val b = bulk(3)
         launch(a, "--es svc bg"); home()
         launch(b); home()
@@ -123,7 +123,7 @@ class EngineE2ETest {
         E2E.forceStopShell(SVC)
     }
 
-    @Test fun t03_freezeListForceStops() = runBlocking {
+    @Test fun t03_freezeListForceStops() = runBlocking<Unit> {
         val list = listOf(bulk(4), bulk(5))
         list.forEach { launch(it, "--es svc bg"); home() }
         s.frostList.value = list.toSet()
@@ -134,7 +134,7 @@ class EngineE2ETest {
         for (p in list) { assertTrue("$p: ${r.results.of(p)}", r.results.of(p) is OpResult.Done); assertStopped(p, "Freeze list") }
     }
 
-    @Test fun t04_idleAppsAreSkippedOrReportedNotRunning() = runBlocking {
+    @Test fun t04_idleAppsAreSkippedOrReportedNotRunning() = runBlocking<Unit> {
         // (a) already stopped → done without touching Settings, note "already stopped"
         val stopped = IDLE
         E2E.forceStopShell(stopped)
@@ -167,7 +167,7 @@ class EngineE2ETest {
         assertTrue(stoppedFlag(killed))
     }
 
-    @Test fun t05_vpnAppIsStoppedAndVpnGoesDown() = runBlocking {
+    @Test fun t05_vpnAppIsStoppedAndVpnGoesDown() = runBlocking<Unit> {
         sh("appops set $VPN ACTIVATE_VPN allow")
         launch(VPN, "--es svc vpn"); home()
         val up = E2E.waitUntil(10_000) { VpnFacts.vpnActive(ctx) }
@@ -181,7 +181,7 @@ class EngineE2ETest {
         assertTrue("VPN still up after force stop", E2E.waitUntil(5_000) { !VpnFacts.vpnActive(ctx) })
     }
 
-    @Test fun t06_cancelStopsTheBatch() = runBlocking {
+    @Test fun t06_cancelStopsTheBatch() = runBlocking<Unit> {
         val pkgs = (7..10).map { bulk(it) }
         pkgs.forEach { launch(it); home(); IdleMemo.wake(ctx, it) }
         val canceller = Thread { SystemClock.sleep(2_500); engine.cancel() }.apply { start() }
