@@ -287,6 +287,10 @@ open class ScreenshotTest {
     @Test fun settings_automation_dark() = shot("settings_automation_dark", MainTab.SETTINGS, dark = true, settingsPage = "automation")
     @Test fun heal_card_light() = content("heal_card_light") { com.milad.frostpro.ui.common.SelfHealCard() }
     @Test fun heal_card_dark() = content("heal_card_dark", dark = true) { com.milad.frostpro.ui.common.SelfHealCard() }
+    @Test fun heal_card_granted_dark() {
+        shadowOf(rule.activity.application).grantPermissions(com.milad.frostpro.engine.a11y.A11ySelfHeal.PERMISSION)
+        content("heal_card_granted_dark", dark = true) { com.milad.frostpro.ui.common.SelfHealCard() }
+    }
     @Test fun shortcuts_card_light() = content("shortcuts_card_light") { com.milad.frostpro.ui.common.ShortcutsCard() }
     @Test fun shortcuts_card_dark() = content("shortcuts_card_dark", dark = true) { com.milad.frostpro.ui.common.ShortcutsCard() }
 

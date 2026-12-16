@@ -133,9 +133,10 @@ fun SelfHealCard() {
                 runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://d4rken.github.io/web-adb/")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }) { Icon(painterResource(R.drawable.ms_open_in_new), null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.heal_web_adb)) }
         }
-        SwitchRow(stringResource(R.string.heal_switch), stringResource(R.string.heal_switch_sub), auto, { app.data.settings.a11yAutoHeal.value = it },
-            icon = R.drawable.ms_refresh, enabled = granted || ShizukuConnector.isReady)
+        // the switch and "Repair now" only mean something once the permission is there
         if (granted) {
+            SwitchRow(stringResource(R.string.heal_switch), stringResource(R.string.heal_switch_sub), auto, { app.data.settings.a11yAutoHeal.value = it },
+                icon = R.drawable.ms_refresh)
             FilledTonalButton(onClick = {
                 busy = true
                 scope.launch {
@@ -144,7 +145,7 @@ fun SelfHealCard() {
                 }
             }, enabled = !busy, shape = CircleShape) { Text(stringResource(R.string.heal_repair_now)) }
         }
-        last?.let { st ->
+        last?.takeIf { granted && it.outcome != A11ySelfHeal.Outcome.NOT_WANTED }?.let { st ->
             Spacer(Modifier.height(8.dp))
             Text(stringResource(R.string.heal_last, healOutcomeText(st.outcome) + " · " + localDate(st.at, withTime = true)),
                 style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
@@ -477,7 +478,7 @@ fun ShortcutsCard() {
         }, icon = R.drawable.ms_lock)
         if (canPin) {
             fun pinned(ok: Boolean) { if (!ok) Toast.makeText(ctx, R.string.failed, Toast.LENGTH_SHORT).show() }
-            ClickRow(stringResource(R.string.pin_freeze_lock), stringResource(R.string.sc_freeze_lock_long), R.drawable.ms_lock, tint = Color(0xFF2459D1)) {
+            ClickRow(stringResource(R.string.pin_freeze_lock), stringResource(R.string.sc_freeze_lock_long), R.drawable.ms_lock, tint = MaterialTheme.colorScheme.primary) {
                 pinned(Shortcuts.pinAction(ctx, "freeze_lock", R.string.tile_freeze_lock, R.string.sc_freeze_lock_long, R.drawable.sc_freeze_lock, Actions.FREEZE_LOCK))
             }
             ClickRow(stringResource(R.string.pin_boost_lock), stringResource(R.string.sc_boost_lock_long), R.drawable.ms_rocket_launch, tint = Amber) {
