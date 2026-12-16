@@ -181,9 +181,12 @@ class WorkService : Service() {
             val engine = app.engine
             // 1.3.0: "… & lock" = the same job, then the lock screen. The "lock when done" option does the same for
             // Freeze list / Boost started outside the app.
-            val lockAfter = action0 == FREEZE_LOCK || action0 == BOOST_LOCK ||
-                (app.data.settings.lockAfterRuns.value && (action0 == BOOST || action0 == FREEZE_LIST) &&
-                    source in setOf(Source.TILE, Source.SHORTCUT, Source.WIDGET, Source.NOTIFICATION))
+            val lockAfter = com.milad.frostpro.engine.LockPolicy.lockAfter(
+                explicit = action0 == FREEZE_LOCK || action0 == BOOST_LOCK,
+                option = app.data.settings.lockAfterRuns.value,
+                listOrBoost = action0 == BOOST || action0 == FREEZE_LIST,
+                source = source,
+            )
             val action = when (action0) { FREEZE_LOCK -> FREEZE_LIST; BOOST_LOCK -> BOOST; else -> action0 }
             if (action == CLOSE_CURRENT) { closeCurrent(source, arg); return }
             if (action == BOOST_OPEN) { boostOpen(source, arg); return }

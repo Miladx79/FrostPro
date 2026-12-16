@@ -63,6 +63,17 @@ class Features130Test {
         assertFalse(CallGuard.shouldRunQueued(queued, busy = false, screenUsable = true)) // nothing left
     }
 
+    @Test fun lockPolicy() {
+        assertTrue(LockPolicy.lockAfter(explicit = true, option = false, listOrBoost = true, source = Source.TILE))
+        assertTrue(LockPolicy.lockAfter(explicit = true, option = false, listOrBoost = true, source = Source.USER))
+        assertTrue(LockPolicy.lockAfter(explicit = false, option = true, listOrBoost = true, source = Source.SHORTCUT))
+        // inside the app or from a schedule: never locks on its own
+        assertFalse(LockPolicy.lockAfter(explicit = false, option = true, listOrBoost = true, source = Source.USER))
+        assertFalse(LockPolicy.lockAfter(explicit = false, option = true, listOrBoost = true, source = Source.SCHEDULE))
+        assertFalse(LockPolicy.lockAfter(explicit = false, option = true, listOrBoost = false, source = Source.TILE))
+        assertFalse(LockPolicy.lockAfter(explicit = false, option = false, listOrBoost = true, source = Source.TILE))
+    }
+
     // ---- close the app on screen --------------------------------------------------------------------------------
 
     @Test fun closeCurrentSkipsLauncherSystemUiAndSelf() {
@@ -71,6 +82,8 @@ class Features130Test {
         assertEquals("org.telegram.messenger", ForegroundPicker.pick(listOf("org.telegram.messenger", "com.miui.home"), ex))
         assertNull(ForegroundPicker.pick(listOf("com.miui.home", "com.milad.frostpro"), ex))
         assertNull(ForegroundPicker.pick(emptyList(), ex))
+        // HyperOS control center package is never "the app on screen"
+        assertEquals("com.whatsapp", ForegroundPicker.pick(listOf("miui.systemui.plugin", "com.whatsapp"), ex + "miui.systemui.plugin"))
     }
 
     // ---- rarely used --------------------------------------------------------------------------------------------

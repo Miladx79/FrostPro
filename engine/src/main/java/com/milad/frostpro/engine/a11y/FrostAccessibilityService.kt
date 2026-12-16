@@ -82,6 +82,9 @@ class FrostAccessibilityService : AccessibilityService() {
         val launchBlocked: StateFlow<Boolean> = _launchBlocked.asStateFlow()
         fun clearLaunchBlocked() { _launchBlocked.value = false }
 
+        /** 1.3.0: packages that draw the notification shade / control center over the app (never "the app on screen"). */
+        val SHADE_PACKAGES = setOf("miui.systemui.plugin", "com.miui.systemui", "com.oplus.systemui", "com.coloros.systemui")
+
         /** Apps that show (or host) the App-info page on various skins. */
         val SETTINGS_PACKAGES = setOf(
             "com.android.settings",
@@ -176,7 +179,8 @@ class FrostAccessibilityService : AccessibilityService() {
         }
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
-        if (pkg == "com.android.systemui" || pkg == imePackage || pkg == "android") return
+        // 1.3.0: HyperOS draws its Control Center / notification shade from "miui.systemui.plugin"
+        if (pkg == "com.android.systemui" || pkg == imePackage || pkg == "android" || pkg in SHADE_PACKAGES) return
         if (_foreground.value != pkg) {
             _foreground.value = pkg
             pushRecent(pkg)

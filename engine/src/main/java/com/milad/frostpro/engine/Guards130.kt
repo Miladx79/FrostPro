@@ -42,6 +42,20 @@ object CallGuard {
     }
 }
 
+/** 1.3.0: does a finished run lock the phone? Pure; unit-tested. */
+object LockPolicy {
+    /** Sources that are outside the app (the user is not looking at FrostPro). */
+    val OUTSIDE = setOf(Source.TILE, Source.SHORTCUT, Source.WIDGET, Source.NOTIFICATION)
+
+    /**
+     * @param explicit the job was "Freeze & lock" / "Boost & lock"
+     * @param option   the "Lock the phone when done" setting
+     * @param listOrBoost the job is Freeze list or Boost
+     */
+    fun lockAfter(explicit: Boolean, option: Boolean, listOrBoost: Boolean, source: Source): Boolean =
+        explicit || (option && listOrBoost && source in OUTSIDE)
+}
+
 /** 1.3.0 "Freeze & lock": locks the phone when a run is done (keeps fingerprint / face unlock, unlike lockNow). */
 object ScreenLock {
     /** Can FrostPro lock the screen on this phone right now? */
@@ -78,6 +92,7 @@ object ForegroundPicker {
     /** Launcher, keyboard, System UI, Settings and FrostPro itself are never closed. */
     fun exclusions(context: Context): Set<String> {
         val s = hashSetOf(context.packageName, "com.android.systemui", "android", "com.android.settings", "com.miui.securitycenter")
+        s += FrostAccessibilityService.SHADE_PACKAGES
         runCatching {
             val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
             context.packageManager.queryIntentActivities(home, 0).forEach { s += it.activityInfo.packageName }
