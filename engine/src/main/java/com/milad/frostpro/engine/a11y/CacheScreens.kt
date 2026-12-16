@@ -106,8 +106,10 @@ object CacheScreens {
         val rows = ArrayList<Pair<CharSequence, Boolean>>()
         val nodes = ArrayList<Pair<UiNode, UiNode>>()
         for (w in windows) {
-            if (w.root.windowId == openerWindowId) continue
-            w.root.walk(limit = 1500) { n ->
+            // App info's own window: only rows inside a dialog drawn into that window (HyperOS can draw the sheet
+            // there instead of in a window of its own), never the page's rows.
+            val scanRoots = if (w.root.windowId == openerWindowId) dialogContainers(w.root) else listOf(w.root)
+            for (r in scanRoots) r.walk(limit = 1500) { n ->
                 val tx = n.text ?: return@walk
                 if (!n.visible) return@walk
                 rows += tx to n.enabled
@@ -154,24 +156,46 @@ object CacheScreens {
     val DIALOG_IDS = listOf("android:id/alertTitle", "id/alertTitle", "id/action_sheet_root_view", "id/action_sheet_content")
 
     /**
+     * Ids of the panel that holds a whole dialog / action sheet (AOSP and MIUIX AlertDialog, HyperOS 3 action sheet).
+     * A dialog is judged only by what is inside its panel, so a dialog drawn into App info's own window is not mixed
+     * up with the page behind it (whose "Clear data" menu label would otherwise make every dialog look unsafe).
+     */
+    val DIALOG_CONTAINER_IDS = listOf("id/parentPanel", "id/dialog_root_view", "id/action_sheet_root_view")
+
+    /** The outermost dialog panels in [root] (empty when it shows no dialog). */
+    fun dialogContainers(root: UiNode): List<UiNode> {
+        val out = ArrayList<UiNode>()
+        val queue = ArrayDeque<UiNode>().apply { add(root) }
+        var n = 0
+        while (queue.isNotEmpty() && n < 2500) {
+            val node = queue.removeFirst(); n++
+            val id = node.viewId.orEmpty()
+            if (DIALOG_CONTAINER_IDS.any { id.endsWith(it) }) { out += node; continue }
+            for (i in 0 until node.childCount) node.child(i)?.let { queue.add(it) }
+        }
+        return out
+    }
+
+    /**
      * The first dialog-like window (one holding android:id/button1, an alert title or a MIUIX action sheet). Its texts
      * and non-cancel buttons decide ([CacheSafety.dialogAction]); the positive button is offered only for CONFIRM.
      */
     fun dialog(windows: List<UiWindow>, l: CacheLabels): Dialog? {
-        for (w in windows) {
+        for (w in windows) for (scope in dialogContainers(w.root).ifEmpty { listOf(w.root) }) {
             var positive: UiNode? = null
             var isDialog = false
             var cacheRow = false
             val texts = ArrayList<CharSequence>()
             val buttons = ArrayList<UiNode>()
-            w.root.walk(limit = 600) { n ->
+            scope.walk(limit = 600) { n ->
                 val id = n.viewId.orEmpty()
                 if (id == "android:id/button1") { positive = n; isDialog = true }
                 if (DIALOG_IDS.any { id.endsWith(it) }) isDialog = true
                 val tx = n.text ?: return@walk
+                // an exact "Clear cache" row (HyperOS 2 draws the sheet's rows as RadioButtons): the sheet itself
+                if (CacheSafety.isClearCacheTarget(tx, l)) cacheRow = true
                 if (id == "android:id/button1" || id == "android:id/button2" || id == "android:id/button3" ||
                     n.className?.toString()?.endsWith("Button") == true) { buttons += n; return@walk }
-                if (CacheSafety.isClearCacheTarget(tx, l)) cacheRow = true
                 texts += tx
             }
             if (!isDialog) continue

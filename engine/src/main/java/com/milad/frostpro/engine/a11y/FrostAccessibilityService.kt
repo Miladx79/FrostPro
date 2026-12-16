@@ -944,28 +944,49 @@ class FrostAccessibilityService : AccessibilityService() {
         var retapped = false
         var sawDialog = false
         var abort = false
-        val button = waitFor(wait, t.poll) {
-            val d = findCacheDialog(l) ?: return@waitFor null
-            sawDialog = true
-            verdict = d.action
-            when (d.action) {
-                CacheSafety.DialogAction.CONFIRM -> d.positive
-                CacheSafety.DialogAction.CANCEL -> {
-                    if (retap != null && d.cacheRow) {
-                        // Still the HyperOS sheet (it lists "Clear all data" next to "Clear cache"): the row tap did not
-                        // land. Press the same exact "Clear cache" row once more, never anything else.
-                        if (!retapped) { retapped = true; runCatching { retap.node.performAction(AccessibilityNodeInfo.ACTION_CLICK) } }
-                        null
-                    } else { abort = true; true }
+        var sheetSince = 0L
+        var retapNow = false
+        var button: Any? = null
+        var lastWasSheet = false
+        // Pass 1, and pass 2 after the one re-tap of the exact "Clear cache" row (1.2.1: the HyperOS 2 sheet — rows are
+        // RadioButtons — is still on screen for a moment after the row tap while it animates away; 1.2.0 took it for an
+        // unsafe dialog and aborted every app).
+        for (pass in 0..1) {
+            retapNow = false
+            button = waitFor(wait, t.poll) {
+                val d = findCacheDialog(l) ?: return@waitFor null
+                sawDialog = true
+                verdict = d.action
+                lastWasSheet = retap != null && d.cacheRow && d.action == CacheSafety.DialogAction.CANCEL
+                when (d.action) {
+                    CacheSafety.DialogAction.CONFIRM -> d.positive
+                    CacheSafety.DialogAction.CANCEL -> {
+                        if (retap != null && d.cacheRow) {
+                            // Still the sheet (it lists "Clear all data" next to "Clear cache"): nothing in it is pressed.
+                            // Give it time to close; if it stays, the row tap did not land: re-tap the same exact row once.
+                            val now = SystemClock.uptimeMillis()
+                            if (sheetSince == 0L) sheetSince = now
+                            if (!retapped && now - sheetSince > 900) { retapNow = true; true } else null
+                        } else { abort = true; true }
+                    }
+                    CacheSafety.DialogAction.WAIT -> null
                 }
-                CacheSafety.DialogAction.WAIT -> null
             }
+            if (retapNow && retap != null && !abort) {
+                retapped = true
+                sheetSince = 0L
+                if (!press(retap)) { backOut(l); return RunControl.CLICK_REFUSED }
+                continue
+            }
+            break
         }
         if (abort) { backOut(l); return CacheText.SAFETY_ABORT }
         if (RunControl.cancelled) { if (sawDialog) backOut(l); return RunControl.CANCELLED }
         if (button == null || button !is Find.Button) {
             if (!sawDialog) return if (required) CacheText.DIALOG_UNKNOWN.also { backOut(l) } else null
             backOut(l)
+            // the sheet never went away (the row tap did not land twice): nothing was confirmed, not a safety stop
+            if (lastWasSheet) return CacheText.OPTION_NOT_FOUND
             return if (verdict == CacheSafety.DialogAction.CANCEL) CacheText.SAFETY_ABORT else CacheText.DIALOG_UNKNOWN
         }
         // last look right before the press: the dialog must still be the same safe cache dialog

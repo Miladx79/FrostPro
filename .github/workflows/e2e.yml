@@ -39,11 +39,16 @@ jobs:
       - name: Build app, test APK and dummy apps
         run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :e2e-dummy:assembleDebug
       - name: Collect APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p apks/dummy
           cp app/build/outputs/apk/debug/app-debug.apk apks/
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apks/
           find e2e/dummy/build/outputs/apk -name '*.apk' -exec cp {} apks/dummy/ \;
+          # Shizuku (Apache-2.0, RikkaApps) for the privileged-path tests; optional
+          gh release download -R RikkaApps/Shizuku --pattern '*.apk' -D shz || true
+          f=$(ls shz/*.apk 2>/dev/null | head -1); [ -n "$f" ] && cp "$f" apks/shizuku.apk || echo "no Shizuku apk"
           ls -la apks apks/dummy | head -60
       - uses: actions/upload-artifact@v4
         with:
