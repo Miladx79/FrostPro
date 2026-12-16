@@ -294,8 +294,13 @@ private fun AppRow(
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(a.label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (a.frozen) c.onSurfaceVariant else c.onSurface)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(a.label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (a.frozen) c.onSurfaceVariant else c.onSurface, modifier = Modifier.weight(1f, fill = false))
+                // 1.3.0: gets push messages (freezing it stops its notifications)
+                Spacer(Modifier.width(4.dp))
+                com.milad.frostpro.ui.common.PushDot(a.pkg)
+            }
             LtrText(a.pkg)
             val pills = buildList<@Composable () -> Unit> {
                 if (a.frozen) add { val col = backendColor(backend); StatusPill(stringResource(methodTitle(method ?: inferMethod(a))), col.copy(alpha = 0.15f), col, icon = R.drawable.ms_ac_unit) }

@@ -56,6 +56,45 @@ class CacheTileService : ActionTile() {
     override val action = WorkService.CLEAN_CACHE
 }
 
+/** 1.3.0: Freeze list, then lock the phone (Accessibility can't work behind the lock screen). */
+class FreezeLockTileService : ActionTile() {
+    override val label = R.string.tile_freeze_lock
+    override val action = WorkService.FREEZE_LOCK
+}
+
+/** 1.3.0: Boost, then lock the phone. */
+class BoostLockTileService : ActionTile() {
+    override val label = R.string.tile_boost_lock
+    override val action = WorkService.BOOST_LOCK
+}
+
+/** 1.3.0: force-stop the app under the shade. The subtitle names it. */
+class CloseAppTileService : TileService() {
+    private fun target(): String? = com.milad.frostpro.engine.ForegroundPicker.pick(
+        com.milad.frostpro.engine.a11y.FrostAccessibilityService.recentForeground(),
+        com.milad.frostpro.engine.ForegroundPicker.exclusions(this),
+    )
+
+    override fun onStartListening() {
+        super.onStartListening()
+        val pkg = runCatching { target() }.getOrNull()
+        qsTile?.apply {
+            state = if (pkg != null) Tile.STATE_INACTIVE else Tile.STATE_UNAVAILABLE
+            label = getString(R.string.tile_close_app)
+            if (android.os.Build.VERSION.SDK_INT >= 29) subtitle = pkg?.let { FrostApp.from(this@CloseAppTileService).engine.inspector.label(it) }
+            updateTile()
+        }
+    }
+
+    override fun onClick() {
+        super.onClick()
+        // decided now, while the app is still under the shade (without Accessibility: Usage access in the service)
+        val pkg = runCatching { target() }.getOrNull()
+        val go = { WorkService.start(applicationContext, WorkService.CLOSE_CURRENT, Source.TILE, pkg); Unit }
+        if (isLocked) unlockAndRun { go() } else go()
+    }
+}
+
 /** Toggle for "freeze the Frost list when the screen turns off". */
 class AutoFreezeTileService : TileService() {
     private fun refresh() {

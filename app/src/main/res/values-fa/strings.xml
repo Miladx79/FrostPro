@@ -886,4 +886,6 @@
     <string name="exit_permission">تغییر مجوز</string>
     <string name="exit_resources">مصرف بیش از حد منابع</string>
     <string name="exit_other">دیگر</string>
+    <string name="reason_cache_greyed">دکمهٔ پاک کردن خاکستری است: رد شد</string>
+    <string name="suggest_home">%1$s برنامهٔ کم‌استفاده می‌توانند به فهرست فریز بروند</string>
 </resources>

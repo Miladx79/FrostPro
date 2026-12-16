@@ -55,6 +55,7 @@ fun DiagnosticsScreen() {
         appendLine("Accessibility labels (force stop): ${labels?.forceStop?.take(12)?.joinToString(" | ")}")
         appendLine("Accessibility labels (confirm): ${labels?.confirm?.take(12)?.joinToString(" | ")}")
         appendLine()
+        appendLine("Accessibility self-heal: permission ${com.milad.frostpro.engine.a11y.A11ySelfHeal.canWrite(ctx)}, on ${app.data.settings.a11yAutoHeal.value}, last ${com.milad.frostpro.engine.a11y.A11ySelfHeal.last.value?.outcome ?: "-"}")
         appendLine("Frozen records: ${app.data.frozen.records.value.size}")
         appendLine("Frost list: ${app.data.settings.frostList.value.size}  ·  exceptions: ${app.data.settings.exceptions.value.size}")
     }
@@ -74,6 +75,8 @@ fun DiagnosticsScreen() {
             SectionCard(stringResource(R.string.diag_device), icon = R.drawable.ms_developer_mode) {
                 SelectionContainer { Text(report, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr)) }
             }
+            com.milad.frostpro.ui.common.ConflictsCard(DiagPreview.conflicts)
+            com.milad.frostpro.ui.common.ExitReasonsCard(DiagPreview.exits)
             SectionCard(stringResource(R.string.diag_crashes), icon = R.drawable.ms_bug_report,
                 trailing = { if (crashes.isNotBlank()) TextButton(onClick = { CrashLog.clear(ctx); tick++ }) { Text(stringResource(R.string.clear)) } }) {
                 if (crashes.isBlank()) Text(stringResource(R.string.diag_no_crashes), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -97,4 +100,10 @@ fun LicensesScreen() {
             }
         }
     }
+}
+
+/** Screenshot tests put prepared values here; null in the app. */
+object DiagPreview {
+    @Volatile var conflicts: List<com.milad.frostpro.engine.Conflicts.Found>? = null
+    @Volatile var exits: List<com.milad.frostpro.engine.ExitReasons.Exit>? = null
 }

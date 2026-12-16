@@ -215,13 +215,15 @@ fun StatsScreen() {
                     }
                 }
             }
+            // 1.3.0: apps that came back on their own after FrostPro stopped them
+            com.milad.frostpro.ui.common.OffendersCard(StatsPreview.offenders)
             if (s.freezes == 0 && s.boosts == 0) EmptyHint(R.drawable.ms_insights, stringResource(R.string.stats_empty))
         }
     }
     if (confirmReset) AlertDialog(
         onDismissRequest = { confirmReset = false },
         title = { Text(stringResource(R.string.reset_stats)) },
-        confirmButton = { TextButton(onClick = { app.data.history.resetStats(); confirmReset = false }) { Text(stringResource(R.string.reset)) } },
+        confirmButton = { TextButton(onClick = { app.data.history.resetStats(); com.milad.frostpro.engine.RestartWatch.reset(ctx); confirmReset = false }) { Text(stringResource(R.string.reset)) } },
         dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(R.string.cancel)) } },
     )
 }
@@ -255,3 +257,6 @@ private fun methodLabel(ctx: android.content.Context, key: String, ok: Boolean):
             else -> k.replace('_', ' ')
         }
     }
+
+/** Screenshot tests put prepared values here (Robolectric has no usage history); null in the app. */
+object StatsPreview { @Volatile var offenders: List<com.milad.frostpro.engine.RestartWatch.Offender>? = null }

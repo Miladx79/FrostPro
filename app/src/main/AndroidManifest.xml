@@ -115,6 +115,36 @@
             </intent-filter>
         </service>
         <service
+            android:name=".tiles.FreezeLockTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_freeze_lock"
+            android:label="@string/tile_freeze_lock"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".tiles.BoostLockTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_boost_lock"
+            android:label="@string/tile_boost_lock"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".tiles.CloseAppTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_close"
+            android:label="@string/tile_close_app"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
             android:name=".tiles.AutoFreezeTileService"
             android:exported="true"
             android:icon="@drawable/ic_tile_auto"

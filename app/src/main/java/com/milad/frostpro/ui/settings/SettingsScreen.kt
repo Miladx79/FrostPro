@@ -402,6 +402,8 @@ private fun AutomationPage() {
         Spacer(Modifier.height(6.dp))
         ClickRow(stringResource(R.string.frost_list), stringResource(R.string.frost_list_sub), R.drawable.ms_checklist) { ui.push(Route.Lists("frost")) }
     }
+    // 1.3.0: Freeze & lock / Boost & lock / Close app / Boost & open
+    com.milad.frostpro.ui.common.ShortcutsCard()
     SectionCard(stringResource(R.string.drawer_title), icon = R.drawable.ms_apps) {
         SwitchRow(stringResource(R.string.refreeze_leave), stringResource(R.string.refreeze_leave_sub, refreezeDelay), refreeze, { s.refreezeOnLeave.value = it })
         AnimatedVisibility(refreeze) {

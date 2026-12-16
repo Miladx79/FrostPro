@@ -886,4 +886,6 @@
     <string name="exit_permission">Permission changed</string>
     <string name="exit_resources">Used too many resources</string>
     <string name="exit_other">Other</string>
+    <string name="reason_cache_greyed">Clear control is greyed out: skipped</string>
+    <string name="suggest_home">%1$s rarely used apps could go on the Freeze list</string>
 </resources>

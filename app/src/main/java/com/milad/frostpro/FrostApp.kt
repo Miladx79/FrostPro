@@ -60,6 +60,29 @@ class FrostApp : Application(), androidx.work.Configuration.Provider {
         }
         Automation.sync(this)
         apps.start()
+        // 1.3.0: Accessibility self-heal on start, and whenever the accessibility settings change (HyperOS switching
+        // FrostPro off while it runs). Restart detector on start.
+        scope.launch {
+            kotlinx.coroutines.delay(2_500)
+            runCatching { com.milad.frostpro.engine.a11y.A11ySelfHeal.heal(this@FrostApp, "app start") }
+            runCatching { Automation.checkRestarts(this@FrostApp) }
+        }
+        runCatching {
+            val obs = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+                private var job: kotlinx.coroutines.Job? = null
+                override fun onChange(selfChange: Boolean) {
+                    job?.cancel()
+                    job = scope.launch {
+                        kotlinx.coroutines.delay(3_000) // debounce; our own writes land here too
+                        if (com.milad.frostpro.engine.a11y.A11ySelfHeal.canWrite(this@FrostApp) &&
+                            !com.milad.frostpro.engine.a11y.FrostAccessibilityService.isEnabled(this@FrostApp)) {
+                            runCatching { com.milad.frostpro.engine.a11y.A11ySelfHeal.heal(this@FrostApp, "settings changed") }
+                        }
+                    }
+                }
+            }
+            contentResolver.registerContentObserver(android.provider.Settings.Secure.getUriFor(android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, obs)
+        }
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {

@@ -88,6 +88,7 @@ fun AppDetailSheet(pkg: String, onDismiss: () -> Unit) {
     val protected = remember(pkg) { app.engine.guard.isProtected(pkg, app.data.settings.protectDefaults.value) }
     var levelDialog by remember { mutableStateOf(false) }
     var overrideDialog by remember { mutableStateOf(false) }
+    var pushCheck by remember { mutableStateOf<Set<String>?>(null) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val c = MaterialTheme.colorScheme
 
@@ -112,6 +113,9 @@ fun AppDetailSheet(pkg: String, onDismiss: () -> Unit) {
                 if (a?.system == true) StatusPill(stringResource(R.string.filter_system), c.surfaceContainerHighest, c.onSurfaceVariant, icon = R.drawable.ms_android)
                 if (protected) StatusPill(stringResource(R.string.state_protected), c.errorContainer, c.onErrorContainer, icon = R.drawable.ms_verified_user)
             }
+            // 1.3.0: what can wake this app up by itself
+            Spacer(Modifier.height(12.dp))
+            com.milad.frostpro.ui.common.WakeChips(pkg, AppDetailPreview.wake)
             if (rec != null) {
                 Spacer(Modifier.height(12.dp))
                 val b = BackendId.of(rec.backend)
@@ -151,7 +155,8 @@ fun AppDetailSheet(pkg: String, onDismiss: () -> Unit) {
                 current?.let { stringResource(levelTitle(it)) } ?: stringResource(R.string.per_app_level_default),
                 R.drawable.ms_ac_unit) { overrideDialog = true }
             SwitchRow(stringResource(R.string.in_frost_list), stringResource(R.string.in_frost_list_sub), pkg in list,
-                { app.data.settings.toggleIn(app.data.settings.frostList, pkg, it) }, icon = R.drawable.ms_checklist, enabled = !protected)
+                { app.data.settings.toggleIn(app.data.settings.frostList, pkg, it); if (it) pushCheck = setOf(pkg) },
+                icon = R.drawable.ms_checklist, enabled = !protected)
             SwitchRow(stringResource(R.string.is_exception), stringResource(R.string.is_exception_sub), pkg in exceptions,
                 { app.data.settings.toggleIn(app.data.settings.exceptions, pkg, it) }, icon = R.drawable.ms_shield)
             if (groups.isNotEmpty()) {
@@ -170,12 +175,28 @@ fun AppDetailSheet(pkg: String, onDismiss: () -> Unit) {
             if (Shortcuts.canPin(ctx)) ClickRow(stringResource(R.string.pin_shortcut), stringResource(R.string.pin_shortcut_sub), R.drawable.ms_push_pin) {
                 Shortcuts.pinLaunch(ctx, pkg, a?.label ?: pkg)
             }
+            if (Shortcuts.canPin(ctx) && a?.launchable == true) ClickRow(stringResource(R.string.pin_boost_open_row), stringResource(R.string.pin_boost_open_sub), R.drawable.ms_sports_esports) {
+                Shortcuts.pinBoostOpen(ctx, pkg, a.label)
+            }
+            // 1.3.0: the only persistent background restriction without Shizuku / root (HyperOS battery saver page)
+            ClickRow(stringResource(R.string.battery_restrict),
+                stringResource(if (com.milad.frostpro.engine.OemCompat.isXiaomi) R.string.battery_restrict_sub_xiaomi else R.string.battery_restrict_sub),
+                R.drawable.ms_speed) {
+                if (!com.milad.frostpro.engine.OemCompat.openFirst(ctx, com.milad.frostpro.engine.OemCompat.batterySaverIntents(ctx, pkg, a?.label ?: pkg)))
+                    android.widget.Toast.makeText(ctx, R.string.failed, android.widget.Toast.LENGTH_SHORT).show()
+            }
             ClickRow(stringResource(R.string.open_app_info), null, R.drawable.ms_info) {
                 runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
         }
     }
 
+    pushCheck?.let { added ->
+        com.milad.frostpro.ui.common.PushWarning(added) { remove ->
+            if (remove.isNotEmpty()) app.data.settings.frostList.value = app.data.settings.frostList.value - remove
+            pushCheck = null
+        }
+    }
     if (levelDialog) LevelPickerDialog(stringResource(R.string.freeze_with_level), onPick = { lv -> levelDialog = false; ui.freeze(listOf(pkg), lv); onDismiss() },
         onDismiss = { levelDialog = false })
     if (overrideDialog) LevelPickerDialog(stringResource(R.string.per_app_level), allowDefault = true,
@@ -245,3 +266,6 @@ fun GroupPickerDialog(onPick: (String) -> Unit, onNew: () -> Unit, onDismiss: ()
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
+
+/** Screenshot tests put prepared wake-up facts here (Robolectric packages declare nothing); null in the app. */
+object AppDetailPreview { @Volatile var wake: com.milad.frostpro.engine.WakeFacts? = null }

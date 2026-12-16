@@ -55,11 +55,13 @@ fun AppPickerSheet(
     title: String, initial: Set<String>, onDone: (Set<String>) -> Unit, onDismiss: () -> Unit,
     /** 1.2.0 Cache list: each app's cache size (bytes, -1 = unknown); shown on the rows, biggest first. */
     sizes: Map<String, Long>? = null,
+    /** 1.3.0: start with these ticked (e.g. the list plus the rarely-used suggestions). */
+    preselect: Set<String>? = null,
 ) {
     var help by remember { mutableStateOf(false) }
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet) {
-        AppPickerContent(title, initial, onDone, onHelp = { help = true }, Modifier.fillMaxHeight(0.92f), sizes = sizes)
+        AppPickerContent(title, initial, onDone, onHelp = { help = true }, Modifier.fillMaxHeight(0.92f), sizes = sizes, preselect = preselect)
     }
     if (help) HelpSheet { help = false }
 }

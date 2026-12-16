@@ -233,6 +233,87 @@ open class ScreenshotTest {
     @Test fun cache_trial_light() = trialShot("cache_trial_light", dark = false)
     @Test fun cache_trial_dark() = trialShot("cache_trial_dark", dark = true)
 
+    // ---- 1.3.0 ------------------------------------------------------------------------------------------------
+    @org.junit.After fun clearPreviews() {
+        com.milad.frostpro.ui.lists.ListsPreview.suggestions = null
+        com.milad.frostpro.ui.history.StatsPreview.offenders = null
+        com.milad.frostpro.ui.settings.DiagPreview.conflicts = null
+        com.milad.frostpro.ui.settings.DiagPreview.exits = null
+        com.milad.frostpro.ui.apps.AppDetailPreview.wake = null
+    }
+
+    private fun suggestSeed() {
+        val now = System.currentTimeMillis()
+        com.milad.frostpro.ui.lists.ListsPreview.suggestions = com.milad.frostpro.engine.RarelyUsed.Result(listOf(
+            com.milad.frostpro.engine.RarelyUsed.Suggestion("com.amazon.mShop.android.shopping", null),
+            com.milad.frostpro.engine.RarelyUsed.Suggestion("com.duolingo", now - 40 * 86_400_000L),
+            com.milad.frostpro.engine.RarelyUsed.Suggestion("com.twitter.android", now - 12 * 86_400_000L),
+            com.milad.frostpro.engine.RarelyUsed.Suggestion("com.google.android.youtube", now - 9 * 86_400_000L),
+        ), days = 7, historyDays = 5)
+    }
+    @Test fun lists_suggest_light() { suggestSeed(); shot("lists_suggest_light", route = Route.Lists("frost")) }
+    @Test fun lists_suggest_dark() { suggestSeed(); shot("lists_suggest_dark", dark = true, route = Route.Lists("frost")) }
+
+    private fun offenderSeed() {
+        val now = System.currentTimeMillis()
+        com.milad.frostpro.ui.history.StatsPreview.offenders = listOf(
+            com.milad.frostpro.engine.RestartWatch.Offender("org.telegram.messenger", 9, now - 600_000),
+            com.milad.frostpro.engine.RestartWatch.Offender("com.whatsapp", 6, now - 3_600_000),
+            com.milad.frostpro.engine.RestartWatch.Offender("com.instagram.android", 2, now - 7_200_000),
+        )
+    }
+    @Test fun stats_offenders_light() { offenderSeed(); shot("stats_offenders_light", route = Route.Stats) }
+    @Test fun stats_offenders_dark() { offenderSeed(); shot("stats_offenders_dark", dark = true, route = Route.Stats) }
+
+    private fun diagSeed() {
+        val now = System.currentTimeMillis()
+        com.milad.frostpro.ui.settings.DiagPreview.conflicts = listOf(com.milad.frostpro.engine.Conflicts.Found("com.tafayor.killall", "KillApps"))
+        com.milad.frostpro.ui.settings.DiagPreview.exits = listOf(
+            com.milad.frostpro.engine.ExitReasons.Exit(now - 1_800_000, com.milad.frostpro.engine.ExitReasons.USER_REQUESTED, "stop com.milad.frostpro due to from pid 1234", 400, "com.milad.frostpro"),
+            com.milad.frostpro.engine.ExitReasons.Exit(now - 86_400_000, com.milad.frostpro.engine.ExitReasons.LOW_MEMORY, null, 400, "com.milad.frostpro"),
+            com.milad.frostpro.engine.ExitReasons.Exit(now - 2 * 86_400_000, com.milad.frostpro.engine.ExitReasons.PACKAGE_UPDATED, null, 100, "com.milad.frostpro"),
+        )
+    }
+    @Test fun diagnostics_light() { diagSeed(); shot("diagnostics_light", route = Route.Diagnostics) }
+    @Test fun diagnostics_dark() { diagSeed(); shot("diagnostics_dark", dark = true, route = Route.Diagnostics) }
+
+    private fun a11ySetupSeed() {
+        val app = FrostApp.from(rule.activity)
+        app.data.settings.a11yDisclosureAccepted.value = true
+    }
+    @Test fun setup_a11y_heal_light() { a11ySetupSeed(); shot("setup_a11y_heal_light", route = Route.Setup(BackendId.ACCESSIBILITY)) }
+    @Test fun setup_a11y_heal_dark() { a11ySetupSeed(); shot("setup_a11y_heal_dark", dark = true, route = Route.Setup(BackendId.ACCESSIBILITY)) }
+    @Test fun settings_automation_light() = shot("settings_automation_light", MainTab.SETTINGS, settingsPage = "automation")
+    @Test fun settings_automation_dark() = shot("settings_automation_dark", MainTab.SETTINGS, dark = true, settingsPage = "automation")
+    @Test fun home_conflict_light() {
+        val a = rule.activity
+        android.provider.Settings.Secure.putString(a.contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            "com.tafayor.killall/.service.AccService:" + com.milad.frostpro.engine.a11y.FrostAccessibilityService.component(a).flattenToString())
+        shot("home_conflict_light")
+    }
+
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    private fun detailShot(name: String, dark: Boolean) {
+        val app = FrostApp.from(rule.activity)
+        seed(app)
+        com.milad.frostpro.ui.apps.AppDetailPreview.wake = com.milad.frostpro.engine.WakeFacts(push = true, boot = true, widget = true, exactAlarm = true, jobs = true, foregroundService = true)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            FrostTheme(FrostAppearance(mode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT, themeId = "yakh", motion = "standard")) {
+                val scope = rememberCoroutineScope()
+                val ui = remember { FrostUi(app, scope, rule.activity, MainTab.APPS) }
+                CompositionLocalProvider(LocalApp provides app, com.milad.frostpro.ui.LocalUi provides ui) {
+                    androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize(), color = androidx.compose.material3.MaterialTheme.colorScheme.background) {}
+                    com.milad.frostpro.ui.apps.AppDetailSheet("org.telegram.messenger") {}
+                }
+            }
+        }
+        repeat(8) { rule.mainClock.advanceTimeBy(500); Thread.sleep(150) }
+        com.github.takahirom.roborazzi.captureScreenRoboImage("build/screenshots/${prefix}_$name.png")
+    }
+    @Test fun detail_wake_light() = detailShot("detail_wake_light", dark = false)
+    @Test fun detail_wake_dark() = detailShot("detail_wake_dark", dark = true)
+
     @Test fun home_light() = shot("home_light")
     @Test fun home_dark() = shot("home_dark", dark = true)
     @Test fun apps_light() = shot("apps_light", MainTab.APPS)
