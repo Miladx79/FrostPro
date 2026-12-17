@@ -112,9 +112,12 @@ object E2E {
 
     /** Starts a dummy app's activity (extras like `--ei cache_mb 8 --es svc bg`) and waits until its process is up. */
     fun launch(pkg: String, extras: String = "", finish: Boolean = false) {
-        val f = if (finish) " --ez finish true" else ""
-        sh("am start -W -n $pkg/$DUMMY.DummyActivity $extras$f")
+        // No -W for an activity that finishes at once: on Android 11 `am start -W` can wait forever for a window that is
+        // never drawn (it hung a whole run in CacheE2ETest.t03 on API 30).
+        if (finish) sh("am start -n $pkg/$DUMMY.DummyActivity $extras --ez finish true")
+        else sh("am start -W -n $pkg/$DUMMY.DummyActivity $extras")
         waitUntil(8_000) { pidOf(pkg) != null }
+        if (finish) SystemClock.sleep(700)
     }
 
     fun home() { sh("input keyevent KEYCODE_HOME"); SystemClock.sleep(400) }

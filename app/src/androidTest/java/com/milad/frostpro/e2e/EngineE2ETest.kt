@@ -173,8 +173,12 @@ class EngineE2ETest {
         IdleMemo.wake(ctx, killed)
         val r3 = engine.freeze(listOf(killed), Level.FORCE_STOP, Source.USER)
         log("t04c $r3")
-        assertTrue("killed app: ${r3.results.of(killed)}", r3.results.of(killed) is OpResult.Done)
-        assertTrue(stoppedFlag(killed))
+        val d3 = r3.results.of(killed)
+        assertTrue("killed app: $d3", d3 is OpResult.Done)
+        // Android 11's App info greys "Force stop" for an app with no process: then FrostPro honestly reports "was not
+        // running — nothing to stop" (nothing the user could press either); otherwise the stop must be real.
+        val note3 = (d3 as OpResult.Done).note.orEmpty()
+        assertTrue("killed app neither stopped nor reported not running: $d3", stoppedFlag(killed) || note3.contains(RunControl.NOT_RUNNING))
     }
 
     @Test fun t05_vpnAppIsStoppedAndVpnGoesDown() = runBlocking<Unit> {

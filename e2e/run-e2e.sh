@@ -40,7 +40,7 @@ status=0
 echo "# FrostPro E2E · API $API" > "$OUT/summary.md"
 for cls in $CLASSES; do
   echo "::group::$cls"
-  adb shell am instrument -w -r -e class "com.milad.frostpro.e2e.$cls" com.milad.frostpro.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/$cls.txt" 2>&1
+  timeout 1200 adb shell am instrument -w -r -e class "com.milad.frostpro.e2e.$cls" com.milad.frostpro.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/$cls.txt" 2>&1
   python3 "$(dirname "$0")/summarize.py" "$OUT/$cls.txt" "$cls" >> "$OUT/summary.md" || status=1
   tail -n 30 "$OUT/$cls.txt"
   echo "::endgroup::"
@@ -59,7 +59,7 @@ if [ -f "$APKS/shizuku.apk" ] && [ -z "${*:-}" ]; then
   sleep 3
   cat "$OUT/shizuku-start.txt" | tail -5
   adb shell ps -A | grep -i shizuku || echo "Shizuku server not running"
-  adb shell am instrument -w -r -e class "com.milad.frostpro.e2e.ShizukuE2ETest" com.milad.frostpro.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/ShizukuE2ETest.txt" 2>&1
+  timeout 900 adb shell am instrument -w -r -e class "com.milad.frostpro.e2e.ShizukuE2ETest" com.milad.frostpro.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/ShizukuE2ETest.txt" 2>&1
   python3 "$(dirname "$0")/summarize.py" "$OUT/ShizukuE2ETest.txt" "ShizukuE2ETest" >> "$OUT/summary.md" || status=1
   tail -n 30 "$OUT/ShizukuE2ETest.txt"
   echo "::endgroup::"
