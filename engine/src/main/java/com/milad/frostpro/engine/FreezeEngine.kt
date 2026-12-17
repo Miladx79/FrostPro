@@ -112,7 +112,10 @@ class FreezeEngine private constructor(private val context: Context) {
     ): Report = mutex.withLock {
         RunControl.reset()
         RunControl.verb = verb
-        withContext(Dispatchers.Default) { doFreeze(pkgs.distinct(), level, source, respectExceptions, verb, skipForeground) }
+        val many = pkgs.size > 1
+        if (many) RunMarker.start(context, verb.name.lowercase(), pkgs.size)
+        try { withContext(Dispatchers.Default) { doFreeze(pkgs.distinct(), level, source, respectExceptions, verb, skipForeground) } }
+        finally { if (many) RunMarker.end(context) }
     }
 
     /**
@@ -122,7 +125,8 @@ class FreezeEngine private constructor(private val context: Context) {
     suspend fun <T> exclusive(verb: Progress.Verb, block: suspend () -> T): T = mutex.withLock {
         RunControl.reset()
         RunControl.verb = verb
-        try { block() } finally { _progress.value = null }
+        RunMarker.start(context, verb.name.lowercase(), 0)
+        try { block() } finally { _progress.value = null; RunMarker.end(context) }
     }
 
     /** Progress of work running under [exclusive] (cache clean). */
@@ -242,8 +246,7 @@ class FreezeEngine private constructor(private val context: Context) {
         }
         if (degradedLevels.isNotEmpty()) {
             // one summary row for the run (1.3.0 repeated "needs Shizuku or root for suspend" on every app)
-            history += HistoryEntry(System.currentTimeMillis(), "info", "", "", "", degradedLevels.first().key, true,
-                RunControl.DEGRADED_RUN + " · " + degradedLevels.joinToString(", ") { it.key })
+            history += HistoryEntry(System.currentTimeMillis(), "info", "", "", "", degradedLevels.first().key, true, RunControl.DEGRADED_RUN)
         }
         _lastDegraded.value = degradedLevels.firstOrNull()
         // records: force-stops are kept too (as non-persistent) so the "recently stopped" list can show them
@@ -574,6 +577,15 @@ class FreezeEngine private constructor(private val context: Context) {
             ShizukuConnector.init(context, versionCode)
             val e = get(context)
             if (e.settings.rootEnabled.value) Thread { RootConnector.request() }.start()
+            // 1.3.1: a run cut short by a kill (e.g. FrostPro swiped away in Recents on HyperOS) is said in History
+            RunMarker.takeInterrupted(context)?.let { (verb, total, at) ->
+                val why = ExitReasons.read(context, 3).firstOrNull { it.at >= at }
+                val extra = if (why != null && ExitHints.killedFromRecents(why.description)) " · SwipeUpClean" else ""
+                runCatching {
+                    e.data.history.add(listOf(com.milad.frostpro.data.HistoryEntry(System.currentTimeMillis(), "error", "", "", "", verb, false,
+                        RunMarker.INTERRUPTED + extra)))
+                }
+            }
         }
 
         fun hasLaunchIntent(pm: PackageManager, pkg: String) = pm.getLaunchIntentForPackage(pkg) != null

@@ -40,3 +40,27 @@ object ExitHints {
 
     fun killedFromRecents(list: List<ExitReasons.Exit>): Boolean = list.firstOrNull()?.description?.let { killedFromRecents(it) } == true
 }
+
+/**
+ * 1.3.1: a run that Android ended by killing FrostPro (HyperOS "SwipeUpClean" from Recents) is reported clearly on the
+ * next start instead of vanishing: a marker is written when a run starts and removed when it ends.
+ */
+object RunMarker {
+    const val INTERRUPTED = "run interrupted: Android closed FrostPro before it finished"
+    private fun prefs(c: android.content.Context) = c.getSharedPreferences("frost_run_marker", android.content.Context.MODE_PRIVATE)
+
+    fun start(c: android.content.Context, verb: String, total: Int) {
+        prefs(c).edit().putString("verb", verb).putInt("total", total).putLong("at", System.currentTimeMillis()).commit()
+    }
+
+    fun end(c: android.content.Context) { prefs(c).edit().clear().apply() }
+
+    /** The run that was going on when FrostPro was killed (verb, total, start time), then forgotten; null when none. */
+    fun takeInterrupted(c: android.content.Context): Triple<String, Int, Long>? {
+        val p = prefs(c)
+        val verb = p.getString("verb", null) ?: return null
+        val r = Triple(verb, p.getInt("total", 0), p.getLong("at", 0L))
+        p.edit().clear().commit()
+        return r
+    }
+}

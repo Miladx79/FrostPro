@@ -888,4 +888,28 @@
     <string name="exit_other">دیگر</string>
     <string name="reason_cache_greyed">دکمهٔ پاک کردن خاکستری است: رد شد</string>
     <string name="suggest_home">%1$s برنامهٔ کم‌استفاده می‌توانند به فهرست فریز بروند</string>
+    <!-- 1.3.1 -->
+    <string name="level_fallback_notice">%1$s به شیزوکو یا روت نیاز دارد. روی این گوشی فقط دسترسی‌پذیری فعال است، پس فراست‌پرو به‌جای آن از «%2$s» استفاده می‌کند: برنامه‌ها همین حالا متوقف می‌شوند و با باز کردنشان دوباره اجرا می‌شوند.</string>
+    <string name="level_fallback_setup">راه‌اندازی شیزوکو</string>
+    <string name="vpn_on_freeze_list">وی‌پی‌ان وصل شما (%1$s) در این فهرست است. فریز کردن فهرست، آن را قطع می‌کند.</string>
+    <string name="messengers_title">پیام‌رسان‌ها هرگز متوقف نشوند؟</string>
+    <string name="messengers_sub">آن‌ها را به استثناها اضافه کنید تا بوست و خودکارسازی هیچ‌وقت پیام‌هایتان را عقب نیندازند.</string>
+    <string name="messengers_add_all">افزودن همه</string>
+    <string name="recents_kill_title">هایپراواس فراست‌پرو را از برنامه‌های اخیر بست</string>
+    <string name="recents_kill_body">فراست‌پرو بسته شد چون در صفحهٔ برنامه‌های اخیر کنار زده شد (هایپراواس این را «SwipeUpClean» می‌نامد). کاری که در حال انجام بود متوقف می‌شود و دسترسی‌پذیری هم ممکن است چند لحظه طول بکشد تا برگردد. فراست‌پرو را در برنامه‌های اخیر قفل کنید تا دوباره پیش نیاید.</string>
+    <string name="recents_kill_step1">صفحهٔ برنامه‌های اخیر را باز کنید (دکمهٔ مربع، یا از پایین بکشید و نگه دارید).</string>
+    <string name="recents_kill_step2">روی کارت فراست‌پرو انگشت را نگه دارید و نماد قفل را بزنید. یک قفل کوچک روی کارت ظاهر می‌شود.</string>
+    <string name="recents_kill_step3">«شروع خودکار» را برای فراست‌پرو روشن کنید تا خودش بتواند دوباره اجرا شود.</string>
+    <string name="recents_kill_open">باز کردن برنامه‌های اخیر</string>
+    <string name="recents_kill_open_manual">خودتان برنامه‌های اخیر را باز کنید، روی کارت فراست‌پرو انگشت را نگه دارید و قفل را بزنید</string>
+    <string name="keep_vpn">وی‌پی‌انم روشن بماند</string>
+    <string name="keep_vpn_sub">بوست هیچ‌وقت برنامه‌ای را که وی‌پی‌انش وصل است متوقف نمی‌کند. اگر آن را در فهرست فریز گذاشته باشید، فهرست فریز همچنان متوقفش می‌کند.</string>
+    <string name="reason_skipped_vpn">روشن ماند: وی‌پی‌ان وصل شما</string>
+    <string name="reason_degraded_run">این سطح به شیزوکو یا روت نیاز دارد، پس برنامه‌ها به‌جای آن توقف اجباری شدند</string>
+    <string name="reason_cache_manage_space">این برنامه فضای خودش را مدیریت می‌کند («مدیریت فضا»)، پس رد شد</string>
+    <string name="reason_sheet_none">بعد از «پاک کردن داده‌ها» منویی باز نشد</string>
+    <string name="reason_sheet_no_row">منو گزینهٔ «پاک کردن حافظهٔ پنهان» نداشت</string>
+    <string name="reason_sheet_row_stuck">گزینهٔ «پاک کردن حافظهٔ پنهان» واکنشی نشان نداد</string>
+    <string name="reason_run_interrupted">کار نیمه‌تمام ماند: اندروید فراست‌پرو را پیش از پایان بست</string>
+    <string name="history_run_note">اجرا</string>
 </resources>

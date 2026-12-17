@@ -334,15 +334,14 @@ private fun EnginePage() {
         Text(stringResource(R.string.deep_method_sub), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
         Spacer(Modifier.height(6.dp))
         SwitchRow(stringResource(R.string.restrict_on_freeze), stringResource(R.string.restrict_on_freeze_sub), restrict, { s.restrictOnFreeze.value = it })
-        // 1.1.0: say plainly what a level means when only Accessibility is set up.
-        val status by androidx.compose.runtime.produceState<List<com.milad.frostpro.engine.FreezeEngine.BackendStatus>?>(null) { value = app.engine.backendStatus() }
-        val a11yOnly = status?.let { st -> st.none { it.ready && it.id != com.milad.frostpro.engine.BackendId.ACCESSIBILITY } } == true
-        if (a11yOnly) NoticeCard(R.drawable.ms_info, stringResource(R.string.a11y_levels_note),
-            MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary, Modifier.padding(top = 8.dp))
+        // 1.3.1: one notice when the default level cannot run with the backends ready now (it becomes a force stop)
+        com.milad.frostpro.ui.common.LevelFallbackNotice(Level.of(level), Modifier.padding(top = 8.dp))
     }
     SectionCard(stringResource(R.string.boost_targets), icon = R.drawable.ms_rocket_launch, subtitle = stringResource(R.string.boost_targets_sub)) {
         SwitchRow(stringResource(R.string.boost_system), stringResource(R.string.boost_system_sub), boostSystem, { s.boostIncludeSystem.value = it })
         SwitchRow(stringResource(R.string.boost_skip_busy), stringResource(R.string.boost_skip_busy_sub), skipBusy, { s.skipMedia.value = it })
+        val keepVpn by s.keepVpn.flow.collectAsState()
+        SwitchRow(stringResource(R.string.keep_vpn), stringResource(R.string.keep_vpn_sub), keepVpn, { s.keepVpn.value = it })
         val skipIdle by s.skipIdleApps.flow.collectAsState()
         SwitchRow(stringResource(R.string.skip_idle_title), stringResource(R.string.skip_idle_sub), skipIdle, { s.skipIdleApps.value = it })
         Spacer(Modifier.height(8.dp))

@@ -73,6 +73,7 @@ fun DiagnosticsScreen() {
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             com.milad.frostpro.ui.common.ConflictsCard(DiagPreview.conflicts)
+            com.milad.frostpro.ui.common.RecentsKillCard(DiagPreview.exits)
             com.milad.frostpro.ui.common.ExitReasonsCard(DiagPreview.exits)
             SectionCard(stringResource(R.string.diag_device), icon = R.drawable.ms_developer_mode) {
                 SelectionContainer { Text(report, style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr)) }
