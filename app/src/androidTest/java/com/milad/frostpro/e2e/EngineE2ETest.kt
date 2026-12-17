@@ -103,9 +103,10 @@ class EngineE2ETest {
         SystemClock.sleep(1500)
         val plan = engine.boostPlan()
         log("t02 plan targets=${plan.targets} busy=${plan.skippedBusy}")
-        assertTrue("Boost plan misses running dummies: $plan", plan.targets.containsAll(listOf(a, b)))
+        val d = E2E.diag(listOf(a, b, SVC))
+        assertTrue("Boost plan misses running dummies: $plan\n$d", plan.targets.containsAll(listOf(a, b)))
         if (Build.VERSION.SDK_INT >= 29) {
-            assertTrue("foreground-service app must be left alone (busy): $plan", SVC in plan.skippedBusy && SVC !in plan.targets)
+            assertTrue("foreground-service app must be left alone (busy): $plan\n$d", SVC in plan.skippedBusy && SVC !in plan.targets)
         }
         val r = engine.boost(targets = plan.targets, skippedBusy = plan.skippedBusy)
         log("t02 $r")

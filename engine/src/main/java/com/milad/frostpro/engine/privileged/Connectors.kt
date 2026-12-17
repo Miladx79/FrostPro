@@ -199,6 +199,13 @@ object ShizukuConnector {
     /** MIUI / HyperOS need "USB debugging (Security settings)" for shell to change app states. */
     fun isXiaomiLike(): Boolean = android.os.Build.MANUFACTURER.lowercase().let { it.contains("xiaomi") || it.contains("redmi") || it.contains("poco") }
 
+    /**
+     * Can Shizuku clear other apps' caches here? Since Android 14 the package manager requires
+     * INTERNAL_DELETE_CACHE_FILES, which only root has (Shizuku started as root runs with uid 0).
+     */
+    fun canClearCaches(): Boolean =
+        android.os.Build.VERSION.SDK_INT < 34 || runCatching { Shizuku.getUid() == 0 }.getOrDefault(false)
+
     fun requestPermission() {
         runCatching { if (Shizuku.pingBinder() && !Shizuku.isPreV11()) Shizuku.requestPermission(REQUEST_CODE) }
     }

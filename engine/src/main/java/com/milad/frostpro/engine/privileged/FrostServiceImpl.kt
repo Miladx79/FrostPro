@@ -199,6 +199,14 @@ class FrostServiceImpl() : IFrostService.Stub() {
 
     override fun clearCache(pkg: String, userId: Int): Boolean {
         if (!valid(pkg)) return false
+        // 1.2.1 (found by the emulator E2E tests): since Android 14 the package manager silently ignores this call
+        // unless the caller holds INTERNAL_DELETE_CACHE_FILES, which the shell (Shizuku in adb mode) does not — it never
+        // answered, so every app waited 15 s and then failed "cache size did not change". Say so at once instead;
+        // CacheCleaner picks Accessibility (or root) for the cache on these phones.
+        if (!isRoot && android.os.Build.VERSION.SDK_INT >= 34) {
+            last = SHELL_CACHE_UNSUPPORTED
+            return false
+        }
         // 1) the package manager's own cache clear (what Settings' "Clear cache" button calls). Needs
         //    DELETE_CACHE_FILES, which the shell (Shizuku) and root have.
         if (attempt("deleteApplicationCacheFilesAsUser") { deleteCacheViaPm(pkg, userId) }) return true
@@ -248,6 +256,7 @@ class FrostServiceImpl() : IFrostService.Stub() {
 
     companion object {
         private const val OBSERVER = "android.content.pm.IPackageDataObserver"
+        const val SHELL_CACHE_UNSUPPORTED = "Android 14+ lets only root (not Shizuku in adb mode) clear other apps' caches"
         private const val SHELL_UID = 2000
         private const val STATE_ENABLED = 1
         private const val STATE_DISABLED = 2

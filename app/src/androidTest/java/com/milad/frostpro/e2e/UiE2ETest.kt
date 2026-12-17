@@ -67,7 +67,13 @@ class UiE2ETest {
         return assertNotNull("FrostUi not created", u).let { u!! }
     }
 
-    private fun setLocale(tag: String) = onMain { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag)) }
+    /** The app's own language, the way the user sets it (Android 13+: the system per-app language). */
+    private fun setLocale(tag: String) {
+        if (Build.VERSION.SDK_INT >= 33) {
+            log("set-app-locales $tag: " + sh("cmd locale set-app-locales ${ctx.packageName} --locales $tag 2>&1"))
+            SystemClock.sleep(800)
+        } else onMain { AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag)) }
+    }
 
     private fun openApp(extraOpen: String? = null): ActivityScenario<MainActivity> {
         val i = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -98,6 +104,9 @@ class UiE2ETest {
             s.themeMode.value = mode
             val sc = openApp()
             val ui = ui()
+            var shown = ""
+            sc.onActivity { shown = it.resources.configuration.locales[0].language }
+            assertEquals("the app did not switch to $lang", lang, shown)
             for (t in MainTab.entries) {
                 onMain { ui.stack.clear(); ui.tab = t }
                 SystemClock.sleep(700)
@@ -188,8 +197,13 @@ class UiE2ETest {
         launch(pkg, "--es svc bg"); home(); IdleMemo.wake(ctx, pkg)
         val tile = "${ctx.packageName}/com.milad.frostpro.tiles.BoostTileService"
         log("add-tile: " + sh("cmd statusbar add-tile $tile 2>&1"))
-        SystemClock.sleep(800)
+        // the panel open = the tile is listening (Android 15 drops clicks on a tile that is not listening, as a user
+        // could never tap one)
+        sh("cmd statusbar expand-settings")
+        SystemClock.sleep(1500)
         log("click-tile: " + sh("cmd statusbar click-tile $tile 2>&1"))
+        SystemClock.sleep(500)
+        sh("cmd statusbar collapse")
         val ok = E2E.waitUntil(90_000, 500) { stoppedFlag(pkg) && !app.engine.busy }
         sh("cmd statusbar collapse")
         E2E.screenshot("ui_tile_after")

@@ -154,6 +154,16 @@ object E2E {
         assertTrue("DATA LOSS in $pkg after $step: $s (files: ${sh("run-as $pkg ls -la files shared_prefs databases 2>&1")})", s.values.all { it })
     }
 
+    /** One line per package: what PackageManager, dumpsys, pidof and Usage access say (for failure analysis). */
+    fun diag(pkgs: Collection<String>): String {
+        val now = System.currentTimeMillis()
+        val u = com.milad.frostpro.engine.UsageFacts.read(ctx, now - 24 * 3600_000L, now)
+        return pkgs.joinToString("\n") { p ->
+            "$p pmStopped=${runCatching { stoppedFlag(p) }.getOrNull()} dumpsysStopped=${stoppedInDumpsys(p)} pid=${pidOf(p)} " +
+                "lastUsed=${u?.lastUsed?.get(p)?.let { (now - it) / 1000 }}s fgs=${u?.foregroundServices?.contains(p)} usage=${u != null}"
+        }.also { log("diag:\n$it") }
+    }
+
     fun waitUntil(timeoutMs: Long, pollMs: Long = 200, cond: () -> Boolean): Boolean {
         val end = SystemClock.uptimeMillis() + timeoutMs
         while (SystemClock.uptimeMillis() < end) {

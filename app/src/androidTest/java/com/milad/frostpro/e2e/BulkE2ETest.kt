@@ -39,7 +39,16 @@ class BulkE2ETest {
         log("bulk: launching ${pkgs.size} apps")
         for (p in pkgs) { sh("am start -n $p/${E2E.DUMMY}.DummyActivity --ez finish true"); IdleMemo.wake(ctx, p); SystemClock.sleep(150) }
         home()
-        assertTrue("not all apps started", E2E.waitUntil(20_000) { pkgs.count { !stoppedFlag(it) } >= pkgs.size - 1 })
+        if (!E2E.waitUntil(20_000) { pkgs.count { !stoppedFlag(it) } >= pkgs.size - 1 }) {
+            val still = pkgs.filter { stoppedFlag(it) }
+            E2E.diag(still)
+            // second chance, waiting for each start
+            still.forEach { sh("am start -W -n $it/${E2E.DUMMY}.DummyActivity --ez finish true") }
+            home()
+        }
+        val started = pkgs.filter { !stoppedFlag(it) }
+        log("bulk: ${started.size} / ${pkgs.size} apps running")
+        assertTrue("only ${started.size} of ${pkgs.size} apps started:\n" + E2E.diag(pkgs - started.toSet()), started.size >= 30)
         E2E.clearLogcat()
         val sc = ActivityScenario.launch(MainActivity::class.java)
         SystemClock.sleep(1500)

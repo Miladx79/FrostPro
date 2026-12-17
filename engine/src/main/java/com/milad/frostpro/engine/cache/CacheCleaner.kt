@@ -91,7 +91,8 @@ class CacheCleaner internal constructor(private val context: Context, private va
     /** The best way to clear other apps' caches right now. */
     suspend fun backend(): CacheBackend = withContext(Dispatchers.IO) {
         when {
-            ShizukuConnector.isReady -> CacheBackend.SHIZUKU
+            // Android 14+: Shizuku in adb (shell) mode may no longer clear other apps' caches; Shizuku as root still can.
+            ShizukuConnector.isReady && ShizukuConnector.canClearCaches() -> CacheBackend.SHIZUKU
             settings.rootEnabled.value && (RootConnector.granted.value == true || RootConnector.peek()) -> CacheBackend.ROOT
             FrostAccessibilityService.instance != null || FrostAccessibilityService.isEnabled(context) -> CacheBackend.ACCESSIBILITY
             else -> CacheBackend.NONE
