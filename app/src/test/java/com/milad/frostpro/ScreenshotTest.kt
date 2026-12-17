@@ -291,6 +291,42 @@ open class ScreenshotTest {
         shadowOf(rule.activity.application).grantPermissions(com.milad.frostpro.engine.a11y.A11ySelfHeal.PERMISSION)
         content("heal_card_granted_dark", dark = true) { com.milad.frostpro.ui.common.SelfHealCard() }
     }
+    // ---- 1.3.1 ----
+    private fun with131(effective: com.milad.frostpro.engine.Level?, vpn: Set<String>?, block: () -> Unit) {
+        com.milad.frostpro.ui.common.Preview131.effective = effective
+        com.milad.frostpro.ui.common.Preview131.vpnOwners = vpn
+        try { block() } finally {
+            com.milad.frostpro.ui.common.Preview131.effective = null
+            com.milad.frostpro.ui.common.Preview131.vpnOwners = null
+        }
+    }
+    private val swipeExits get() = listOf(com.milad.frostpro.engine.ExitReasons.Exit(System.currentTimeMillis() - 600_000,
+        com.milad.frostpro.engine.ExitReasons.OTHER, "SwipeUpClean", 100, "com.milad.frostpro"))
+    @Test fun recents_kill_light() = content("recents_kill_light") { com.milad.frostpro.ui.common.RecentsKillCard(swipeExits) }
+    @Test fun recents_kill_dark() = content("recents_kill_dark", dark = true) { com.milad.frostpro.ui.common.RecentsKillCard(swipeExits) }
+    @Test fun level_notice_light() = with131(com.milad.frostpro.engine.Level.FORCE_STOP, setOf("com.v2ray.ang")) {
+        content("level_notice_light") {
+            androidx.compose.foundation.layout.Column {
+                com.milad.frostpro.ui.common.LevelFallbackNotice(com.milad.frostpro.engine.Level.SUSPEND)
+                com.milad.frostpro.ui.common.VpnOnListWarning(setOf("com.v2ray.ang"))
+            }
+        }
+    }
+    @Test fun level_notice_dark() = with131(com.milad.frostpro.engine.Level.FORCE_STOP, setOf("com.v2ray.ang")) {
+        content("level_notice_dark", dark = true) {
+            androidx.compose.foundation.layout.Column {
+                com.milad.frostpro.ui.common.LevelFallbackNotice(com.milad.frostpro.engine.Level.SUSPEND)
+                com.milad.frostpro.ui.common.VpnOnListWarning(setOf("com.v2ray.ang"))
+            }
+        }
+    }
+    @Test fun settings_engine_light() = with131(com.milad.frostpro.engine.Level.FORCE_STOP, null) {
+        shot("settings_engine_light", MainTab.SETTINGS, settingsPage = "engine")
+    }
+    @Test fun settings_engine_dark() = with131(com.milad.frostpro.engine.Level.FORCE_STOP, null) {
+        shot("settings_engine_dark", MainTab.SETTINGS, dark = true, settingsPage = "engine")
+    }
+
     @Test fun shortcuts_card_light() = content("shortcuts_card_light") { com.milad.frostpro.ui.common.ShortcutsCard() }
     @Test fun shortcuts_card_dark() = content("shortcuts_card_dark", dark = true) { com.milad.frostpro.ui.common.ShortcutsCard() }
 
