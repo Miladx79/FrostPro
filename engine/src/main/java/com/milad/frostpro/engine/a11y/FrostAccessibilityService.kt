@@ -926,7 +926,7 @@ class FrostAccessibilityService : AccessibilityService() {
             p.storage != null -> storageFlow(pkg, p.storage.toFind(), l, t)
             else -> CacheText.STORAGE_NOT_FOUND
         }
-        if (r != null && r != RunControl.CANCELLED && !r.startsWith(CacheText.STORAGE_NOT_FOUND + " ·")) dumpScreen(r, pkg)
+        if (r != null && r != RunControl.CANCELLED && lastDumpAt < t0) dumpScreen(r, pkg)
         return r
     }
 
@@ -934,7 +934,10 @@ class FrostAccessibilityService : AccessibilityService() {
      * 1.3.1: privacy-safe node dump of what is on screen right now ([NodeDump]), kept for the log export, so a step
      * that failed on a real phone can be fixed from the next log. Never throws.
      */
+    @Volatile private var lastDumpAt = 0L
+
     private fun dumpScreen(reason: String, pkg: String?) {
+        lastDumpAt = SystemClock.uptimeMillis()
         runCatching {
             val others = runCatching {
                 windows.filter { w -> w.root?.packageName?.toString() !in watched }.map { w ->
@@ -1012,7 +1015,7 @@ class FrostAccessibilityService : AccessibilityService() {
         }
         if (RunControl.cancelled) return RunControl.CANCELLED
         if (btn === NO_CACHE_MARK) { cacheNote[pkg] = CacheText.NOTHING; return null }
-        val b = btn ?: return CacheText.OPTION_NOT_FOUND + " · " + describeCache(null)
+        val b = btn ?: return (CacheText.OPTION_NOT_FOUND + " · " + describeCache(null)).also { dumpScreen(CacheText.OPTION_NOT_FOUND + " (storage page)", pkg) }
         if (!press(b)) return RunControl.CLICK_REFUSED
         return optionalConfirm(l, t)
     }
@@ -1067,9 +1070,10 @@ class FrostAccessibilityService : AccessibilityService() {
             }
             break
         }
-        if (abort) { backOut(l); return CacheText.SAFETY_ABORT }
+        if (abort) { dumpScreen(CacheText.SAFETY_ABORT, currentPkg); backOut(l); return CacheText.SAFETY_ABORT }
         if (RunControl.cancelled) { if (sawDialog) backOut(l); return RunControl.CANCELLED }
         if (button == null || button !is Find.Button) {
+            if (sawDialog || required) dumpScreen("confirm step: " + (if (lastWasSheet) "sheet still open" else verdict.name.lowercase()), currentPkg)
             if (!sawDialog) return if (required) CacheText.DIALOG_UNKNOWN.also { backOut(l) } else null
             backOut(l)
             // the sheet never went away (the row tap did not land twice): nothing was confirmed, not a safety stop

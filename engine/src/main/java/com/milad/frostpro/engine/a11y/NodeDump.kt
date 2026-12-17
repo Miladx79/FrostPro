@@ -60,7 +60,7 @@ object NodeDump {
 /** The last few [NodeDump]s, kept in FrostPro's private files for the log export (survive a process kill). */
 object A11yDiag {
     private const val FILE = "a11y-dumps.txt"
-    private const val KEEP = 3
+    private const val KEEP = 4
     private const val SEP = "\n=====\n"
 
     fun file(context: Context) = File(context.filesDir, FILE)
