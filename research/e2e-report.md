@@ -71,3 +71,9 @@ See "Final runs" below (filled in after the last CI run).
     `files/ready.txt` after setup; `E2E.launch` waits for it (≤45 s).
   - t02: wait (≤12 s) for the FGS usage event before planning, plan again if it lands after; the requirement asserted
     is "the FGS app is not a Boost target and is not stopped" (listed as busy once its launch event is also reported).
+- Run 49954329993 on `69ddcdf`: API 30 25/26 — u03 and t02 now pass; BulkE2ETest FAIL "main thread blocked for
+  5162 ms". Logcat: `Long monitor contention with owner UiAutomation (13045) at AccessibilityCache.onAccessibilityEvent
+  … for 4.986s` on FrostPro's main thread, i.e. the test's own UiAutomation (same process, shared AccessibilityCache
+  lock) held the lock. Harness artifact, impossible in the shipped app (no UiAutomation). The rest of the run had
+  Davey/skipped-frame noise of ~1 s on the slow API 30 emulator. Fix (test): such UiAutomation lock waits, read from
+  ART's contention log, are subtracted from the measured gap; the 4 s limit is unchanged.

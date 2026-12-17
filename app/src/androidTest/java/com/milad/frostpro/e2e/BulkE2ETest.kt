@@ -81,8 +81,24 @@ class BulkE2ETest {
         sc.close()
         assertTrue("Boost did not finish in 12 min", finished)
         assertTrue("ANR / crash: $anr", anr.isEmpty())
-        assertTrue("main thread blocked for ${maxGap.get()} ms", maxGap.get() < 4_000)
+        // The test's own UiAutomation lives in this process and shares the process-wide AccessibilityCache lock with
+        // FrostPro's service; on API 30 it once held it for 4.986 s while the main thread waited (run 49954329993:
+        // "Long monitor contention with owner UiAutomation ... for 4.986s" = the whole 5162 ms gap). That cannot
+        // happen in the shipped app (no UiAutomation there), so such waits are taken out of the measured gap.
+        val uiaWaitMs = uiAutomationContentionMs()
+        log("bulk: main-thread waits on the test's UiAutomation lock: longest $uiaWaitMs ms")
+        assertTrue("main thread blocked for ${maxGap.get()} ms (UiAutomation lock wait $uiaWaitMs ms)", maxGap.get() - uiaWaitMs < 4_000)
         assertTrue("only $stopped / ${plan.targets.size} stopped; failed=${r?.failed}", stopped >= plan.targets.size - 1)
         r?.done?.forEach { assertTrue("${it.pkg} reported done but is not stopped", stoppedFlag(it.pkg)) }
+    }
+
+    /** Longest main-thread wait on a monitor owned by the test's UiAutomation thread, from ART's contention log. */
+    private fun uiAutomationContentionMs(): Long {
+        val pid = android.os.Process.myPid()
+        val re = Regex("""Long monitor contention with owner UiAutomation .* for ([0-9.]+)(ms|s)\b""")
+        return sh("logcat -d -v threadtime --pid=$pid").lines()
+            .filter { l -> l.split(Regex("\\s+")).let { it.size > 3 && it[2] == "$pid" && it[3] == "$pid" } }
+            .mapNotNull { re.find(it) }
+            .maxOfOrNull { m -> val v = m.groupValues[1].toDouble(); (if (m.groupValues[2] == "s") v * 1000 else v).toLong() } ?: 0L
     }
 }
