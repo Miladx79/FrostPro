@@ -116,10 +116,15 @@ object E2E {
         // never drawn (it hung a whole run in CacheE2ETest.t03 on API 30).
         // --activity-clear-task: always a fresh activity with *these* extras (an old task brought to front would be
         // re-created from its first intent: the cache dummy once wrote 3 MB instead of the 7 asked for).
-        if (finish) sh("am start --activity-clear-task -n $pkg/$DUMMY.DummyActivity $extras --ez finish true")
-        else sh("am start -W --activity-clear-task -n $pkg/$DUMMY.DummyActivity $extras")
+        // nonce: the dummy writes it to files/ready.txt when its setup (cache fill + fsync) is done. Waiting for the pid
+        // alone raced a slow 9 MB fill on API 35 (UiE2ETest.u03: the clean started before the cache was written).
+        val nonce = "n" + System.nanoTime()
+        if (finish) sh("am start --activity-clear-task -n $pkg/$DUMMY.DummyActivity $extras --es nonce $nonce --ez finish true")
+        else sh("am start -W --activity-clear-task -n $pkg/$DUMMY.DummyActivity $extras --es nonce $nonce")
         waitUntil(8_000) { pidOf(pkg) != null }
-        if (finish) SystemClock.sleep(700)
+        val ready = waitUntil(45_000, 250) { sh("run-as $pkg cat files/ready.txt").trim() == nonce }
+        if (!ready) log("launch $pkg: setup not confirmed in 45 s ($extras)")
+        if (finish) SystemClock.sleep(300)
     }
 
     fun home() { sh("input keyevent KEYCODE_HOME"); SystemClock.sleep(400) }

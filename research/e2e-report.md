@@ -61,3 +61,13 @@ See "Final runs" below (filled in after the last CI run).
   and was complete.
 - Bulk Boost of 42 apps through Accessibility: ~217 s on API 34, max main-thread gap 1.5 s, no ANR.
 - Self-heal re-enabled the service ~3 s after it was switched off (the ContentObserver debounce).
+
+## Final-round log (worker 3, 2026-12-17)
+- Run 49951181650 on `29c1e66`: API 35 25/26 (UiE2ETest.u03 FAIL "test run cleaned the wrong app"); API 30 25/26
+  (EngineE2ETest.t02 FAIL: the dummy's foreground-service usage event arrived *after* the plan, between `diag` and the
+  assert). Both test-side races, not app bugs:
+  - u03: `launch(finish=true)` waited for the pid + 700 ms, but a 9 MB fill + fsync took ~5 s on API 35 (logcat: the
+    small app never reached "ready" before the clean started). Fix: the dummy writes a per-launch nonce to
+    `files/ready.txt` after setup; `E2E.launch` waits for it (≤45 s).
+  - t02: wait (≤12 s) for the FGS usage event before planning, plan again if it lands after; the requirement asserted
+    is "the FGS app is not a Boost target and is not stopped" (listed as busy once its launch event is also reported).

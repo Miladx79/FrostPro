@@ -18,6 +18,7 @@ import java.util.Random;
  *   --ei cache_mb N     write N MB of random bytes into cache/ (replaces what is there)
  *   --es svc fg|bg|vpn  start a foreground service, a plain background service, or the VpnService
  *   --ez finish true    finish right after setting up
+ *   --es nonce X        write X to files/ready.txt once the setup is done (the test waits for it)
  * Always writes the data sentinels (files/sentinel.txt, shared_prefs/sentinel.xml, databases/sentinel.db) once;
  * the tests read them back with run-as and fail if a cache clean ever removed them.
  */
@@ -45,6 +46,11 @@ public class DummyActivity extends Activity {
                 else Log.w(TAG, "VPN consent missing (appops set " + getPackageName() + " ACTIVATE_VPN allow)");
             }
             Log.i(TAG, "ready " + getPackageName() + " cache_mb=" + mb + " svc=" + svc);
+            // Tells the test this launch's setup is complete (cache written and synced), so it never races the fill.
+            String nonce = i.getStringExtra("nonce");
+            if (nonce != null) try (FileOutputStream o = new FileOutputStream(new File(getFilesDir(), "ready.txt"))) {
+                o.write(nonce.getBytes("UTF-8")); o.getFD().sync();
+            }
         } catch (Exception e) {
             Log.e(TAG, "setup failed", e);
         }
