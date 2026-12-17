@@ -204,6 +204,37 @@ class EngineE2ETest {
         assertTrue("VPN still up after force stop", E2E.waitUntil(5_000) { !VpnFacts.vpnActive(ctx) })
     }
 
+    /** 1.3.1: Boost keeps the app whose VPN is connected ("Keep my VPN running", on by default). */
+    @Test fun t07_boostKeepsTheConnectedVpn() = runBlocking<Unit> {
+        s.keepVpn.value = true
+        sh("appops set $VPN ACTIVATE_VPN allow")
+        launch(VPN, "--es svc vpn"); home()
+        val up = E2E.waitUntil(10_000) { VpnFacts.vpnActive(ctx) }
+        log("t07 vpn up=$up")
+        assumeTrue("the dummy VPN did not come up on this image", up)
+        val other = bulk(11)
+        launch(other); home(); IdleMemo.wake(ctx, other); IdleMemo.wake(ctx, VPN)
+        val owners = engine.vpnOwners()
+        log("t07 owners=$owners")
+        assertTrue("VPN owner not recognised: $owners", VPN in owners)
+        val plan = engine.boostPlan()
+        log("t07 plan targets=${plan.targets} kept=${plan.keptVpn} busy=${plan.skippedBusy}")
+        assertFalse("the connected VPN app is a Boost target", VPN in plan.targets)
+        // Boost the plan (dummies only, so the emulator stays usable) and check the VPN is still up
+        val r = engine.boost(targets = plan.targets.filter { it.startsWith(E2E.DUMMY) }, skippedBusy = plan.skippedBusy)
+        log("t07 $r")
+        assertFalse("VPN app was stopped by Boost", stoppedFlag(VPN))
+        assertTrue("VPN went down during Boost", VpnFacts.vpnActive(ctx))
+        // switched off: the 1.3.0 behaviour (Boost may stop the VPN app) comes back
+        s.keepVpn.value = false
+        val plan2 = engine.boostPlan()
+        log("t07 keep off: targets=${plan2.targets}")
+        s.keepVpn.value = true
+        // clean up: stop the VPN dummy so later tests start without a VPN
+        engine.freeze(listOf(VPN), Level.FORCE_STOP, Source.USER)
+        E2E.waitUntil(5_000) { !VpnFacts.vpnActive(ctx) }
+    }
+
     @Test fun t06_cancelStopsTheBatch() = runBlocking<Unit> {
         val pkgs = (7..10).map { bulk(it) }
         pkgs.forEach { launch(it); home(); IdleMemo.wake(ctx, it) }
