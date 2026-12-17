@@ -106,7 +106,7 @@ class CacheCleaner internal constructor(private val context: Context, private va
     suspend fun clean(pkgs: Collection<String>?, source: Source): CacheReport =
         engine.exclusive(Progress.Verb.CLEAN_CACHE) { withContext(Dispatchers.Default) { doClean(pkgs, source) } }
 
-    private suspend fun doClean(requested: Collection<String>?, source: Source): CacheReport {
+    private suspend fun doClean(requested: Collection<String>?, source: Source, shizukuRetried: Boolean = false): CacheReport {
         val t0 = System.currentTimeMillis()
         val scan = if (requested == null || _scan.value == null) rescan() else _scan.value!!
         val sizes = scan.items.associate { it.pkg to it.cacheBytes }
@@ -133,7 +133,21 @@ class CacheCleaner internal constructor(private val context: Context, private va
             CacheBackend.SHIZUKU, CacheBackend.ROOT -> {
                 val ops: PrivilegedOps? = if (backend == CacheBackend.SHIZUKU) ShizukuConnector.ops() else RootConnector.ops(context)
                 if (ops == null) order.forEach { results += CacheResult.Failed(it, "${backend.key} not ready") }
-                else results += privileged(ops, order, ::progress)
+                else {
+                    val r = privileged(ops, order, ::progress)
+                    // 1.3.0: Shizuku in adb mode whose cache clears free nothing on this phone (seen on Android 11):
+                    // remember it, and do this clean again with Accessibility / root (nothing was changed yet).
+                    if (backend == CacheBackend.SHIZUKU && !shizukuRetried && ShizukuConnector.shellMode() &&
+                        r.none { it is CacheResult.Cleaned && it.note != CacheText.NOTHING } &&
+                        r.any { it is CacheResult.Failed && it.error == CacheText.NOT_VERIFIED }) {
+                        ShizukuConnector.markCacheBroken()
+                        if (backend() != CacheBackend.SHIZUKU) {
+                            engine.setProgress(null)
+                            return doClean(requested, source, shizukuRetried = true)
+                        }
+                    }
+                    results += r
+                }
             }
             CacheBackend.ACCESSIBILITY -> results += accessibility(order, ::progress)
             CacheBackend.NONE -> order.forEach { results += CacheResult.Skipped(it, CacheText.NEEDS_BACKEND) }

@@ -387,7 +387,13 @@ class FrostAccessibilityService : AccessibilityService() {
                 s.find == null -> {
                     greyedSince = 0L
                     // Busy page ("Computing…", "…"): wait instead of scrolling (SD Maid SE defaultNodeRecovery).
-                    if (!s.busy && scrolls < 3 && since > 600L * (scrolls + 1)) { if (scrollForward()) scrolls++ else scrolls = 3 }
+                    // 1.3.0 (found by the emulator tests, Android 14 SPA App info): a scroll made before the page had
+                    // finished loading can leave the header with Force stop above the screen, so after three scrolls
+                    // down the page is scrolled back up again.
+                    if (!s.busy && since > 600L * (scrolls + 1)) {
+                        if (scrolls < 3) { if (scrollForward()) scrolls++ else scrolls = 3 }
+                        else if (scrolls < 7) { if (scrollPage(forward = false)) scrolls++ else scrolls = 7 }
+                    }
                     null
                 }
                 !trusted -> null
@@ -592,14 +598,17 @@ class FrostAccessibilityService : AccessibilityService() {
     }
 
     /** Scrolls the App-info list down one page (the button sits below the fold on some skins / font sizes). */
-    private fun scrollForward(): Boolean {
+    private fun scrollForward(): Boolean = scrollPage(forward = true)
+
+    private fun scrollPage(forward: Boolean): Boolean {
+        val action = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
         for (root in roots()) {
             var target: AccessibilityNodeInfo? = null
             forEachNode(root, limit = 1500) { n ->
                 if (target == null && n.isScrollable && n.isVisibleToUser) target = n
             }
             val t = target ?: continue
-            if (t.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return true
+            if (t.performAction(action)) return true
         }
         return false
     }

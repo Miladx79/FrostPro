@@ -100,10 +100,15 @@ class ShizukuE2ETest {
         assertTrue(E2E.waitUntil(5_000) { cacheBytes(CACHE) > 6_000_000 })
         // Android 14+: Shizuku in adb mode may not clear caches any more (INTERNAL_DELETE_CACHE_FILES); Accessibility does it
         val shellOn14 = Build.VERSION.SDK_INT >= 34 && Shizuku.getUid() != 0
-        assertEquals(if (shellOn14) CacheBackend.ACCESSIBILITY else CacheBackend.SHIZUKU, engine.cache.backend())
+        val before = engine.cache.backend()
+        if (shellOn14) assertEquals(CacheBackend.ACCESSIBILITY, before)
         s.cacheA11yTrialOk.value = true
         val r = engine.cache.clean(listOf(CACHE), Source.USER)
-        log("shizuku cache $r")
+        log("shizuku cache (backend before=$before) $r")
+        // Older builds where the shell's cache clear frees nothing: FrostPro notices, remembers it and redoes the clean
+        // with Accessibility in the same run (Android 11 emulator).
+        if (before == CacheBackend.SHIZUKU && r.backend != CacheBackend.SHIZUKU)
+            assertEquals("after a failed Shizuku clean the next one uses Accessibility", CacheBackend.ACCESSIBILITY, engine.cache.backend())
         assertFalse("no test run", r.trial)
         val x = r.results.first { it.pkg == CACHE }
         assertTrue("$x", x is CacheResult.Cleaned)

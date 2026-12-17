@@ -207,8 +207,24 @@ object ShizukuConnector {
      * Can Shizuku clear other apps' caches here? Since Android 14 the package manager requires
      * INTERNAL_DELETE_CACHE_FILES, which only root has (Shizuku started as root runs with uid 0).
      */
-    fun canClearCaches(): Boolean =
-        android.os.Build.VERSION.SDK_INT < 34 || runCatching { Shizuku.getUid() == 0 }.getOrDefault(false)
+    fun canClearCaches(): Boolean {
+        val root = runCatching { Shizuku.getUid() == 0 }.getOrDefault(false)
+        if (root) return true
+        if (android.os.Build.VERSION.SDK_INT >= 34) return false
+        // 1.3.0 (found by the emulator tests on Android 11): some older builds ignore the shell's cache clear too.
+        // Once a Shizuku (adb) clean freed nothing on this OS build, Accessibility / root do the cache instead.
+        return cacheBrokenOn() != buildKey()
+    }
+
+    /** Shizuku runs as the shell user (adb mode), not as root. */
+    fun shellMode(): Boolean = runCatching { Shizuku.getUid() != 0 }.getOrDefault(false)
+
+    private fun buildKey() = "${android.os.Build.VERSION.SDK_INT}:${android.os.Build.FINGERPRINT}"
+    private fun prefs() = appContext?.getSharedPreferences("frost_engine", Context.MODE_PRIVATE)
+    private fun cacheBrokenOn(): String? = runCatching { prefs()?.getString("shizuku_cache_broken", null) }.getOrNull()
+
+    /** A Shizuku (adb mode) cache clean freed nothing although the package manager accepted it: remember it for this OS build. */
+    fun markCacheBroken() { runCatching { prefs()?.edit()?.putString("shizuku_cache_broken", buildKey())?.apply() } }
 
     fun requestPermission() {
         runCatching { if (Shizuku.pingBinder() && !Shizuku.isPreV11()) Shizuku.requestPermission(REQUEST_CODE) }
