@@ -114,8 +114,10 @@ object E2E {
     fun launch(pkg: String, extras: String = "", finish: Boolean = false) {
         // No -W for an activity that finishes at once: on Android 11 `am start -W` can wait forever for a window that is
         // never drawn (it hung a whole run in CacheE2ETest.t03 on API 30).
-        if (finish) sh("am start -n $pkg/$DUMMY.DummyActivity $extras --ez finish true")
-        else sh("am start -W -n $pkg/$DUMMY.DummyActivity $extras")
+        // --activity-clear-task: always a fresh activity with *these* extras (an old task brought to front would be
+        // re-created from its first intent: the cache dummy once wrote 3 MB instead of the 7 asked for).
+        if (finish) sh("am start --activity-clear-task -n $pkg/$DUMMY.DummyActivity $extras --ez finish true")
+        else sh("am start -W --activity-clear-task -n $pkg/$DUMMY.DummyActivity $extras")
         waitUntil(8_000) { pidOf(pkg) != null }
         if (finish) SystemClock.sleep(700)
     }

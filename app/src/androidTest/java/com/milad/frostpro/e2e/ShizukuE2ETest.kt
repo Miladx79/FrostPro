@@ -97,7 +97,7 @@ class ShizukuE2ETest {
 
     @Test fun t03_clearCacheKeepsData() = runBlocking<Unit> {
         launch(CACHE, "--ei cache_mb 7", finish = true); home()
-        assertTrue(E2E.waitUntil(5_000) { cacheBytes(CACHE) > 6_000_000 })
+        assertTrue("cache not filled: ${cacheBytes(CACHE)}", E2E.waitUntil(10_000) { cacheBytes(CACHE) > 6_000_000 })
         // Android 14+: Shizuku in adb mode may not clear caches any more (INTERNAL_DELETE_CACHE_FILES); Accessibility does it
         val shellOn14 = Build.VERSION.SDK_INT >= 34 && Shizuku.getUid() != 0
         val before = engine.cache.backend()

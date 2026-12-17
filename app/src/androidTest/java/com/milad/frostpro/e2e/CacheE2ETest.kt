@@ -50,7 +50,7 @@ class CacheE2ETest {
 
     private fun fill(pkg: String, mb: Int) {
         launch(pkg, "--ei cache_mb $mb", finish = true); home()
-        assertTrue("$pkg cache not filled (${cacheBytes(pkg)})", E2E.waitUntil(5_000) { cacheBytes(pkg) >= mb * 900_000L })
+        assertTrue("$pkg cache not filled (${cacheBytes(pkg)})", E2E.waitUntil(10_000) { cacheBytes(pkg) >= mb * 900_000L })
         assertTrue("StorageStats sees no cache for $pkg", E2E.waitUntil(8_000) { (CacheStats.cacheOf(ctx, pkg) ?: 0) >= mb * 900_000L })
         assertSentinels(pkg, "setup")
     }

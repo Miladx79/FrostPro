@@ -198,12 +198,19 @@ class UiE2ETest {
         val tile = "${ctx.packageName}/com.milad.frostpro.tiles.BoostTileService"
         log("add-tile: " + sh("cmd statusbar add-tile $tile 2>&1"))
         // the panel open = the tile is listening (Android 15 drops clicks on a tile that is not listening, as a user
-        // could never tap one)
-        sh("cmd statusbar expand-settings")
-        SystemClock.sleep(1500)
-        log("click-tile: " + sh("cmd statusbar click-tile $tile 2>&1"))
-        SystemClock.sleep(500)
-        sh("cmd statusbar collapse")
+        // could never tap one). Right after add-tile System UI may not have built the tile view yet ("tileView is null"),
+        // so a click that started nothing is repeated.
+        var started = false
+        for (attempt in 0 until 3) {
+            sh("cmd statusbar expand-settings")
+            SystemClock.sleep(2000L + attempt * 1000L)
+            log("click-tile #$attempt: " + sh("cmd statusbar click-tile $tile 2>&1"))
+            SystemClock.sleep(500)
+            sh("cmd statusbar collapse")
+            started = E2E.waitUntil(10_000, 250) { app.engine.busy || stoppedFlag(pkg) }
+            if (started) break
+        }
+        log("u04 tile click started a run: $started")
         val ok = E2E.waitUntil(90_000, 500) { stoppedFlag(pkg) && !app.engine.busy }
         sh("cmd statusbar collapse")
         E2E.screenshot("ui_tile_after")

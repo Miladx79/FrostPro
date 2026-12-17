@@ -79,11 +79,14 @@ class Features130E2ETest {
         log("f02 recent=${FrostAccessibilityService.recentForeground()}")
         val tile = "${ctx.packageName}/com.milad.frostpro.tiles.CloseAppTileService"
         log("add-tile: " + sh("cmd statusbar add-tile $tile 2>&1"))
-        sh("cmd statusbar expand-settings")
-        SystemClock.sleep(1500)
-        log("click-tile: " + sh("cmd statusbar click-tile $tile 2>&1"))
-        SystemClock.sleep(500)
-        sh("cmd statusbar collapse")
+        for (attempt in 0 until 3) { // System UI may not have built a just-added tile yet: repeat a click that did nothing
+            sh("cmd statusbar expand-settings")
+            SystemClock.sleep(2000L + attempt * 1000L)
+            log("click-tile #$attempt: " + sh("cmd statusbar click-tile $tile 2>&1"))
+            SystemClock.sleep(500)
+            sh("cmd statusbar collapse")
+            if (E2E.waitUntil(10_000, 250) { app.engine.busy || stoppedFlag(pkg) }) break
+        }
         val ok = E2E.waitUntil(60_000, 500) { stoppedFlag(pkg) && !app.engine.busy }
         sh("cmd statusbar collapse")
         E2E.screenshot("f02_close_tile_after")
