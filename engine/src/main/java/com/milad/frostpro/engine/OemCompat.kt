@@ -118,6 +118,37 @@ object OemCompat {
         context.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
     }.getOrDefault(false)
 
+    /**
+     * 1.3.0: the per-app battery restriction page. HyperOS / MIUI: Security → Battery saver for that app (No
+     * restrictions / Battery saver / Restrict background activity), from com.miui.powerkeeper; elsewhere (or when a
+     * HyperOS build does not have it) App info, where Android's "App battery usage" lives.
+     */
+    fun batterySaverIntents(context: Context, pkg: String, label: String): List<Intent> {
+        val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null))
+        if (!isXiaomi) return listOf(details)
+        return listOf(
+            Intent("miui.intent.action.HIDDEN_APPS_CONFIG_ACTIVITY").putExtra("package_name", pkg).putExtra("package_label", label),
+            Intent().setComponent(ComponentName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"))
+                .putExtra("package_name", pkg).putExtra("package_label", label),
+            Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.appmanager.ApplicationsDetailsActivity"))
+                .putExtra("package_name", pkg).putExtra("package_label", label),
+            details,
+        )
+    }
+
+    /**
+     * 1.3.0: "Pause app activity if unused" (Android 11+). When Android hibernates FrostPro after weeks without being
+     * opened it loses Usage access and Accessibility. null = not on this Android version.
+     */
+    fun unusedRestrictionsOff(context: Context): Boolean? = if (Build.VERSION.SDK_INT < 30) null else runCatching {
+        @Suppress("DEPRECATION") context.packageManager.isAutoRevokeWhitelisted
+    }.getOrNull()
+
+    fun unusedRestrictionsIntents(context: Context): List<Intent> = buildList {
+        if (Build.VERSION.SDK_INT >= 30) add(Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS, Uri.fromParts("package", context.packageName, null)))
+        add(appDetails(context))
+    }
+
     /** Starts the first intent that resolves and opens. */
     fun openFirst(context: Context, intents: List<Intent>): Boolean {
         for (i in intents) {

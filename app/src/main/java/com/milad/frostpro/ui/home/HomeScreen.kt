@@ -170,14 +170,26 @@ fun HomeScreen() {
                     com.milad.frostpro.engine.a11y.FrostAccessibilityService.isEnabledButNotRunning(ctx)
                 }
             }
+            // 1.3.0: with WRITE_SECURE_SETTINGS FrostPro repairs it right away instead of sending the user to Settings
+            val canHeal = com.milad.frostpro.ui.common.a11yCanSelfHeal()
+            androidx.compose.runtime.LaunchedEffect(a11yDead, canHeal) {
+                if (a11yDead && canHeal) runCatching { com.milad.frostpro.engine.a11y.A11ySelfHeal.heal(ctx, "home", force = true) }
+            }
             AnimatedVisibility(a11yDead, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                NoticeCard(R.drawable.ms_warning, stringResource(R.string.a11y_not_running_text),
+                if (canHeal) NoticeCard(R.drawable.ms_auto_awesome, stringResource(R.string.a11y_repairing),
+                    MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.tertiary)
+                else NoticeCard(R.drawable.ms_warning, stringResource(R.string.a11y_not_running_text),
                     MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.error) {
-                    TextButton(onClick = {
-                        runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    }) { Text(stringResource(R.string.open_a11y_settings)) }
+                    Row {
+                        TextButton(onClick = { ui.push(Route.Setup(com.milad.frostpro.engine.BackendId.ACCESSIBILITY)) }) { Text(stringResource(R.string.a11y_set_up_heal)) }
+                        TextButton(onClick = {
+                            runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        }) { Text(stringResource(R.string.open_a11y_settings)) }
+                    }
                 }
             }
+            // 1.3.0: another Accessibility force-stopper is on
+            com.milad.frostpro.ui.common.ConflictHomeNotice()
             // 1.1.0: Usage access tells Boost / Freeze list which apps really ran (no exact list without Shizuku/root).
             val hints by app.data.settings.hintsSeen.flow.collectAsState()
             val usageMissing by produceState(false, tick, privileged, hints) {
@@ -190,6 +202,26 @@ fun HomeScreen() {
                     Row {
                         TextButton(onClick = { app.data.settings.markHint("usage_card") }) { Text(stringResource(R.string.usage_card_later)) }
                         TextButton(onClick = { com.milad.frostpro.ui.common.openUsageAccess(ctx) }) { Text(stringResource(R.string.usage_card_allow)) }
+                    }
+                }
+            }
+            // 1.3.0: rarely used apps → Freeze list
+            val suggestDays by app.data.settings.suggestDays.flow.collectAsState()
+            val rarely by produceState(0, tick, list, hints, suggestDays) {
+                value = if ("suggest_home" in hints) 0 else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        val prot = app.data.settings.protectDefaults.value
+                        com.milad.frostpro.engine.RarelyUsed.scan(ctx, suggestDays, list + app.data.settings.exceptions.value)
+                            ?.suggestions?.count { !app.engine.guard.isProtected(it.pkg, prot) } ?: 0
+                    }.getOrDefault(0)
+                }
+            }
+            AnimatedVisibility(rarely > 0, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                NoticeCard(R.drawable.ms_snooze, stringResource(R.string.suggest_home, com.milad.frostpro.ui.common.num(rarely)),
+                    MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.secondary) {
+                    Row {
+                        TextButton(onClick = { app.data.settings.markHint("suggest_home") }) { Text(stringResource(R.string.usage_card_later)) }
+                        TextButton(onClick = { ui.push(Route.Lists("frost")) }) { Text(stringResource(R.string.suggest_review)) }
                     }
                 }
             }

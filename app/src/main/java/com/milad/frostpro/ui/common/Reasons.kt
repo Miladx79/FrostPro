@@ -58,6 +58,10 @@ object Reasons {
         CacheText.TRIAL_WAIT to R.string.reason_cache_trial_wait,
         CacheText.TRIAL_NOTE to R.string.reason_cache_trial_note,
         "VPN disconnected" to R.string.reason_vpn_down,
+        // 1.3.0
+        com.milad.frostpro.engine.CallGuard.IN_CALL to R.string.reason_in_call,
+        CacheText.GREYED to R.string.reason_cache_greyed,
+        com.milad.frostpro.engine.RestartWatch.CAME_BACK to R.string.reason_came_back,
         AccessibilityBackend.SCREEN_LOCKED to R.string.reason_screen_locked,
         "queued until unlock" to R.string.reason_queued,
         "not touched by accessibility" to R.string.reason_not_touched,

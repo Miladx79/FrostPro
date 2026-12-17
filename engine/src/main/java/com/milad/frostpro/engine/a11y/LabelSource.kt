@@ -120,15 +120,34 @@ object LabelSource {
         "حذف نصب", "غیرفعال کردن", "غیرفعال", "بایگانی", "پاک کردن داده", "حذف", "卸载", "停用", "Desinstalar", "Deinstallieren", "Désinstaller",
     )
 
-    @Volatile private var cached: Labels? = null
-    @Volatile private var cachedLocales: String = ""
+    private val cached = KeyedCache<Labels>()
+
+    /**
+     * 1.3.0: the cache key holds the version of every source app as well as the languages, so the words are read
+     * again when Settings or the Security app is updated from the store (a new HyperOS SecurityCenter can rename its
+     * buttons; 1.2.0 kept the old words until FrostPro restarted).
+     */
+    private fun key(context: Context, locales: List<Locale>): String =
+        LabelCacheKey.of(locales.map { it.toLanguageTag() }, versions(context))
+
+    private fun versions(context: Context): List<String> {
+        val pm = context.packageManager
+        return SOURCE_PACKAGES.map { p ->
+            runCatching {
+                val pi = pm.getPackageInfo(p, PackageManager.MATCH_DISABLED_COMPONENTS)
+                @Suppress("DEPRECATION") val v = if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else pi.versionCode.toLong()
+                "$p@$v:${pi.lastUpdateTime}"
+            }.getOrDefault("$p@-")
+        }
+    }
 
     fun get(context: Context): Labels {
         val locales = currentLocales()
-        val key = locales.joinToString(",") { it.toLanguageTag() }
-        cached?.let { if (key == cachedLocales) return it }
-        return load(context, locales).also { cached = it; cachedLocales = key }
+        return cached.get(key(context, locales)) { load(context, locales) }
     }
+
+    /** Forget the words (they are read again on the next run). */
+    fun invalidate() { cached.clear(); cachedCache.clear() }
 
     private fun currentLocales(): List<Locale> {
         val list = LocaleList.getDefault()
@@ -183,15 +202,17 @@ object LabelSource {
     private val STORAGE_KEYS = listOf("storage_settings_for_app", "storage_use", "storage_settings", "app_manager_storage")
     private val MANAGE_SPACE_KEYS = listOf("app_manager_manage_space", "manage_space_text")
 
-    @Volatile private var cachedCache: com.milad.frostpro.engine.cache.CacheLabels? = null
-    @Volatile private var cachedCacheLocales: String = ""
+    private val cachedCache = KeyedCache<com.milad.frostpro.engine.cache.CacheLabels>()
 
     /** The clear-cache words of this phone's Settings apps in every enabled language, plus FrostPro's built-ins. */
     @SuppressLint("DiscouragedApi")
     fun cache(context: Context): com.milad.frostpro.engine.cache.CacheLabels {
         val locales = currentLocales()
-        val key = locales.joinToString(",") { it.toLanguageTag() }
-        cachedCache?.let { if (key == cachedCacheLocales) return it }
+        return cachedCache.get(key(context, locales)) { loadCache(context, locales) }
+    }
+
+    @SuppressLint("DiscouragedApi")
+    private fun loadCache(context: Context, locales: List<Locale>): com.milad.frostpro.engine.cache.CacheLabels {
         val b = com.milad.frostpro.engine.cache.CacheLabels.builtin()
         val cc = HashSet(b.clearCache); val title = HashSet(b.cacheTitle); val data = HashSet(b.clearData)
         val storage = HashSet(b.storageEntry); val manage = HashSet<String>(); val openers = HashSet<String>()
@@ -217,7 +238,6 @@ object LabelSource {
         val fs = get(context)
         val out = com.milad.frostpro.engine.cache.CacheLabels(cc, title, data, storage, manage,
             confirm = (fs.confirm - fs.forceStop) + b.confirm, cancel = fs.cancel + b.cancel)
-        cachedCache = out; cachedCacheLocales = key
         return out
     }
 
@@ -231,4 +251,21 @@ object LabelSource {
 
     /** Is [pkg] installed (used to pick the OEM flow). */
     fun has(context: Context, pkg: String) = runCatching { context.packageManager.getPackageInfo(pkg, PackageManager.MATCH_DISABLED_COMPONENTS); true }.getOrDefault(false)
+}
+
+/** A value loaded for a key and loaded again when the key changes (pure; unit-tested). */
+class KeyedCache<T : Any> {
+    private var key: String? = null
+    private var value: T? = null
+    @Synchronized fun get(k: String, load: () -> T): T {
+        val v = value
+        if (v != null && k == key) return v
+        return load().also { value = it; key = k }
+    }
+    @Synchronized fun clear() { key = null; value = null }
+}
+
+/** The label cache key: languages + "package@version:updateTime" of each source app (pure; unit-tested). */
+object LabelCacheKey {
+    fun of(locales: List<String>, versions: List<String>): String = locales.joinToString(",") + "|" + versions.joinToString(",")
 }

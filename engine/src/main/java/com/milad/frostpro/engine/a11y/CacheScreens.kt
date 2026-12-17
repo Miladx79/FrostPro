@@ -27,14 +27,16 @@ object CacheScreens {
         val identity: Boolean, val stale: Boolean, val busy: Boolean, val window: String?,
         val opener: Target?, val direct: Target?, val directDisabled: Boolean,
         val storage: Target?, val manageSpaceOnly: Boolean, val texts: List<String>,
+        /** 1.3.0: the HyperOS "Clear data" menu is there but greyed out (system apps): it can never open. */
+        val openerDisabled: Boolean = false,
     ) {
-        val actionable get() = opener != null || direct != null || directDisabled || storage != null || manageSpaceOnly
+        val actionable get() = opener != null || direct != null || directDisabled || storage != null || manageSpaceOnly || openerDisabled
     }
 
     fun page(windows: List<UiWindow>, names: Set<String>, otherNames: Set<String>, pkg: String, l: CacheLabels): Page? {
         if (windows.isEmpty()) return null
         var identity = false; var other = false; var busy = false
-        var opener: Target? = null; var direct: Target? = null; var directDisabled = false
+        var opener: Target? = null; var openerDisabled = false; var direct: Target? = null; var directDisabled = false
         var storage: Target? = null; var manage = false
         val texts = ArrayList<String>()
         for (w in windows) {
@@ -48,8 +50,12 @@ object CacheScreens {
                 if (!busy && text != null && text.length <= 30 && (text.contains("…") || text.contains("..."))) busy = true
                 if (text == null || !n.visible) return@walk
                 when {
-                    opener == null && CacheSafety.isSheetOpener(text, w.pkg, l) ->
-                        opener = target(n, root, l, allowOpener = true)
+                    opener == null && !openerDisabled && CacheSafety.isSheetOpener(text, w.pkg, l) -> {
+                        // 1.3.0: a greyed "Clear data" menu (HyperOS system apps) can never open: skip the app at once
+                        // instead of waiting for the sheet until the deadline (SD Maid SE PR #2308).
+                        val tgt = target(n, root, l, allowOpener = true)
+                        if (!n.enabled || (tgt != null && !tgt.tapOnly && !tgt.node.enabled)) openerDisabled = true else opener = tgt
+                    }
                     direct == null && !directDisabled && CacheSafety.isClearCacheTarget(text, l) -> {
                         val tgt = target(n, root, l)
                         if (tgt == null || !n.enabled || !tgt.node.enabled) directDisabled = true else direct = tgt
@@ -60,7 +66,7 @@ object CacheScreens {
             }
         }
         return Page(identity, other && !identity, busy, windows.first().pkg, opener, direct, directDisabled,
-            storage, manageSpaceOnly = manage && opener == null && direct == null && storage == null, texts)
+            storage, manageSpaceOnly = manage && opener == null && direct == null && storage == null, texts, openerDisabled)
     }
 
     /**

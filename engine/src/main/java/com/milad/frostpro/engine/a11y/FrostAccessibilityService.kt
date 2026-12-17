@@ -82,6 +82,9 @@ class FrostAccessibilityService : AccessibilityService() {
         val launchBlocked: StateFlow<Boolean> = _launchBlocked.asStateFlow()
         fun clearLaunchBlocked() { _launchBlocked.value = false }
 
+        /** 1.3.0: packages that draw the notification shade / control center over the app (never "the app on screen"). */
+        val SHADE_PACKAGES = setOf("miui.systemui.plugin", "com.miui.systemui", "com.oplus.systemui", "com.coloros.systemui")
+
         /** Apps that show (or host) the App-info page on various skins. */
         val SETTINGS_PACKAGES = setOf(
             "com.android.settings",
@@ -116,6 +119,14 @@ class FrostAccessibilityService : AccessibilityService() {
         /** On in Settings but not bound (killed by the ROM / crashed): the user has to switch it off and on. */
         fun isEnabledButNotRunning(context: Context): Boolean = instance == null && isEnabled(context)
 
+        /** 1.3.0: the last apps that came to the front, newest first (no System UI / keyboard). */
+        private val recent = java.util.concurrent.CopyOnWriteArrayList<String>()
+        fun recentForeground(): List<String> = recent.toList()
+        internal fun pushRecent(pkg: String) {
+            recent.remove(pkg); recent.add(0, pkg)
+            while (recent.size > 8) recent.removeAt(recent.size - 1)
+        }
+
         /** Is the service switched on in Android's settings (it may still be connecting)? */
         fun isEnabled(context: Context): Boolean {
             val list = Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
@@ -141,6 +152,11 @@ class FrostAccessibilityService : AccessibilityService() {
         instance = this
         _connected.value = true
         imePackage = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
+        // 1.3.0: the user has set Accessibility up at least once, so self-heal may switch it back on later.
+        runCatching {
+            val st = com.milad.frostpro.data.FrostData.get(this).settings
+            if (!st.a11yEverOn.value) st.a11yEverOn.value = true
+        }
         // Warm the label cache off the main thread (reads the Settings app's resources in every enabled language).
         Thread({ runCatching { LabelSource.get(this) } }, "frost-labels").apply { isDaemon = true }.start()
     }
@@ -163,12 +179,28 @@ class FrostAccessibilityService : AccessibilityService() {
         }
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
-        if (pkg == "com.android.systemui" || pkg == imePackage || pkg == "android") return
+        // 1.3.0: HyperOS draws its Control Center / notification shade from "miui.systemui.plugin"
+        if (pkg == "com.android.systemui" || pkg == imePackage || pkg == "android" || pkg in SHADE_PACKAGES) return
         if (_foreground.value != pkg) {
             _foreground.value = pkg
+            pushRecent(pkg)
+            com.milad.frostpro.engine.RestartWatch.opened(pkg)
             runCatching { IdleMemo.wake(this, pkg) }
             runCatching { onForegroundChanged?.invoke(pkg) }
         }
+    }
+
+    /** 1.3.0 "Freeze & lock": the same as the power button (fingerprint / face unlock keep working). API 28+. */
+    fun lockScreen(): Boolean =
+        android.os.Build.VERSION.SDK_INT >= 28 && runCatching { performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) }.getOrDefault(false)
+
+    /** 1.3.0 "Close the app on screen": close the shade and go Home first, so App info is not opened over the app. */
+    suspend fun leaveToHome() = withContext(worker) {
+        if (android.os.Build.VERSION.SDK_INT >= 31) runCatching { performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE) }
+        else runCatching { performGlobalAction(GLOBAL_ACTION_BACK) }
+        delay(250)
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        delay(650)
     }
 
     /** Feedback interruption (TalkBack-style). FrostPro gives no spoken feedback; some ROMs call this often, so no-op. */
@@ -785,6 +817,7 @@ class FrostAccessibilityService : AccessibilityService() {
                     r == RunControl.CANCELLED -> CacheResult.Skipped(pkg, CacheText.CANCELLED)
                     r != null -> CacheResult.Failed(pkg, r)
                     cacheNote[pkg] == CacheText.NOTHING -> CacheResult.Cleaned(pkg, 0, CacheText.NOTHING)
+                    cacheNote[pkg] == CacheText.GREYED -> CacheResult.Skipped(pkg, CacheText.GREYED)
                     else -> verifyCache(pkg, before, sizeOf)
                 }
                 if (r == CacheText.SAFETY_ABORT) safetyAborts++
@@ -866,6 +899,8 @@ class FrostAccessibilityService : AccessibilityService() {
             p.direct != null -> { if (!press(p.direct.toFind())) RunControl.CLICK_REFUSED else optionalConfirm(l, t) }
             p.opener != null -> sheetFlow(p.opener.toFind(), l, t)
             p.directDisabled || p.manageSpaceOnly -> { cacheNote[pkg] = CacheText.NOTHING; null }
+            // only a greyed "Clear data" menu and no other way in: nothing can be cleared here, skip at once
+            p.openerDisabled && p.storage == null -> { cacheNote[pkg] = CacheText.GREYED; null }
             p.storage != null -> storageFlow(pkg, p.storage.toFind(), l, t)
             else -> CacheText.STORAGE_NOT_FOUND
         }

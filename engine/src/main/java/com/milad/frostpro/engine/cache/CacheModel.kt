@@ -97,4 +97,8 @@ object CacheText {
     /** First Accessibility clean: only one app is cleaned, the rest waits for the user's OK. */
     const val TRIAL_WAIT = "waiting: first run tests one app"
     const val TRIAL_NOTE = "test run: one app"
+    /** 1.3.0: the app's Clear-data / Clear-cache control is greyed out (HyperOS system apps): skipped at once. */
+    const val GREYED = "clear control is greyed out — skipped"
+    /** 1.3.0: a call is going on; Accessibility never works over the call screen. */
+    const val IN_CALL = "waiting: a call is in progress"
 }

@@ -201,16 +201,21 @@ class AccessibilityBackend(private val context: Context, private val inspector: 
 
     /** Also "capable" while the service is switched on but not (yet) bound: [apply] waits for it or says why not. */
     override suspend fun capabilities(): Set<Method> =
-        if (FrostAccessibilityService.instance != null || FrostAccessibilityService.isEnabled(context)) setOf(Method.FORCE_STOP) else emptySet()
+        if (FrostAccessibilityService.instance != null || FrostAccessibilityService.isEnabled(context) ||
+            (com.milad.frostpro.engine.a11y.A11ySelfHeal.canWrite(context) && com.milad.frostpro.engine.a11y.A11ySelfHeal.wanted(context))) setOf(Method.FORCE_STOP) else emptySet()
 
     override suspend fun apply(method: Method, pkgs: List<String>, restrict: Boolean, onEach: (Int, String) -> Unit): Map<String, String?> {
         if (method != Method.FORCE_STOP) return pkgs.associateWith { "unsupported" }
+        // 1.3.0: switched off or stuck (HyperOS) → put it back first when FrostPro may (WRITE_SECURE_SETTINGS)
+        if (FrostAccessibilityService.instance == null) runCatching { com.milad.frostpro.engine.a11y.A11ySelfHeal.heal(context, "before run") }
         val svc = FrostAccessibilityService.awaitConnected(context)
             ?: return pkgs.associateWith {
                 RunControl.stamp(it)
                 if (FrostAccessibilityService.isEnabled(context)) RunControl.A11Y_NOT_RUNNING else RunControl.A11Y_OFF
             }
         if (!ScreenState.usable(context)) return pkgs.associateWith { SCREEN_LOCKED }
+        // 1.3.0: never open Settings over a phone / VoIP call; the apps wait in the queue until it ends.
+        if (CallGuard.inCall(context)) return pkgs.associateWith { RunControl.stamp(it); CallGuard.IN_CALL }
         val s = settings()
         // Never drive Settings against System UI, the launcher, the keyboard or FrostPro itself (breaks navigation).
         val never = neverTouch()

@@ -49,6 +49,15 @@ object LogExport {
                 (if (enabled && !bound) "  <-- enabled but not bound" else ""))
             if (OemCompat.isXiaomi) appendLine("MIUI background pop-ups: ${runCatching { OemCompat.miuiBackgroundStart(context) }.getOrNull()}")
             appendLine("Usage access: ${UsageFacts.hasAccess(context)}")
+            // 1.3.0
+            appendLine("Accessibility self-heal: WRITE_SECURE_SETTINGS ${com.milad.frostpro.engine.a11y.A11ySelfHeal.canWrite(context)}, " +
+                "on ${app.data.settings.a11yAutoHeal.value}, last ${com.milad.frostpro.engine.a11y.A11ySelfHeal.last.value?.let { "${it.outcome} (${it.why})" } ?: "-"}")
+            appendLine("Other force-stop accessibility services: ${com.milad.frostpro.engine.Conflicts.find(context).joinToString { it.pkg }.ifEmpty { "none" }}")
+            appendLine("In a call now: ${com.milad.frostpro.engine.CallGuard.inCall(context)} · queued: ${com.milad.frostpro.engine.PendingQueue.size(context)}")
+            appendLine("FrostPro exit reasons (newest first):")
+            append(com.milad.frostpro.engine.ExitReasons.text(com.milad.frostpro.engine.ExitReasons.read(context)))
+            val off = com.milad.frostpro.engine.RestartWatch.offenders(context)
+            if (off.isNotEmpty()) appendLine("Came back on their own: " + off.take(10).joinToString { "${it.pkg}×${it.count}" })
             appendLine("VPN active (as seen by FrostPro): ${VpnFacts.vpnActive(context)} · Always-on VPN app: ${VpnFacts.alwaysOnApp(context) ?: "unknown"}")
             appendLine("Settings: boost level ${app.data.settings.boostLevel.value}, skip busy ${app.data.settings.skipMedia.value}, " +
                 "a11y speed ${app.data.settings.a11ySpeed.value}, default level ${app.data.settings.defaultLevel.value}, " +

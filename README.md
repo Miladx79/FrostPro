@@ -65,6 +65,21 @@ Grab `FrostPro-vX.Y.Z.apk` from the [Releases](https://github.com/Miladx79/Frost
   app is verified by re-reading its cache size
 - Home tile, Quick Settings tile, daily / weekly schedule (waits for unlock with Accessibility)
 
+**New in 1.3.0 (Accessibility-only friendly)**
+- **Keep Accessibility on**: grant `WRITE_SECURE_SETTINGS` once (`adb shell pm grant com.milad.frostpro android.permission.WRITE_SECURE_SETTINGS`,
+  or one tap with Shizuku) and FrostPro switches its own service back on when HyperOS turns it off, and repairs it when it is
+  "stuck" (on in Settings but not running). Only FrostPro's own entry is ever touched. Xiaomi also needs
+  "USB debugging (Security settings)" for the grant.
+- **Freeze & lock / Boost & lock**: Quick Settings tiles, launcher shortcuts and a "lock when done" option
+  (`GLOBAL_ACTION_LOCK_SCREEN`, fingerprint / face unlock keep working) — the honest replacement for "freeze on screen off".
+- **Close app** tile (the app under the shade) and **Close last app** shortcut; **Boost & open** pinned shortcut for games.
+- **Call guard**: never drives Settings during a phone or VoIP call; queued apps run when the call ends.
+- **Rarely used apps**: apps not opened in 3 / 7 / 14 / 30 days, one tap onto the Freeze list.
+- **Wake-up chips** (push, boot, widget, exact alarms, sync, jobs, foreground service) and a warning before freezing
+  messengers; **"Came back on their own"** offenders in Statistics.
+- **Battery restriction** shortcut (HyperOS per-app battery saver page) and a setup step for "Pause app activity if unused".
+- **Diagnostics**: other force-stop accessibility services that are on, and why FrostPro's own process last ended.
+
 **One-tap & surfaces**
 - **Boost**: force-stop every running app (except exceptions) with **RAM before / after**
 - **Frost list** (your auto-freeze list) and **exceptions** (never touched)
@@ -141,7 +156,8 @@ for tags `v*`. Add these repository secrets to sign releases: `FP_KEYSTORE_B64` 
 ### Privacy
 
 No analytics, no ads, no tracking. The only network request is the optional GitHub release check. The
-Accessibility service is used only for the narrow purpose described above and in the in-app disclosure.
+Accessibility service is used only for the narrow purpose described above and in the in-app disclosure. The optional
+`WRITE_SECURE_SETTINGS` grant (1.3.0) is used only to put FrostPro's own entry back into the enabled accessibility services.
 
 ### Licence
 
@@ -187,6 +203,11 @@ Every adapted source and every library with its licence is listed in [THIRD_PART
 - چهار سطح فریز: **توقف اجباری** ← **محدودیت پس‌زمینه** ← **تعلیق** ← **فریز عمیق** (غیرفعال‌سازی یا پنهان‌سازی)
 - موتور چندروشی با **جایگزینی خودکار** و ثبت روش و سطحی که هر برنامه با آن فریز شده (آزادسازی همیشه با همان روش)
 - **بررسی نتیجه** با پرچم‌های خود اندروید، و **محافظ ایمنی** برای برنامه‌های سیستمی و پیش‌فرض
+- **۱.۳.۰**: **روشن نگه داشتن دسترس‌پذیری** با یک بار اعطای `WRITE_SECURE_SETTINGS` (فرمان adb یا یک لمس با شیزوکو)؛
+  **فریز و قفل / بوست و قفل** (کاشی، میان‌بر و گزینهٔ «قفل پس از پایان»)؛ کاشی **بستن برنامه** و میان‌بر **بستن برنامهٔ قبلی**؛
+  میان‌بر **بوست و باز کردن** برای بازی‌ها؛ **هرگز هنگام تماس کار نمی‌کند**؛ پیشنهاد **برنامه‌های کم‌استفاده**؛ **نشان‌های بیدار شدن**
+  (پوش، بوت، ابزارک، زنگ…) و هشدار برای پیام‌رسان‌ها؛ **«خودشان برگشتند»** در آمار؛ میان‌بر **محدودیت باتری** هایپراواس؛
+  **عیب‌یابی** پاک‌کننده‌های مزاحم و دلیل بسته شدن FrostPro
 - **بوست** با یک لمس همراه با نمایش رم قبل و بعد
 - **پاک‌سازی کش** (۱.۲.۰): اسکن کش همهٔ برنامه‌ها و حجم قابل آزادسازی، مرتب‌سازی، جستجو، فیلتر، انتخاب همه/لغو/برعکس،
   مستثناها؛ با شیزوکو/روت فوری و بدون صفحه، با دسترس‌پذیری از مسیر «اطلاعات برنامه ← فضای ذخیره‌سازی ← پاک کردن حافظهٔ
