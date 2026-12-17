@@ -92,4 +92,28 @@ written when a run starts (`RunMarker`) and removed when it ends; after a kill t
 Runs are not resumed automatically (deliberate: a half-done Boost should not restart by itself).
 
 ## Tests / CI
-(see the release section below)
+- `:engine:testDebugUnitTest` **108 tests, 0 failures** (92 in 1.3.0; new `Fixes131Test` 16).
+- Branch `fix-1.3.1`: Build 50045326197 ✅ (`ab40f0d`), E2E 50045332808 ✅ (`ab40f0d`: **27/27 on API 30, 34, 35**, t07
+  meaningful on all three: VPN dummy kept with the switch on, a target with it off), Screenshots 50045329395 ❌ (new
+  `level_notice_*` used `LocalUi` inside the bare `content()` harness) → fixed in `fa10409`: Build 50046583346 ✅,
+  Screenshots 50046586653 ✅ (106 PNGs; new recents_kill / level_notice / settings_engine shots reviewed fa + en).
+- `main` merge `a082b96`: **Build 50048891769 ✅, Screenshots 50048891833 ✅, E2E 50048891732 ✅** (API 30 27/27,
+  API 35 27/27, API 34 26 pass + t07 skipped by its assumption "the dummy VPN did not come up on this image" — an
+  emulator VPN flake; the same test passed on API 34 in 50045332808).
+- Not verified on a device: the HyperOS sheet tap (no HyperOS emulator; gesture taps with the cover are not exercised by
+  the AOSP E2E), the Manage-space detection, ownerUid on HyperOS, the Recents global action on HyperOS.
+
+## What the user should test (HyperOS, Accessibility only)
+1. Clear cache → the test run (should pick a normal app with a big cache, not Dual Space). If it fails again, export the
+   log: the new "Accessibility screen dumps" section shows the real sheet.
+2. Connect v2rayNG, tap Boost: v2rayNG must stay connected; History shows "Kept running: your connected VPN".
+3. Freeze list screen: one amber notice about Suspend → Force stop; History has one run row instead of a note per app.
+4. Exceptions: the messengers suggestion card; Settings → Engine → Boost targets: "Keep my VPN running".
+5. Lock FrostPro in Recents (Diagnostics card) and check no more "SwipeUpClean" exits.
+
+## Release
+- `main` merge `a082b96` tagged **v1.3.1**; tag Build 50052884235 ✅ attached the assets.
+- Release (published, latest, not draft): https://github.com/Miladx79/FrostPro/releases/tag/v1.3.1 — Persian + English notes.
+- `FrostPro-v1.3.1.apk` 4,372,279 B: apksigner v2 + v3, one signer, cert SHA-256
+  `ee812bcf77f244613ef706a249304efe33fb2336aaeaa502b964bcaae700cfd7` (permanent key); aapt2: com.milad.frostpro 1.3.1
+  (code 7). `FrostPro-v1.3.1-debug.apk` 18,836,608 B. `SHA256SUMS.txt` verified. Installs over 1.3.0 in place.
