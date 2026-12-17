@@ -71,7 +71,9 @@ fun ListsScreen(kind: String) {
                 // 1.3.1: the Freeze list's level, said once (Accessibility only → force stop), and the connected VPN warning
                 if (frost) item(key = "level") {
                     val lv by app.data.settings.defaultLevel.flow.collectAsState()
-                    com.milad.frostpro.ui.common.LevelFallbackNotice(com.milad.frostpro.engine.Level.of(lv), Modifier.padding(vertical = 4.dp))
+                    com.milad.frostpro.ui.common.LevelFallbackNotice(com.milad.frostpro.engine.Level.of(lv), Modifier.padding(vertical = 4.dp)) {
+                        ui.push(com.milad.frostpro.ui.Route.Setup(com.milad.frostpro.engine.BackendId.SHIZUKU))
+                    }
                 }
                 if (frost) item(key = "vpn") { com.milad.frostpro.ui.common.VpnOnListWarning(pkgs, Modifier.padding(vertical = 4.dp)) }
                 // 1.3.1: messengers as "never touch" suggestions

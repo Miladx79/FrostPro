@@ -56,9 +56,8 @@ private fun levelName(level: Level): Int = when (level) {
  * stop). Replaces the note 1.3.0 repeated on every History row.
  */
 @Composable
-fun LevelFallbackNotice(level: Level, modifier: Modifier = Modifier) {
+fun LevelFallbackNotice(level: Level, modifier: Modifier = Modifier, onSetup: (() -> Unit)? = null) {
     val app = LocalApp.current
-    val ui = LocalUi.current
     val effective by produceState<Level?>(Preview131.effective ?: level, level) {
         value = Preview131.effective ?: runCatching { app.engine.effectiveLevel(level) }.getOrNull() ?: level
     }
@@ -66,7 +65,7 @@ fun LevelFallbackNotice(level: Level, modifier: Modifier = Modifier) {
     if (eff == level || eff.rank > level.rank) return
     NoticeCard(R.drawable.ms_info, stringResource(R.string.level_fallback_notice, stringResource(levelName(level)), stringResource(levelName(eff))),
         amberContainer(), amberInk(), modifier) {
-        TextButton(onClick = { ui.push(Route.Setup(BackendId.SHIZUKU)) }) { Text(stringResource(R.string.level_fallback_setup)) }
+        if (onSetup != null) TextButton(onClick = onSetup) { Text(stringResource(R.string.level_fallback_setup)) }
     }
 }
 

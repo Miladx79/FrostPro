@@ -335,7 +335,7 @@ private fun EnginePage() {
         Spacer(Modifier.height(6.dp))
         SwitchRow(stringResource(R.string.restrict_on_freeze), stringResource(R.string.restrict_on_freeze_sub), restrict, { s.restrictOnFreeze.value = it })
         // 1.3.1: one notice when the default level cannot run with the backends ready now (it becomes a force stop)
-        com.milad.frostpro.ui.common.LevelFallbackNotice(Level.of(level), Modifier.padding(top = 8.dp))
+        com.milad.frostpro.ui.common.LevelFallbackNotice(Level.of(level), Modifier.padding(top = 8.dp)) { ui.push(Route.Setup(com.milad.frostpro.engine.BackendId.SHIZUKU)) }
     }
     SectionCard(stringResource(R.string.boost_targets), icon = R.drawable.ms_rocket_launch, subtitle = stringResource(R.string.boost_targets_sub)) {
         SwitchRow(stringResource(R.string.boost_system), stringResource(R.string.boost_system_sub), boostSystem, { s.boostIncludeSystem.value = it })

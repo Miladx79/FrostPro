@@ -307,7 +307,7 @@ open class ScreenshotTest {
     @Test fun level_notice_light() = with131(com.milad.frostpro.engine.Level.FORCE_STOP, setOf("com.v2ray.ang")) {
         content("level_notice_light") {
             androidx.compose.foundation.layout.Column {
-                com.milad.frostpro.ui.common.LevelFallbackNotice(com.milad.frostpro.engine.Level.SUSPEND)
+                com.milad.frostpro.ui.common.LevelFallbackNotice(com.milad.frostpro.engine.Level.SUSPEND) {}
                 com.milad.frostpro.ui.common.VpnOnListWarning(setOf("com.v2ray.ang"))
             }
         }
@@ -315,7 +315,7 @@ open class ScreenshotTest {
     @Test fun level_notice_dark() = with131(com.milad.frostpro.engine.Level.FORCE_STOP, setOf("com.v2ray.ang")) {
         content("level_notice_dark", dark = true) {
             androidx.compose.foundation.layout.Column {
-                com.milad.frostpro.ui.common.LevelFallbackNotice(com.milad.frostpro.engine.Level.SUSPEND)
+                com.milad.frostpro.ui.common.LevelFallbackNotice(com.milad.frostpro.engine.Level.SUSPEND) {}
                 com.milad.frostpro.ui.common.VpnOnListWarning(setOf("com.v2ray.ang"))
             }
         }
