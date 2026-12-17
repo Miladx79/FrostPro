@@ -142,3 +142,10 @@ Fixes made while getting E2E green on the merged code (details in `e2e-report.md
 
 Tests after the merge: `:engine:testDebugUnitTest` **92 tests, 0 failures** (79 from 1.3 + 13 HyperOS/AOSP screen-fixture
 tests from the E2E branch); 26 emulator tests × 3 API levels (results in `e2e-report.md`).
+
+## Final E2E and release (2026-12-17)
+- Last test-side fixes (no app change): per-launch ready nonce from the dummy (u03 raced a slow 9 MB cache fill on
+  API 35), Boost busy check waits for the late foreground-service usage event (t02, API 30), bulk watchdog ignores the
+  test's own UiAutomation lock wait (API 30). See `e2e-report.md` "Final-round log".
+- **E2E 49957756640 ✅ on `2ba9b38`: 26/26 on API 30, 34, 35 (78/78)**, Build 49957772338 ✅, Screenshots 49957775127 ✅.
+- Merged `release-1.3` → `main` (no-ff), tagged **v1.3.0**, GitHub Release with the CI tag build's APKs.

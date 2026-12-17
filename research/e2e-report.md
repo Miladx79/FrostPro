@@ -51,8 +51,20 @@ that finishes at once (whole API 30 run stalled → no `-W`, per-class `timeout`
 the VpnService (now only the `vpn` flavour), Android 11 greying Force stop for a killed app (the honest "was not
 running" is accepted), `boostPlan()` called outside a coroutine.
 
-## Results
-See "Final runs" below (filled in after the last CI run).
+## Results (final, `2ba9b38` on release-1.3 → v1.3.0)
+E2E run **49957756640 ✅** (https://github.com/Miladx79/FrostPro/actions/runs/49957756640), Build 49957772338 ✅,
+Screenshots 49957775127 ✅.
+
+| API | Engine (7) | Cache (4) | UI (5) | Bulk (1) | Record (1) | Features 1.3 (4) | Shizuku (4) | Total |
+|---|---|---|---|---|---|---|---|---|
+| 30 (Android 11) | 7 ✅ | 4 ✅ | 5 ✅ | 1 ✅ | 1 ✅ | 4 ✅ | 4 ✅ | **26/26** |
+| 34 (Android 14) | 7 ✅ | 4 ✅ | 5 ✅ | 1 ✅ | 1 ✅ | 4 ✅ | 4 ✅ | **26/26** |
+| 35 (Android 15) | 7 ✅ | 4 ✅ | 5 ✅ | 1 ✅ | 1 ✅ | 4 ✅ | 4 ✅ | **26/26** |
+
+78/78 emulator tests, nothing skipped or marked flaky. The critical scenario (Accessibility clear cache never touching
+`files/`, `shared_prefs/`, `databases/` sentinels) passed in all four Cache tests, UiE2ETest.u03 and ShizukuE2ETest.t03
+on every API. Engine unit tests: 92/92 (Build job). Not automated: call guard, root, Device Owner / Dhizuku, real
+HyperOS screens (recorded fixtures only).
 
 ## Observations (not failures)
 - Without Shizuku/root, Boost's own target list comes from Usage access ("not stopped and used recently"); right after
@@ -77,3 +89,9 @@ See "Final runs" below (filled in after the last CI run).
   lock) held the lock. Harness artifact, impossible in the shipped app (no UiAutomation). The rest of the run had
   Davey/skipped-frame noise of ~1 s on the slow API 30 emulator. Fix (test): such UiAutomation lock waits, read from
   ART's contention log, are subtracted from the measured gap; the 4 s limit is unchanged.
+- Run 49957756640 on `2ba9b38`: **26/26 on API 30, 34 and 35**. API 30 bulk: 42 apps in 129 s, raw max main-thread gap
+  5131 ms of which 5000 ms was the UiAutomation lock wait (again at the very end of the run, when FrostPro's window came
+  back: the 5 s is the accessibility interaction timeout of UiAutomation's in-process query of FrostPro's own window
+  while the main thread waits for the cache lock — impossible without in-process UiAutomation); FrostPro's own
+  blocking < 4 s.
+- Also on `69ddcdf`: API 34 26/26 and API 35 26/26.
