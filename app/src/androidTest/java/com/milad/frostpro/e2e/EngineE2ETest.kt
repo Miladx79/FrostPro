@@ -107,7 +107,7 @@ class EngineE2ETest {
         fun fgsSeen() = com.milad.frostpro.engine.UsageFacts.read(ctx, System.currentTimeMillis() - 3600_000L, System.currentTimeMillis())
             ?.foregroundServices?.contains(SVC) == true
         E2E.waitUntil(20_000, 1_000) {
-            plan = engine.boostPlan()
+            plan = runBlocking { engine.boostPlan() }
             plan.targets.containsAll(listOf(a, b)) && (!fgsSeen() || (SVC in plan.skippedBusy && SVC !in plan.targets))
         }
         log("t02 plan targets=${plan.targets} busy=${plan.skippedBusy}")
