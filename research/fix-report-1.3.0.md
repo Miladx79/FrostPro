@@ -148,4 +148,7 @@ tests from the E2E branch); 26 emulator tests × 3 API levels (results in `e2e-r
   API 35), Boost busy check waits for the late foreground-service usage event (t02, API 30), bulk watchdog ignores the
   test's own UiAutomation lock wait (API 30). See `e2e-report.md` "Final-round log".
 - **E2E 49957756640 ✅ on `2ba9b38`: 26/26 on API 30, 34, 35 (78/78)**, Build 49957772338 ✅, Screenshots 49957775127 ✅.
-- Merged `release-1.3` → `main` (no-ff), tagged **v1.3.0**, GitHub Release with the CI tag build's APKs.
+- Merged `release-1.3` → `main` (no-ff, `bc78e1a`), tagged **v1.3.0**; tag Build 49961169484 ✅ attached the APKs.
+  Release (published, latest): https://github.com/Miladx79/FrostPro/releases/tag/v1.3.0 — `FrostPro-v1.3.0.apk`
+  4,349,709 B (apksigner v2+v3, cert SHA-256 `ee812bcf77f2…cfd7` = the permanent key; com.milad.frostpro 1.3.0 code 6),
+  `FrostPro-v1.3.0-debug.apk` 18,781,316 B, `SHA256SUMS.txt` (verified). Installs over 1.2.0 in place.
