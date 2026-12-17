@@ -48,20 +48,22 @@ object CacheScreens {
                         n.desc?.let { Labels.isIdentity(it, names, pkg) } == true)) identity = true
                 if (!other && otherNames.isNotEmpty() && text != null && Labels.isIdentity(text, otherNames, "")) other = true
                 if (!busy && text != null && text.length <= 30 && (text.contains("…") || text.contains("..."))) busy = true
-                if (text == null || !n.visible) return@walk
+                // 1.3.1: some HyperOS bottom-bar items carry their label only as a content description
+                val label = text ?: n.desc
+                if (label == null || !n.visible) return@walk
                 when {
-                    opener == null && !openerDisabled && CacheSafety.isSheetOpener(text, w.pkg, l) -> {
+                    opener == null && !openerDisabled && CacheSafety.isSheetOpener(label, w.pkg, l) -> {
                         // 1.3.0: a greyed "Clear data" menu (HyperOS system apps) can never open: skip the app at once
                         // instead of waiting for the sheet until the deadline (SD Maid SE PR #2308).
                         val tgt = target(n, root, l, allowOpener = true)
                         if (!n.enabled || (tgt != null && !tgt.tapOnly && !tgt.node.enabled)) openerDisabled = true else opener = tgt
                     }
-                    direct == null && !directDisabled && CacheSafety.isClearCacheTarget(text, l) -> {
+                    direct == null && !directDisabled && CacheSafety.isClearCacheTarget(label, l) -> {
                         val tgt = target(n, root, l)
                         if (tgt == null || !n.enabled || !tgt.node.enabled) directDisabled = true else direct = tgt
                     }
-                    storage == null && CacheSafety.isStorageEntry(text, l) -> storage = target(n, root, l, navigation = true)
-                    Labels.norm(text) in l.manageSpace -> manage = true
+                    storage == null && CacheSafety.isStorageEntry(label, l) -> storage = target(n, root, l, navigation = true)
+                    Labels.hasLabel(l.manageSpace, Labels.norm(label)) -> manage = true
                 }
             }
         }
@@ -81,7 +83,7 @@ object CacheScreens {
                 if (c == n) return@walk
                 val tx = c.text ?: c.desc ?: return@walk
                 // navigation rows may say "… used in internal storage": only a real clear-data label counts there
-                if (if (navigation) Labels.norm(tx) in l.clearData else CacheSafety.isDataDanger(tx, l)) hit = true
+                if (if (navigation) Labels.hasLabel(l.clearData, Labels.norm(tx)) else CacheSafety.isDataDanger(tx, l)) hit = true
             }
             return hit
         }
@@ -101,6 +103,8 @@ object CacheScreens {
     sealed interface SheetScan {
         class Pick(val target: Target) : SheetScan
         data object OnlyData : SheetScan
+        /** 1.3.1: a "Manage space" row and no cache row (the app manages its own storage). */
+        data object ManageSpace : SheetScan
         data object Wait : SheetScan
     }
 
@@ -116,7 +120,7 @@ object CacheScreens {
             // there instead of in a window of its own), never the page's rows.
             val scanRoots = if (w.root.windowId == openerWindowId) dialogContainers(w.root) else listOf(w.root)
             for (r in scanRoots) r.walk(limit = 1500) { n ->
-                val tx = n.text ?: return@walk
+                val tx = n.text ?: n.desc ?: return@walk
                 if (!n.visible) return@walk
                 rows += tx to n.enabled
                 nodes += n to w.root
@@ -128,6 +132,7 @@ object CacheScreens {
                 target(n, root, l)?.let { SheetScan.Pick(it) } ?: SheetScan.Wait
             }
             CacheSafety.Sheet.OnlyData -> SheetScan.OnlyData
+            CacheSafety.Sheet.ManageSpace -> SheetScan.ManageSpace
             CacheSafety.Sheet.Wait -> SheetScan.Wait
         }
     }
@@ -166,7 +171,9 @@ object CacheScreens {
      * A dialog is judged only by what is inside its panel, so a dialog drawn into App info's own window is not mixed
      * up with the page behind it (whose "Clear data" menu label would otherwise make every dialog look unsafe).
      */
-    val DIALOG_CONTAINER_IDS = listOf("id/parentPanel", "id/dialog_root_view", "id/action_sheet_root_view")
+    val DIALOG_CONTAINER_IDS = listOf("id/parentPanel", "id/dialog_root_view", "id/action_sheet_root_view",
+        // 1.3.1: Material / MIUIX bottom sheets and popup lists drawn into App info's own window
+        "id/design_bottom_sheet", "id/bottom_sheet", "id/action_sheet", "id/select_dialog_listview", "id/popup_list")
 
     /** The outermost dialog panels in [root] (empty when it shows no dialog). */
     fun dialogContainers(root: UiNode): List<UiNode> {
@@ -208,7 +215,7 @@ object CacheScreens {
             // Cancel / negative buttons are not judged (they say "Cancel"); every other button is.
             val judged = buttons.filter { b ->
                 val id = b.viewId.orEmpty()
-                id != "android:id/button2" && b.text?.let { Labels.norm(it) in l.cancel || Labels.norm(it) in Labels.CANCEL } != true
+                id != "android:id/button2" && b.text?.let { Labels.hasLabel(l.cancel, Labels.norm(it)) || Labels.hasLabel(Labels.CANCEL, Labels.norm(it)) } != true
             }.mapNotNull { it.text }
             val action = CacheSafety.dialogAction(texts, judged, l)
             val shown = texts.map { it.toString() } + buttons.mapNotNull { it.text?.toString() }
@@ -227,7 +234,7 @@ object CacheScreens {
             if (cancel != null) return@walk
             val id = n.viewId.orEmpty()
             val tx = n.text
-            if (id == "android:id/button2" || (tx != null && (Labels.norm(tx) in l.cancel || Labels.norm(tx) in Labels.CANCEL) && n.clickable)) cancel = n
+            if (id == "android:id/button2" || (tx != null && (Labels.hasLabel(l.cancel, Labels.norm(tx)) || Labels.hasLabel(Labels.CANCEL, Labels.norm(tx))) && n.clickable)) cancel = n
         }
         return cancel
     }

@@ -23,6 +23,34 @@ object VpnFacts {
         cm.allNetworks.any { n -> cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }
     }.getOrDefault(false)
 
+    /**
+     * 1.3.1: the app(s) whose VPN is connected right now — the ones Boost keeps running ("Keep my VPN running").
+     * Android tells only privileged apps who owns a VPN, so this is a careful guess (pure, unit-tested):
+     *  1. owner uids Android did report ([ownerPkgs], usually empty for other apps' VPNs);
+     *  2. VPN-capable apps with a running foreground service (a connected VPN app keeps one), plus the Always-on app;
+     *  3. a VPN is up but nothing matched → every VPN-capable app that is not in the stopped state.
+     * Keeping one app too many running is the safe side; stopping the user's VPN is what must not happen.
+     * Also works when the VPN excludes FrostPro (split tunnelling) through rule 2.
+     */
+    fun ownerGuess(vpnUp: Boolean, vpnApps: Set<String>, fgs: Set<String>, notStopped: Set<String>, alwaysOn: String?, ownerPkgs: Set<String> = emptySet()): Set<String> {
+        if (ownerPkgs.isNotEmpty()) return ownerPkgs
+        val out = LinkedHashSet<String>()
+        vpnApps.filterTo(out) { it in fgs && it in notStopped }
+        if (vpnUp && alwaysOn != null && alwaysOn in vpnApps) out += alwaysOn
+        if (vpnUp && out.isEmpty()) vpnApps.filterTo(out) { it in notStopped }
+        return out
+    }
+
+    /** Packages Android names as the owner of a connected VPN (only when it tells FrostPro; API 29+). */
+    @Suppress("DEPRECATION")
+    fun reportedOwners(context: Context): Set<String> = runCatching {
+        if (android.os.Build.VERSION.SDK_INT < 29) return emptySet()
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return emptySet()
+        cm.allNetworks.mapNotNull { n -> cm.getNetworkCapabilities(n)?.takeIf { it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) }?.ownerUid }
+            .filter { it > 0 && it != android.os.Process.myUid() }
+            .flatMap { uid -> context.packageManager.getPackagesForUid(uid)?.toList().orEmpty() }.toSet()
+    }.getOrDefault(emptySet())
+
     /** Installed packages that provide a VPN service. */
     fun vpnPackages(context: Context): Set<String> = runCatching {
         context.packageManager.queryIntentServices(Intent(VpnService.SERVICE_INTERFACE), 0)

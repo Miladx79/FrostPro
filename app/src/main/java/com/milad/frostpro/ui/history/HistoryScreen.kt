@@ -149,12 +149,14 @@ private fun HistoryRow(e: HistoryEntry, time: String) {
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(e.label.ifBlank { e.pkg.ifBlank { if (e.kind == "cache") stringResource(R.string.history_cache_run) else e.kind } }, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(e.label.ifBlank { e.pkg.ifBlank { if (e.kind == "cache") stringResource(R.string.history_cache_run) else stringResource(R.string.history_run_note) } }, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val ctx = LocalContext.current
             val what = remember(e) {
                 buildString {
                     // An "info" row (skipped / queued) did nothing: say why, without a method or backend (1.1.0).
                     if (e.kind == "info" && e.message.isNotBlank()) { append(Reasons.localize(ctx, e.message)); return@buildString }
+                    // 1.3.1: a run-level row (no app): only the reason
+                    if (e.pkg.isEmpty() && e.kind != "cache" && e.message.isNotBlank()) { append(Reasons.localize(ctx, e.message)); return@buildString }
                     if (e.kind == "cache" && e.pkg.isEmpty()) {
                         // summary row: "1.2 GB freed · 14 apps · Accessibility"
                         append(Reasons.localize(ctx, e.message))

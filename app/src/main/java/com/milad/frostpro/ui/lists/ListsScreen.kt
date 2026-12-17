@@ -67,12 +67,20 @@ fun ListsScreen(kind: String) {
             NoticeCard(if (frost) R.drawable.ms_checklist else R.drawable.ms_shield,
                 stringResource(if (frost) R.string.frost_list_explain else R.string.exceptions_explain),
                 MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.secondary, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-            if (rows.isEmpty() && !frost) {
-                EmptyHint(if (frost) R.drawable.ms_checklist else R.drawable.ms_shield, stringResource(R.string.list_empty),
-                    actionLabel = stringResource(R.string.add_apps), onAction = { picker = true })
-                return@Column
-            }
             LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp)) {
+                // 1.3.1: the Freeze list's level, said once (Accessibility only → force stop), and the connected VPN warning
+                if (frost) item(key = "level") {
+                    val lv by app.data.settings.defaultLevel.flow.collectAsState()
+                    com.milad.frostpro.ui.common.LevelFallbackNotice(com.milad.frostpro.engine.Level.of(lv), Modifier.padding(vertical = 4.dp)) {
+                        ui.push(com.milad.frostpro.ui.Route.Setup(com.milad.frostpro.engine.BackendId.SHIZUKU))
+                    }
+                }
+                if (frost) item(key = "vpn") { com.milad.frostpro.ui.common.VpnOnListWarning(pkgs, Modifier.padding(vertical = 4.dp)) }
+                // 1.3.1: messengers as "never touch" suggestions
+                if (!frost) item(key = "messengers") { com.milad.frostpro.ui.common.MessengerSuggestions(pkgs, Modifier.padding(vertical = 8.dp)) }
+                if (!frost && rows.isEmpty()) item(key = "empty") {
+                    EmptyHint(R.drawable.ms_shield, stringResource(R.string.list_empty), actionLabel = stringResource(R.string.add_apps), onAction = { picker = true })
+                }
                 // 1.3.0: rarely used apps, one tap to add them
                 if (frost) item(key = "suggest") {
                     com.milad.frostpro.ui.common.SuggestionsCard(Modifier.padding(vertical = 8.dp), ListsPreview.suggestions)

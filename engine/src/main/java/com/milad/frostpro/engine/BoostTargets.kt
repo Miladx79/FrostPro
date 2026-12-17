@@ -41,15 +41,24 @@ object BoostTargets {
         val vpn: Set<String> = emptySet(),
         /** 1.1.0: apps App info showed as not running and that have not run since ([IdleMemo]); not a target. */
         val idle: Set<String> = emptySet(),
+        /**
+         * 1.3.1 "Keep my VPN running" (default on): the app(s) whose VPN is connected ([VpnFacts.ownerGuess]). Never a
+         * Boost target, whatever "skip busy apps" says (1.3.0 stopped v2rayNG's connected VPN on the user's phone).
+         */
+        val keepVpn: Set<String> = emptySet(),
     )
 
     /** What Boost will stop, plus the running apps it leaves alone because they are busy (shown to the user). */
-    data class Selection(val targets: List<String>, val skippedBusy: List<String>)
+    data class Selection(val targets: List<String>, val skippedBusy: List<String>, val keptVpn: List<String> = emptyList())
 
     /** Packages that are never a Boost target, whatever the settings. */
     val NEVER = setOf(
         "android", "com.android.systemui", "com.android.settings", "com.android.phone", "com.android.server.telecom",
         "moe.shizuku.privileged.api", "com.rosan.dhizuku", "com.topjohnwu.magisk",
+        // 1.3.1: stopping these breaks downloads / updates / every app's push notifications until they restart.
+        // Boost leaves them alone (the Freeze list may still hold them on purpose).
+        "com.android.vending", "com.google.android.gms", "com.google.android.gsf", "com.xiaomi.xmsf", "com.miui.securitycenter",
+        "com.google.android.webview", "com.android.webview",
     )
 
     fun select(apps: List<Candidate>, p: Policy): List<String> = selectDetailed(apps, p).targets
@@ -73,8 +82,9 @@ object BoostTargets {
             .map { it.pkg }
             .distinct()
             .toList()
-        val (busy, targets) = eligible.partition { it in p.busy && it !in p.vpn }
-        return Selection(targets, busy)
+        val kept = eligible.filter { it in p.keepVpn }
+        val (busy, targets) = (eligible - kept.toSet()).partition { it in p.busy && it !in p.vpn }
+        return Selection(targets, kept + busy, kept)
     }
 
     /**

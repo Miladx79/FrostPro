@@ -410,6 +410,7 @@ class FrostAccessibilityService : AccessibilityService() {
             if (inspector.isStopped(pkg)) { RunControl.note(pkg, RunControl.ALREADY_STOPPED); return null }
             // Greyed but not yet "stable" when time ran out: still nothing to stop.
             if (greyedSince > 0L) { RunControl.note(pkg, RunControl.NOT_RUNNING); return null }
+            dumpScreen(RunControl.BUTTON_NOT_FOUND, pkg)
             return RunControl.BUTTON_NOT_FOUND + " · " + describeScreen(last)
         }
         (decided as? StopVerdict.Step.Ok)?.let { ok -> ok.note?.let { RunControl.note(pkg, it) }; return null }
@@ -420,8 +421,8 @@ class FrostAccessibilityService : AccessibilityService() {
             val now = buttonState(names, otherNames, pkg, labels)
             return when (val s = StopVerdict.noDialog(inspector.isStopped(pkg), now)) {
                 is StopVerdict.Step.Ok -> { s.note?.let { RunControl.note(pkg, it) }; null }
-                is StopVerdict.Step.Fail -> s.reason + " · " + describeScreen(null)
-                else -> RunControl.DIALOG_NOT_FOUND
+                is StopVerdict.Step.Fail -> { dumpScreen(s.reason, pkg); s.reason + " · " + describeScreen(null) }
+                else -> { dumpScreen(RunControl.DIALOG_NOT_FOUND, pkg); RunControl.DIALOG_NOT_FOUND }
             }
         }
         if (!press(confirm)) return RunControl.CLICK_REFUSED
@@ -692,6 +693,11 @@ class FrostAccessibilityService : AccessibilityService() {
             if (runCatching { b.node.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)) return true
             val p = b.node.parent
             if (p != null && clickable(p) && runCatching { p.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)) return true
+        } else if (b.node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK } &&
+            runCatching { b.node.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)) {
+            // 1.3.1: a list row (HyperOS sheet RadioButton) that is not "clickable" but still takes ACTION_CLICK on
+            // itself (AbsListView item click). Only this exact node is clicked, never a parent.
+            return true
         }
         // Never tap outside the node's own window (e.g. onto the navigation bar) — SD Maid SE clickGestureAtCoords guard.
         if (!insideWindow(b.windowId, b.bounds)) return false
@@ -708,7 +714,12 @@ class FrostAccessibilityService : AccessibilityService() {
     private suspend fun tap(r: Rect): Boolean {
         if (r.isEmpty) return false
         val c = cover
-        if (c != null) withContext(Dispatchers.Main) { c.passThrough(true) }
+        if (c != null) {
+            withContext(Dispatchers.Main) { c.passThrough(true) }
+            // 1.3.1: the cover's "not touchable" flag only applies after the next layout pass; a gesture sent at once
+            // can still land on the cover (no effect on the sheet row underneath). Give it a few frames.
+            delay(120)
+        }
         try {
             val path = Path().apply { moveTo(r.exactCenterX(), r.exactCenterY()) }
             val g = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 60)).build()
@@ -827,6 +838,7 @@ class FrostAccessibilityService : AccessibilityService() {
                     r != null -> CacheResult.Failed(pkg, r)
                     cacheNote[pkg] == CacheText.NOTHING -> CacheResult.Cleaned(pkg, 0, CacheText.NOTHING)
                     cacheNote[pkg] == CacheText.GREYED -> CacheResult.Skipped(pkg, CacheText.GREYED)
+                    cacheNote[pkg] == CacheText.MANAGE_SPACE -> CacheResult.Skipped(pkg, CacheText.MANAGE_SPACE)
                     else -> verifyCache(pkg, before, sizeOf)
                 }
                 if (r == CacheText.SAFETY_ABORT) safetyAborts++
@@ -902,16 +914,37 @@ class FrostAccessibilityService : AccessibilityService() {
             }
         }
         if (RunControl.cancelled) return RunControl.CANCELLED
-        val p = page ?: return CacheText.STORAGE_NOT_FOUND + " · " + describeCache(last)
-        return when {
+        val p = page ?: return (CacheText.STORAGE_NOT_FOUND + " · " + describeCache(last)).also { dumpScreen(CacheText.STORAGE_NOT_FOUND, pkg) }
+        val r = when {
             // an exact "Clear cache" button on the page is always preferred over HyperOS's "Clear data" menu
             p.direct != null -> { if (!press(p.direct.toFind())) RunControl.CLICK_REFUSED else optionalConfirm(l, t) }
-            p.opener != null -> sheetFlow(p.opener.toFind(), l, t)
-            p.directDisabled || p.manageSpaceOnly -> { cacheNote[pkg] = CacheText.NOTHING; null }
+            p.opener != null -> sheetFlow(pkg, p.opener.toFind(), l, t)
+            p.manageSpaceOnly -> { cacheNote[pkg] = CacheText.MANAGE_SPACE; null }
+            p.directDisabled -> { cacheNote[pkg] = CacheText.NOTHING; null }
             // only a greyed "Clear data" menu and no other way in: nothing can be cleared here, skip at once
             p.openerDisabled && p.storage == null -> { cacheNote[pkg] = CacheText.GREYED; null }
             p.storage != null -> storageFlow(pkg, p.storage.toFind(), l, t)
             else -> CacheText.STORAGE_NOT_FOUND
+        }
+        if (r != null && r != RunControl.CANCELLED && lastDumpAt < t0) dumpScreen(r, pkg)
+        return r
+    }
+
+    /**
+     * 1.3.1: privacy-safe node dump of what is on screen right now ([NodeDump]), kept for the log export, so a step
+     * that failed on a real phone can be fixed from the next log. Never throws.
+     */
+    @Volatile private var lastDumpAt = 0L
+
+    private fun dumpScreen(reason: String, pkg: String?) {
+        lastDumpAt = SystemClock.uptimeMillis()
+        runCatching {
+            val others = runCatching {
+                windows.filter { w -> w.root?.packageName?.toString() !in watched }.map { w ->
+                    (w.root?.packageName?.toString() ?: "?") + "/" + w.type + if (w.isActive) "*" else ""
+                }
+            }.getOrDefault(emptyList())
+            A11yDiag.record(this, NodeDump.format(reason, pkg, uiWindows(), others))
         }
     }
 
@@ -920,13 +953,22 @@ class FrostAccessibilityService : AccessibilityService() {
      * pressed ([CacheSafety.sheet]). A sheet with only data rows ("Clear all data"), or no clear-cache row before the
      * deadline → BACK (or the sheet's Cancel), nothing else is ever pressed.
      */
-    private suspend fun sheetFlow(opener: Find.Button, l: CacheLabels, t: Timing): String? {
+    private suspend fun sheetFlow(pkg: String, opener: Find.Button, l: CacheLabels, t: Timing): String? {
         if (!press(opener)) return RunControl.CLICK_REFUSED
         var allDataSeenAt = 0L
+        var sawRows = false
+        var manageSpace = false
+        val pressedAt = SystemClock.uptimeMillis()
         val option = waitFor(t.confirm + 1_500, t.poll) {
+            // 1.3.1: "Clear data" of an app with its own storage screen (android:manageSpaceActivity) can open that
+            // app instead of a sheet. Leave it at once, press nothing there.
+            val top = activePackage()
+            if (top == pkg && SystemClock.uptimeMillis() - pressedAt > 300) { manageSpace = true; return@waitFor NO_CACHE_MARK }
             when (val d = CacheScreens.sheet(uiWindows(), opener.windowId, l)) {
                 is CacheScreens.SheetScan.Pick -> d.target.toFind()
+                CacheScreens.SheetScan.ManageSpace -> { manageSpace = true; NO_CACHE_MARK }
                 CacheScreens.SheetScan.OnlyData -> {
+                    sawRows = true
                     // The sheet / dialog offers only "Clear all data": this app has no cache. Never pressed.
                     if (allDataSeenAt == 0L) allDataSeenAt = SystemClock.uptimeMillis()
                     if (SystemClock.uptimeMillis() - allDataSeenAt > 900) NO_CACHE_MARK else null
@@ -936,11 +978,15 @@ class FrostAccessibilityService : AccessibilityService() {
         }
         if (RunControl.cancelled) { backOut(l); return RunControl.CANCELLED }
         if (option == null || option === NO_CACHE_MARK) {
+            if (option == null) dumpScreen(CacheText.OPTION_NOT_FOUND + " (sheet)", pkg)
             backOut(l)
-            return if (option === NO_CACHE_MARK) { markNothing(); null } else CacheText.OPTION_NOT_FOUND
+            if (manageSpace) { cacheNote[pkg] = CacheText.MANAGE_SPACE; return null }
+            return if (option === NO_CACHE_MARK) { markNothing(); null }
+            else CacheText.OPTION_NOT_FOUND + if (sawRows) " · the sheet showed no Clear cache row" else " · no sheet appeared after Clear data"
         }
         if (!press(option)) { backOut(l); return RunControl.CLICK_REFUSED }
-        return confirmCache(l, t, required = true, retap = option)
+        val r = confirmCache(l, t, required = true, retap = option)
+        return if (r == CacheText.OPTION_NOT_FOUND) "$r · the Clear cache row did not respond" else r
     }
 
     @Volatile private var currentPkg: String? = null
@@ -969,7 +1015,7 @@ class FrostAccessibilityService : AccessibilityService() {
         }
         if (RunControl.cancelled) return RunControl.CANCELLED
         if (btn === NO_CACHE_MARK) { cacheNote[pkg] = CacheText.NOTHING; return null }
-        val b = btn ?: return CacheText.OPTION_NOT_FOUND + " · " + describeCache(null)
+        val b = btn ?: return (CacheText.OPTION_NOT_FOUND + " · " + describeCache(null)).also { dumpScreen(CacheText.OPTION_NOT_FOUND + " (storage page)", pkg) }
         if (!press(b)) return RunControl.CLICK_REFUSED
         return optionalConfirm(l, t)
     }
@@ -1024,9 +1070,10 @@ class FrostAccessibilityService : AccessibilityService() {
             }
             break
         }
-        if (abort) { backOut(l); return CacheText.SAFETY_ABORT }
+        if (abort) { dumpScreen(CacheText.SAFETY_ABORT, currentPkg); backOut(l); return CacheText.SAFETY_ABORT }
         if (RunControl.cancelled) { if (sawDialog) backOut(l); return RunControl.CANCELLED }
         if (button == null || button !is Find.Button) {
+            if (sawDialog || required) dumpScreen("confirm step: " + (if (lastWasSheet) "sheet still open" else verdict.name.lowercase()), currentPkg)
             if (!sawDialog) return if (required) CacheText.DIALOG_UNKNOWN.also { backOut(l) } else null
             backOut(l)
             // the sheet never went away (the row tap did not land twice): nothing was confirmed, not a safety stop

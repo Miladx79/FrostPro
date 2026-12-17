@@ -101,4 +101,9 @@ object CacheText {
     const val GREYED = "clear control is greyed out — skipped"
     /** 1.3.0: a call is going on; Accessibility never works over the call screen. */
     const val IN_CALL = "waiting: a call is in progress"
+    /**
+     * 1.3.1: the app declares its own "Manage space" screen (android:manageSpaceActivity): App info offers that
+     * instead of a cache option, or its Clear data opened the app itself. Skipped, nothing pressed.
+     */
+    const val MANAGE_SPACE = "app manages its own storage (Manage space) — skipped"
 }

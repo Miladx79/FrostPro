@@ -33,22 +33,49 @@ class Labels(
     /** Cancel / No words read from the Settings apps (1.1.0); [CANCEL] is the built-in list. */
     val cancel: Set<String> = emptySet(),
 ) {
-    fun isForceStop(t: CharSequence?) = t != null && norm(t) in forceStop
-    fun isConfirm(t: CharSequence?) = t != null && norm(t).let { it in confirm || it in forceStop }
-    fun isDialogTitle(t: CharSequence?) = t != null && norm(t).let { n -> n in dialogTitle || dialogTitle.any { n.startsWith(it) } }
-    fun isDanger(t: CharSequence?) = t != null && norm(t) in danger
+    fun isForceStop(t: CharSequence?) = t != null && hasLabel(forceStop, norm(t))
+    fun isConfirm(t: CharSequence?) = t != null && norm(t).let { hasLabel(confirm, it) || hasLabel(forceStop, it) }
+    fun isDialogTitle(t: CharSequence?) = t != null && norm(t).let { n -> hasLabel(dialogTitle, n) || dialogTitle.any { n.startsWith(it) } }
+    fun isDanger(t: CharSequence?) = t != null && hasLabel(danger, norm(t))
     /** A confirm word that is not also a Force-stop label. */
-    fun isConfirmWord(t: CharSequence?) = t != null && norm(t).let { it in confirm && it !in forceStop }
-    fun isCancel(t: CharSequence?) = t != null && norm(t).let { it in CANCEL || it in cancel }
+    fun isConfirmWord(t: CharSequence?) = t != null && norm(t).let { hasLabel(confirm, it) && !hasLabel(forceStop, it) }
+    fun isCancel(t: CharSequence?) = t != null && norm(t).let { hasLabel(CANCEL, it) || hasLabel(cancel, it) }
 
     companion object {
-        /** Lower-case, no bidi / zero-width marks (ZWNJ too), Arabic ي/ك/ى folded to Persian ی/ک, no trailing ?!.: */
+        private val ZERO_WIDTH = Regex("[\\u200B\\u200D-\\u200F\\u202A-\\u202E\\u2066-\\u2069\\u061C\\uFEFF\\u00AD]")
+        /** Arabic diacritics (harakat, tanwin, shadda, sukun, hamza above / below, superscript alef) and tatweel. */
+        private val MARKS = Regex("[\\u064B-\\u065F\\u0670\\u0640]")
+        private val SPACES = Regex("\\s+")
+
+        /**
+         * Lower-case, no bidi / zero-width marks, Arabic ي/ك/ى folded to Persian ی/ک, no trailing ?!.:
+         * 1.3.1 (real HyperOS fa screens): the half-space ZWNJ (U+200C) and the other Unicode spaces become a normal
+         * space («داده‌ها» = «داده ها»), Arabic diacritics and the hamza above are dropped («حافظهٔ» = «حافظه»),
+         * ۀ → ه. Exact matching then also ignores where spaces fall ([hasLabel]: «پاک‌کردن» = «پاک کردن» = «پاککردن»).
+         */
         fun norm(t: CharSequence): String = t.toString().lowercase(Locale.ROOT)
-            .replace('\u00A0', ' ').replace(Regex("[\\u200B-\\u200F\\u202A-\\u202E\\u2066-\\u2069\\u061C\\uFEFF]"), "")
-            .replace('\u064A', '\u06CC').replace('\u0649', '\u06CC').replace('\u0643', '\u06A9')
-            .replace('\u0623', '\u0627').replace('\u0625', '\u0627')
-            .trim().trimEnd('?', '؟', '!', '.', '…', ':').trim()
-            .replace(Regex("\\s+"), " ")
+            .replace('\u200C', ' ').replace('\u00A0', ' ').replace('\u202F', ' ').replace('\u2009', ' ').replace('\u2007', ' ')
+            .replace(ZERO_WIDTH, "").replace(MARKS, "")
+            .replace('\u064A', '\u06CC').replace('\u0649', '\u06CC').replace('\u0643', '\u06A9').replace('\u06C0', '\u0647')
+            .replace('\u0623', '\u0627').replace('\u0625', '\u0627').replace('\u0622', '\u0627')
+            .trim().trimEnd('?', '؟', '!', '.', '…', ':', '؛').trim()
+            .replace(SPACES, " ")
+
+        /** [norm]ed text without any spaces: the key [hasLabel] compares. */
+        fun compact(n: String): String = n.replace(" ", "")
+
+        private val compactSets = java.util.Collections.synchronizedMap(java.util.IdentityHashMap<Set<String>, Set<String>>())
+
+        /** Is the [norm]ed [n] exactly one of [labels] (also [norm]ed), ignoring where the spaces fall? */
+        fun hasLabel(labels: Set<String>, n: String): Boolean {
+            if (n in labels) return true
+            if (labels.isEmpty()) return false
+            val c = compactSets[labels] ?: labels.mapTo(HashSet()) { compact(it) }.also {
+                if (compactSets.size > 64) compactSets.clear()
+                compactSets[labels] = it
+            }
+            return compact(n) in c
+        }
 
         /** Compact form for name comparison: [norm] without spaces. */
         fun key(t: CharSequence): String = norm(t).replace(" ", "")
@@ -198,9 +225,10 @@ object LabelSource {
     private val CACHE_KEYS = listOf("clear_cache_btn_text", "app_manager_clear_cache")
     private val CACHE_TITLE_KEYS = listOf("app_manager_dlg_clear_cache_title", "clear_cache_dlg_title")
     private val DATA_KEYS = listOf("app_manager_menu_clear_data", "app_manager_clear_all_data", "clear_user_data_text",
-        "clear_data_dlg_title", "app_manager_clear_data", "app_manager_dlg_clear_data_title", "clear_storage", "clear_storage_text")
+        "clear_data_dlg_title", "app_manager_clear_data", "app_manager_dlg_clear_data_title", "clear_storage", "clear_storage_text",
+        "app_manager_clear_data_dlg_title")
     private val STORAGE_KEYS = listOf("storage_settings_for_app", "storage_use", "storage_settings", "app_manager_storage")
-    private val MANAGE_SPACE_KEYS = listOf("app_manager_manage_space", "manage_space_text")
+    private val MANAGE_SPACE_KEYS = listOf("app_manager_manage_space", "manage_space_text", "app_manager_menu_manage_space", "manage_space")
 
     private val cachedCache = KeyedCache<com.milad.frostpro.engine.cache.CacheLabels>()
 
@@ -215,7 +243,7 @@ object LabelSource {
     private fun loadCache(context: Context, locales: List<Locale>): com.milad.frostpro.engine.cache.CacheLabels {
         val b = com.milad.frostpro.engine.cache.CacheLabels.builtin()
         val cc = HashSet(b.clearCache); val title = HashSet(b.cacheTitle); val data = HashSet(b.clearData)
-        val storage = HashSet(b.storageEntry); val manage = HashSet<String>(); val openers = HashSet<String>()
+        val storage = HashSet(b.storageEntry); val manage = HashSet(b.manageSpace); val openers = HashSet<String>()
         val pm = context.packageManager
         for (pkg in SOURCE_PACKAGES) {
             val base = runCatching { pm.getResourcesForApplication(pkg) }.getOrNull() ?: continue
@@ -232,7 +260,7 @@ object LabelSource {
             }
         }
         // A word is never both: anything that also means "data" is dropped from the cache / storage sets.
-        cc.removeAll(data); title.removeAll(data); storage.removeAll(data)
+        cc.removeAll(data); title.removeAll(data); storage.removeAll(data); manage.removeAll(cc)
         cc.remove(""); title.remove(""); storage.remove("")
         com.milad.frostpro.engine.cache.CacheSafety.sheetOpenerExtra = openers
         val fs = get(context)

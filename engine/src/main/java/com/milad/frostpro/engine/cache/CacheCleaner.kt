@@ -120,7 +120,7 @@ class CacheCleaner internal constructor(private val context: Context, private va
         // the user has looked at the result (and at that app's data) and said it looked right.
         val trial = backend == CacheBackend.ACCESSIBILITY && !settings.cacheA11yTrialOk.value && allOrder.isNotEmpty()
         // the test app: the biggest cache that Accessibility may actually work on
-        val trialPkg = if (trial) (allOrder.firstOrNull { it !in a11yNever() } ?: allOrder.first()) else null
+        val trialPkg = if (trial) CacheSelection.trialPick(allOrder, trialFacts(allOrder, sizes), a11yNever()) else null
         val order = if (trialPkg != null) listOf(trialPkg) else allOrder
         val trialRemaining = if (trialPkg != null) allOrder - trialPkg else emptyList()
         val results = ArrayList<CacheResult>()
@@ -196,6 +196,17 @@ class CacheCleaner internal constructor(private val context: Context, private va
     }
 
     /** Never driven through App info by Accessibility: the apps that host App info / the screen itself. */
+    private fun trialFacts(pkgs: List<String>, sizes: Map<String, Long>): Map<String, CacheSelection.TrialFacts> {
+        val pm = context.packageManager
+        return pkgs.mapNotNull { p ->
+            runCatching {
+                val ai = pm.getApplicationInfo(p, 0)
+                CacheSelection.TrialFacts(p, sizes[p] ?: 0L, ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0,
+                    pm.getLaunchIntentForPackage(p) != null, !ai.manageSpaceActivityName.isNullOrBlank())
+            }.getOrNull()?.let { p to it }
+        }.toMap()
+    }
+
     private fun a11yNever() = setOf("com.android.settings", "com.miui.securitycenter", "com.android.systemui", "android", context.packageName)
 
     private suspend fun accessibility(order: List<String>, progress: (Int, String?) -> Unit): List<CacheResult> {

@@ -65,6 +65,15 @@ Grab `FrostPro-vX.Y.Z.apk` from the [Releases](https://github.com/Miladx79/Frost
   app is verified by re-reading its cache size
 - Home tile, Quick Settings tile, daily / weekly schedule (waits for unlock with Accessibility)
 
+**New in 1.3.1 (from a real HyperOS 2 log)**
+- **Keep my VPN running** (on by default): Boost never stops the app whose VPN is connected; Play Store, Play services,
+  Xiaomi push and WebView are never Boost targets; one-tap "never touch your messengers" suggestion in Exceptions
+- HyperOS clear cache: Persian labels in every spelling (half-space, «حافظهٔ», Arabic ي/ك), gesture taps no longer
+  land on FrostPro's cover, "Manage space" apps skipped with a reason, the test run picks an ordinary app; a compact
+  screen dump (digits masked) goes into the log when a step fails
+- One notice instead of a note on every row when the chosen level needs Shizuku / root; Diagnostics explains
+  "SwipeUpClean" (closed from Recents) with a lock-in-Recents / Autostart guide; interrupted runs are reported
+
 **New in 1.3.0 (Accessibility-only friendly)**
 - **Keep Accessibility on**: grant `WRITE_SECURE_SETTINGS` once (`adb shell pm grant com.milad.frostpro android.permission.WRITE_SECURE_SETTINGS`,
   or one tap with Shizuku) and FrostPro switches its own service back on when HyperOS turns it off, and repairs it when it is
@@ -203,6 +212,7 @@ Every adapted source and every library with its licence is listed in [THIRD_PART
 - چهار سطح فریز: **توقف اجباری** ← **محدودیت پس‌زمینه** ← **تعلیق** ← **فریز عمیق** (غیرفعال‌سازی یا پنهان‌سازی)
 - موتور چندروشی با **جایگزینی خودکار** و ثبت روش و سطحی که هر برنامه با آن فریز شده (آزادسازی همیشه با همان روش)
 - **بررسی نتیجه** با پرچم‌های خود اندروید، و **محافظ ایمنی** برای برنامه‌های سیستمی و پیش‌فرض
+- **۱.۳.۱**: «وی‌پی‌انم روشن بماند» (بوست وی‌پی‌ان وصل را متوقف نمی‌کند)؛ پاک کردن حافظهٔ پنهان در هایپراواس با برچسب‌های فارسی در هر املا، رد کردن برنامه‌های «مدیریت فضا» و خلاصهٔ صفحه در گزارش هنگام خطا؛ یک اعلان به‌جای تکرار «نیاز به شیزوکو یا روت»؛ راهنمای قفل کردن فراست‌پرو در برنامه‌های اخیر (SwipeUpClean)؛ پیشنهاد افزودن پیام‌رسان‌ها به استثناها.
 - **۱.۳.۰**: **روشن نگه داشتن دسترس‌پذیری** با یک بار اعطای `WRITE_SECURE_SETTINGS` (فرمان adb یا یک لمس با شیزوکو)؛
   **فریز و قفل / بوست و قفل** (کاشی، میان‌بر و گزینهٔ «قفل پس از پایان»)؛ کاشی **بستن برنامه** و میان‌بر **بستن برنامهٔ قبلی**؛
   میان‌بر **بوست و باز کردن** برای بازی‌ها؛ **هرگز هنگام تماس کار نمی‌کند**؛ پیشنهاد **برنامه‌های کم‌استفاده**؛ **نشان‌های بیدار شدن**

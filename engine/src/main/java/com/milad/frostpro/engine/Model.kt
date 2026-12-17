@@ -133,6 +133,10 @@ object RunControl {
     const val NOT_STOPPED = "the app did not stop (not confirmed by Android)"
     const val CANNOT_OPEN = "cannot open App info"
     const val SKIPPED_BUSY = "skipped: running foreground service"
+    /** 1.3.1: Boost kept the app whose VPN is connected ("Keep my VPN running"). */
+    const val SKIPPED_VPN = "kept running: your connected VPN"
+    /** 1.3.1: one line per run instead of one per app: the chosen level needs Shizuku / root, apps were force-stopped. */
+    const val DEGRADED_RUN = "this level needs Shizuku or root — apps were force-stopped instead"
     const val RESTARTED = "stopped, but it started again right away"
     const val VPN_ALWAYS_ON = "VPN still connected: this app is the Always-on VPN, so Android restarts it — turn off Always-on VPN to stop it"
     /** 1.0.2-1.1.0 failure (kept so old History rows still translate). */

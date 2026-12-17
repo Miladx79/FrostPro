@@ -58,16 +58,24 @@ object LogExport {
             append(com.milad.frostpro.engine.ExitReasons.text(com.milad.frostpro.engine.ExitReasons.read(context)))
             val off = com.milad.frostpro.engine.RestartWatch.offenders(context)
             if (off.isNotEmpty()) appendLine("Came back on their own: " + off.take(10).joinToString { "${it.pkg}×${it.count}" })
-            appendLine("VPN active (as seen by FrostPro): ${VpnFacts.vpnActive(context)} · Always-on VPN app: ${VpnFacts.alwaysOnApp(context) ?: "unknown"}")
+            appendLine("VPN active (as seen by FrostPro): ${VpnFacts.vpnActive(context)} · Always-on VPN app: ${VpnFacts.alwaysOnApp(context) ?: "unknown"}" +
+                " · keep VPN ${app.data.settings.keepVpn.value} · VPN app(s) kept by Boost now: ${runCatching { app.engine.vpnOwners().joinToString() }.getOrNull()?.ifEmpty { "none" } ?: "?"}")
             appendLine("Settings: boost level ${app.data.settings.boostLevel.value}, skip busy ${app.data.settings.skipMedia.value}, " +
                 "a11y speed ${app.data.settings.a11ySpeed.value}, default level ${app.data.settings.defaultLevel.value}, " +
                 "skip idle ${app.data.settings.skipIdleApps.value} (${com.milad.frostpro.engine.IdleMemo.all(context).size} remembered as not running), " +
-                "Freeze list ${app.data.settings.frostList.value.size} apps")
+                "Freeze list ${app.data.settings.frostList.value.size} apps, " +
+                // 1.3.1
+                "boost system apps ${app.data.settings.boostIncludeSystem.value}, boost recent ${app.data.settings.boostRecentHours.value} h, " +
+                "exceptions ${app.data.settings.exceptions.value.size}, overlay ${app.data.settings.a11yOverlay.value}, " +
+                "effective default level ${runCatching { app.engine.effectiveLevel(com.milad.frostpro.engine.Level.of(app.data.settings.defaultLevel.value))?.key }.getOrNull() ?: "none"}")
             val st = app.data.settings
             appendLine("Clear cache: backend ${app.engine.cache.backend().key}, " +
                 "last ${if (st.cacheLastCleaned.value > 0) java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(java.util.Date(st.cacheLastCleaned.value)) else "never"}, " +
                 "freed ${st.cacheLastFreed.value / 1000} KB (total ${st.cacheTotalFreed.value / 1_000_000} MB), exclusions ${st.cacheExclusions.value.size}, " +
                 "min ${st.cacheMinMb.value} MB, system ${st.cacheIncludeSystem.value}, pending ${st.cachePending.value}")
+            // 1.3.1: what the screen showed when an Accessibility step failed (compact, digits masked)
+            val dumps = com.milad.frostpro.engine.a11y.A11yDiag.read(context)
+            if (dumps.isNotBlank()) { appendLine(); appendLine("Accessibility screen dumps (last failures, newest last):"); appendLine(dumps.trimEnd()) }
             appendLine()
             appendLine("History (newest first):")
             append(app.data.history.exportText())

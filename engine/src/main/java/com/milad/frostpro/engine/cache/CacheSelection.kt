@@ -81,6 +81,43 @@ object CacheSelection {
         items.filter { it.pkg in selected }.sumOf { it.cacheBytes.coerceAtLeast(0) }
 
     /** Order for a run: biggest cache first, so a cancelled run already freed the most. */
+    /** What the one-app test run needs to know about a candidate (1.3.1). */
+    data class TrialFacts(val pkg: String, val cacheBytes: Long, val system: Boolean, val launchable: Boolean, val manageSpace: Boolean)
+
+    /** Cloners / dual-space / work-profile hosts: their App info and storage are unusual (never the test app). */
+    val CLONER_PREFIXES = listOf(
+        "com.ludashi.", "com.lbe.parallel", "com.parallel.space", "com.excelliance.", "com.polestar.multiaccount", "info.cloneapp.",
+        "com.oasisfeng.island", "com.applisto.appcloner", "com.app.hider", "do.multiple.cloner", "com.cloneapp.", "com.dualspace.",
+        "com.jumobile.multiapp", "com.bly.dkplat", "com.lody.virtual", "io.va.exposed", "com.vmos.",
+    )
+    private val CLONER_WORDS = listOf("dualspace", "multiaccount", "multiapp", "parallel", "cloner", "appclone", "virtualapp")
+
+    fun isCloner(pkg: String): Boolean {
+        val p = pkg.lowercase()
+        return CLONER_PREFIXES.any { p.startsWith(it) } || CLONER_WORDS.any { p.contains(it) }
+    }
+
+    /** A test run should show a real, visible saving. */
+    const val TRIAL_MIN_BYTES = 5L * 1024 * 1024
+
+    /**
+     * 1.3.1: the app the first Accessibility clean is tried on: an ordinary user app the user can open (launcher
+     * entry), no cloner / dual-space app, no app with its own storage screen, never one of [never], with the largest
+     * cache — at least [TRIAL_MIN_BYTES] when one has that much. Falls back step by step; null only when [order] is empty.
+     * (1.3.0 took the biggest cache, which on the user's phone was a Dual Space plugin whose page has no cache option.)
+     */
+    fun trialPick(order: List<String>, facts: Map<String, TrialFacts>, never: Set<String>): String? {
+        if (order.isEmpty()) return null
+        val ok = order.filter { it !in never }
+        fun f(p: String) = facts[p]
+        val normal = ok.filter { p -> f(p)?.let { !it.system && it.launchable && !it.manageSpace } == true && !isCloner(p) }
+        val bySize = compareByDescending<String> { f(it)?.cacheBytes ?: 0L }
+        normal.filter { (f(it)?.cacheBytes ?: 0L) >= TRIAL_MIN_BYTES }.sortedWith(bySize).firstOrNull()?.let { return it }
+        normal.sortedWith(bySize).firstOrNull()?.let { return it }
+        ok.filter { !isCloner(it) && f(it)?.manageSpace != true }.sortedWith(bySize).firstOrNull()?.let { return it }
+        return ok.firstOrNull() ?: order.first()
+    }
+
     fun runOrder(selected: Collection<String>, sizes: Map<String, Long>): List<String> =
         selected.distinct().sortedByDescending { sizes[it] ?: -1L }
 }
