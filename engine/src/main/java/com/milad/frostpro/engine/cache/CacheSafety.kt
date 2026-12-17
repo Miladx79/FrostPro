@@ -148,13 +148,29 @@ object CacheSafety {
     }
 
     /** Words meaning "all" (a dialog / row that says "all" is never confirmed: "Clear all data", "Delete all app data?"). */
-    private val ALL_LATIN = Regex("(?U)\\b(all|alle|alles|tous|toutes|tout|todos|todas|todo|tutti|tutte|tüm|tümü|semua|wszystkie|toate|alla|kaikki)\\b")
+    // 1.2.1: was Regex("(?U)\\b(all|…)\\b"). Android's regex engine (ICU) rejects the (?U) flag: CacheSafety failed to
+    // initialise and every Accessibility clear cache crashed FrostPro (found by the emulator E2E tests; the JVM unit
+    // tests passed because desktop Java supports the flag). Plain whole-word matching instead, no regex.
+    private val ALL_LATIN = listOf("all", "alle", "alles", "tous", "toutes", "tout", "todos", "todas", "todo", "tutti", "tutte", "tüm", "tümü",
+        "semua", "wszystkie", "toate", "alla", "kaikki")
     val ALL_WORDS: List<String> = listOf("همه", "همهٔ", "تمام", "تمامی", "جميع", "كل", "کل", "все", "всё", "всі", "全部", "所有", "すべて", "全て", "모든", "전체", "tất cả", "ทั้งหมด", "सभी")
         .map { Labels.norm(it) }
 
+    /** [w] occurs in [n] with no letter or digit right before or after it. */
+    private fun wholeWord(n: String, w: String): Boolean {
+        var i = n.indexOf(w)
+        while (i >= 0) {
+            val before = i == 0 || !n[i - 1].isLetterOrDigit()
+            val after = i + w.length >= n.length || !n[i + w.length].isLetterOrDigit()
+            if (before && after) return true
+            i = n.indexOf(w, i + 1)
+        }
+        return false
+    }
+
     /** Does the (normalized) text say "all"? Latin words as whole words; other scripts as substrings. */
     fun mentionsAll(n: String): Boolean {
-        if (ALL_LATIN.containsMatchIn(n)) return true
+        if (ALL_LATIN.any { w -> wholeWord(n, w) }) return true
         return ALL_WORDS.any { w ->
             var i = n.indexOf(w)
             while (i >= 0) {

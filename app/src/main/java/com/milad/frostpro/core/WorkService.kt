@@ -59,6 +59,13 @@ class WorkService : Service() {
         const val CANCEL = "com.milad.frostpro.work.CANCEL"
         /** 1.2.0: clear cache. arg null = automatic selection (tile / schedule / unlock), else [confirmedCache]. */
         const val CLEAN_CACHE = "com.milad.frostpro.work.CLEAN_CACHE"
+        /** 1.3.0: Freeze list / Boost, then lock the phone. */
+        const val FREEZE_LOCK = "com.milad.frostpro.work.FREEZE_LOCK"
+        const val BOOST_LOCK = "com.milad.frostpro.work.BOOST_LOCK"
+        /** 1.3.0: force-stop the app on screen (arg = package, or null = the app the user just left). */
+        const val CLOSE_CURRENT = "com.milad.frostpro.work.CLOSE_CURRENT"
+        /** 1.3.0: Boost everything except arg, then open arg. */
+        const val BOOST_OPEN = "com.milad.frostpro.work.BOOST_OPEN"
 
         private const val EXTRA_SOURCE = "source"
         private const val EXTRA_ARG = "arg"
@@ -170,8 +177,19 @@ class WorkService : Service() {
     private class Runner(private val context: Context, private val service: WorkService?) {
         private val app = FrostApp.from(context)
 
-        suspend fun run(action: String, source: Source, arg: String?) {
+        suspend fun run(action0: String, source: Source, arg: String?) {
             val engine = app.engine
+            // 1.3.0: "… & lock" = the same job, then the lock screen. The "lock when done" option does the same for
+            // Freeze list / Boost started outside the app.
+            val lockAfter = com.milad.frostpro.engine.LockPolicy.lockAfter(
+                explicit = action0 == FREEZE_LOCK || action0 == BOOST_LOCK,
+                option = app.data.settings.lockAfterRuns.value,
+                listOrBoost = action0 == BOOST || action0 == FREEZE_LIST,
+                source = source,
+            )
+            val action = when (action0) { FREEZE_LOCK -> FREEZE_LIST; BOOST_LOCK -> BOOST; else -> action0 }
+            if (action == CLOSE_CURRENT) { closeCurrent(source, arg); return }
+            if (action == BOOST_OPEN) { boostOpen(source, arg); return }
             val title = when (action) {
                 BOOST -> context.getString(R.string.notif_boost_title)
                 FREEZE_LIST -> context.getString(R.string.notif_freeze_list_title)
@@ -247,6 +265,63 @@ class WorkService : Service() {
             if (FrostAccessibilityService.launchBlocked.value && report?.failed?.any { it.error == com.milad.frostpro.engine.RunControl.LAUNCH_BLOCKED } == true) {
                 Notifications.launchBlocked(context)
             }
+            if (lockAfter) {
+                kotlinx.coroutines.delay(800) // let the accessibility run go Back / Home first
+                if (!com.milad.frostpro.engine.ScreenLock.lock(context) && !com.milad.frostpro.engine.CallGuard.inCall(context)) toastMain(context.getString(R.string.lock_unavailable))
+            }
+        }
+
+        /** 1.3.0: force-stop the app on screen / the app the user just left (tile, shortcut). */
+        private suspend fun closeCurrent(source: Source, arg: String?) {
+            val title = context.getString(R.string.close_app_title)
+            val pkg = arg ?: com.milad.frostpro.engine.ForegroundPicker.current(context)
+            if (pkg == null) { toastMain(context.getString(R.string.close_nothing)); return }
+            val label = app.engine.inspector.label(pkg)
+            if (app.engine.guard.isProtected(pkg, app.data.settings.protectDefaults.value)) {
+                toastMain(context.getString(R.string.close_protected, label)); return
+            }
+            // Go Home first: App info must not open on top of the app that is being closed.
+            FrostAccessibilityService.instance?.leaveToHome()
+            val report = try {
+                withTimeoutOrNull(Watchdog.batchBudgetMs(1)) {
+                    app.engine.freeze(listOf(pkg), com.milad.frostpro.engine.Level.FORCE_STOP, source, skipForeground = false)
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                CrashLog.write(context, "WorkService close current", e); null
+            }
+            runCatching { com.milad.frostpro.widget.FrostWidget.updateAll(context) }
+            _finished.tryEmit(Finished(CLOSE_CURRENT, title, report))
+            if (report != null) {
+                ActionTileState.last = Actions.summary(context, report)
+                toastMain(if (report.done.isNotEmpty()) context.getString(R.string.close_done, label) else "$title — ${Actions.summary(context, report)}")
+            } else toastMain(context.getString(R.string.work_timed_out))
+            refreshTiles()
+        }
+
+        /** 1.3.0 "Boost & open" (game mode lite): Boost every other app, then open [arg]. */
+        private suspend fun boostOpen(source: Source, arg: String?) {
+            val pkg = arg ?: return
+            val title = context.getString(R.string.boost_open_title)
+            val plan = runCatching { app.engine.boostPlan() }.getOrNull()
+            val targets = plan?.targets.orEmpty().filter { it != pkg }
+            if (service != null) runCatching {
+                NotificationManagerCompat.from(context).notify(Notifications.ID_WORK,
+                    Notifications.workProgress(context, Progress(targets.size.coerceAtLeast(1), 0, null, null, null, Progress.Verb.BOOST), title, targets.size))
+            }
+            val report = if (targets.isEmpty()) null else try {
+                withTimeoutOrNull(Watchdog.batchBudgetMs(targets.size)) {
+                    Actions.boost(context, source, toast = false, targets = targets, skippedBusy = plan?.skippedBusy)
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                CrashLog.write(context, "WorkService boost & open", e); null
+            }
+            if (report != null) ActionTileState.last = Actions.summary(context, report)
+            _finished.tryEmit(Finished(BOOST_OPEN, title, report))
+            kotlinx.coroutines.delay(400)
+            if (!app.engine.unfreezeAndLaunch(pkg, source)) toastMain(context.getString(R.string.launch_failed))
+            else if (report != null && report.freedBytes > 0) toastMain("$title — ${Actions.summary(context, report)}")
         }
 
         /** Clear cache (1.2.0): same notification progress / Cancel / banner path as the freeze jobs. */
@@ -255,7 +330,7 @@ class WorkService : Service() {
             val picked = confirmedCache.also { confirmedCache = null }
             // A scheduled clean with only Accessibility needs the screen: wait for the next unlock instead of failing.
             if (picked == null && source == Source.SCHEDULE && cleaner.backend() == com.milad.frostpro.engine.cache.CacheBackend.ACCESSIBILITY &&
-                !com.milad.frostpro.engine.ScreenState.usable(context)) {
+                (!com.milad.frostpro.engine.ScreenState.usable(context) || com.milad.frostpro.engine.CallGuard.inCall(context))) {
                 app.data.settings.cachePending.value = true
                 runCatching { Automation.sync(context) }
                 app.data.history.add(com.milad.frostpro.data.HistoryEntry(System.currentTimeMillis(), "info", "", context.getString(R.string.cache_title),
@@ -304,6 +379,9 @@ class WorkService : Service() {
             runCatching { TileService.requestListeningState(context, ComponentName(context, BoostTileService::class.java)) }
             runCatching { TileService.requestListeningState(context, ComponentName(context, FreezeListTileService::class.java)) }
             runCatching { TileService.requestListeningState(context, ComponentName(context, com.milad.frostpro.tiles.CacheTileService::class.java)) }
+            runCatching { TileService.requestListeningState(context, ComponentName(context, com.milad.frostpro.tiles.FreezeLockTileService::class.java)) }
+            runCatching { TileService.requestListeningState(context, ComponentName(context, com.milad.frostpro.tiles.BoostLockTileService::class.java)) }
+            runCatching { TileService.requestListeningState(context, ComponentName(context, com.milad.frostpro.tiles.CloseAppTileService::class.java)) }
         }
     }
 }

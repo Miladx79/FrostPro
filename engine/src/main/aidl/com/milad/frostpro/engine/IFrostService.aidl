@@ -30,4 +30,6 @@ interface IFrostService {
      * and wipes all data).
      */
     boolean clearCache(String pkg, int userId) = 17;
+    /** 1.3.0: `pm grant <pkg> android.permission.WRITE_SECURE_SETTINGS` (only that permission; accessibility self-heal). */
+    boolean grantSecureSettings(String pkg) = 18;
 }

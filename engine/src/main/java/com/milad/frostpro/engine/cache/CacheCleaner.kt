@@ -91,7 +91,8 @@ class CacheCleaner internal constructor(private val context: Context, private va
     /** The best way to clear other apps' caches right now. */
     suspend fun backend(): CacheBackend = withContext(Dispatchers.IO) {
         when {
-            ShizukuConnector.isReady -> CacheBackend.SHIZUKU
+            // Android 14+: Shizuku in adb (shell) mode may no longer clear other apps' caches; Shizuku as root still can.
+            ShizukuConnector.isReady && ShizukuConnector.canClearCaches() -> CacheBackend.SHIZUKU
             settings.rootEnabled.value && (RootConnector.granted.value == true || RootConnector.peek()) -> CacheBackend.ROOT
             FrostAccessibilityService.instance != null || FrostAccessibilityService.isEnabled(context) -> CacheBackend.ACCESSIBILITY
             else -> CacheBackend.NONE
@@ -105,7 +106,7 @@ class CacheCleaner internal constructor(private val context: Context, private va
     suspend fun clean(pkgs: Collection<String>?, source: Source): CacheReport =
         engine.exclusive(Progress.Verb.CLEAN_CACHE) { withContext(Dispatchers.Default) { doClean(pkgs, source) } }
 
-    private suspend fun doClean(requested: Collection<String>?, source: Source): CacheReport {
+    private suspend fun doClean(requested: Collection<String>?, source: Source, shizukuRetried: Boolean = false): CacheReport {
         val t0 = System.currentTimeMillis()
         val scan = if (requested == null || _scan.value == null) rescan() else _scan.value!!
         val sizes = scan.items.associate { it.pkg to it.cacheBytes }
@@ -132,7 +133,21 @@ class CacheCleaner internal constructor(private val context: Context, private va
             CacheBackend.SHIZUKU, CacheBackend.ROOT -> {
                 val ops: PrivilegedOps? = if (backend == CacheBackend.SHIZUKU) ShizukuConnector.ops() else RootConnector.ops(context)
                 if (ops == null) order.forEach { results += CacheResult.Failed(it, "${backend.key} not ready") }
-                else results += privileged(ops, order, ::progress)
+                else {
+                    val r = privileged(ops, order, ::progress)
+                    // 1.3.0: Shizuku in adb mode whose cache clears free nothing on this phone (seen on Android 11):
+                    // remember it, and do this clean again with Accessibility / root (nothing was changed yet).
+                    if (backend == CacheBackend.SHIZUKU && !shizukuRetried && ShizukuConnector.shellMode() &&
+                        r.none { it is CacheResult.Cleaned && it.note != CacheText.NOTHING } &&
+                        r.any { it is CacheResult.Failed && it.error == CacheText.NOT_VERIFIED }) {
+                        ShizukuConnector.markCacheBroken()
+                        if (backend() != CacheBackend.SHIZUKU) {
+                            engine.setProgress(null)
+                            return doClean(requested, source, shizukuRetried = true)
+                        }
+                    }
+                    results += r
+                }
             }
             CacheBackend.ACCESSIBILITY -> results += accessibility(order, ::progress)
             CacheBackend.NONE -> order.forEach { results += CacheResult.Skipped(it, CacheText.NEEDS_BACKEND) }
@@ -189,6 +204,8 @@ class CacheCleaner internal constructor(private val context: Context, private va
                 CacheResult.Failed(it, if (FrostAccessibilityService.isEnabled(context)) RunControl.A11Y_NOT_RUNNING else RunControl.A11Y_OFF)
             }
         if (!ScreenState.usable(context)) return order.map { CacheResult.Skipped(it, CacheText.SCREEN_OFF) }
+        // 1.3.0: never over a call screen
+        if (com.milad.frostpro.engine.CallGuard.inCall(context)) return order.map { CacheResult.Skipped(it, CacheText.IN_CALL) }
         // Never drive App info of the apps that host App info / the screen itself.
         val never = a11yNever()
         val (skip, run) = order.partition { it in never }

@@ -378,6 +378,8 @@ private fun AccessibilitySetup() {
             }
         }) { Text(stringResource(R.string.enable_a11y_auto)) }
     }
+    // 1.3.0: keep the service alive (WRITE_SECURE_SETTINGS, granted once)
+    com.milad.frostpro.ui.common.SelfHealCard()
     OemChecklist()
     SectionCard(stringResource(R.string.a11y_options), icon = R.drawable.ms_tune) {
         val overlay by app.data.settings.a11yOverlay.flow.collectAsState()
@@ -395,6 +397,7 @@ private fun AccessibilitySetup() {
         SegmentedChoice(listOf("back" to stringResource(R.string.finish_back), "home" to stringResource(R.string.finish_home)), finish, { app.data.settings.a11yFinish.value = it })
     }
     NoticeCard(R.drawable.ms_info, stringResource(R.string.a11y_limits), c.surfaceContainerHigh, c.onSurfaceVariant)
+    NoticeCard(R.drawable.ms_call, stringResource(R.string.call_guard_note), c.surfaceContainerHigh, c.onSurfaceVariant)
 }
 
 /** The prominent disclosure shown before the user turns the accessibility service on. */

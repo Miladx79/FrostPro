@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application android:label="@string/app_name" android:allowBackup="false">
+        <activity android:name=".DummyActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service android:name=".DummyFgService" android:exported="false" />
+        <service android:name=".DummyBgService" android:exported="false" />
+        <!-- the VpnService is declared only in the "vpn" flavour (src/vpn/AndroidManifest.xml): every other dummy must
+             not look like a VPN app (FrostPro never treats a VPN app as busy) -->
+    </application>
+</manifest>

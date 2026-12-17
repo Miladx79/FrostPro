@@ -98,7 +98,18 @@ fun OemChecklist(showA11y: Boolean = false) {
             }
             StepCard(++n, stringResource(R.string.oem_step_battery), stringResource(if (OemCompat.isXiaomi) R.string.oem_step_battery_body_xiaomi else R.string.oem_step_battery_body),
                 done = battery) {
-                if (!battery) FilledTonalButton(onClick = { open(OemCompat.batteryIntents(ctx)) }, shape = CircleShape) { Text(stringResource(R.string.oem_open_battery)) }
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!battery) FilledTonalButton(onClick = { open(OemCompat.batteryIntents(ctx)) }, shape = CircleShape) { Text(stringResource(R.string.oem_open_battery)) }
+                    // 1.3.0: HyperOS per-app battery saver page → "No restrictions"
+                    if (OemCompat.isXiaomi) FilledTonalButton(onClick = {
+                        open(OemCompat.batterySaverIntents(ctx, ctx.packageName, ctx.getString(R.string.app_name)))
+                    }, shape = CircleShape) { Text(stringResource(R.string.oem_open_battery_saver)) }
+                }
+            }
+            // 1.3.0: Android 11+ "Pause app activity if unused" would take back Usage access and Accessibility
+            val unusedOff = remember(tick) { OemCompat.unusedRestrictionsOff(ctx) }
+            if (unusedOff != null) StepCard(++n, stringResource(R.string.oem_step_unused), stringResource(R.string.oem_step_unused_body), done = unusedOff) {
+                if (!unusedOff) FilledTonalButton(onClick = { open(OemCompat.unusedRestrictionsIntents(ctx)) }, shape = CircleShape) { Text(stringResource(R.string.oem_open_unused)) }
             }
             if (OemCompat.isXiaomi) StepCard(++n, stringResource(R.string.oem_step_lock), stringResource(R.string.oem_step_lock_body))
         }

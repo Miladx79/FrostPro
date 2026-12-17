@@ -17,6 +17,12 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- 1.3.0 accessibility self-heal: never granted at install. The user grants it once with
+         `adb shell pm grant com.milad.frostpro android.permission.WRITE_SECURE_SETTINGS` (or FrostPro does it through
+         Shizuku); FrostPro then only adds / re-adds its OWN entry in enabled_accessibility_services. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <!-- Used only for the GitHub release check of Miladx79/FrostPro (Settings → Updates). -->
     <uses-permission android:name="android.permission.INTERNET" />
 
@@ -103,6 +109,36 @@
             android:exported="true"
             android:icon="@drawable/ic_tile_cache"
             android:label="@string/tile_cache"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".tiles.FreezeLockTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_freeze_lock"
+            android:label="@string/tile_freeze_lock"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".tiles.BoostLockTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_boost_lock"
+            android:label="@string/tile_boost_lock"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".tiles.CloseAppTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_close"
+            android:label="@string/tile_close_app"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

@@ -24,6 +24,11 @@ object Actions {
     const val UNFREEZE_ALL = "com.milad.frostpro.UNFREEZE_ALL"
     const val LAUNCH = "com.milad.frostpro.LAUNCH"
     const val FREEZE_GROUP = "com.milad.frostpro.FREEZE_GROUP"
+    /** 1.3.0 launcher shortcuts. */
+    const val FREEZE_LOCK = "com.milad.frostpro.FREEZE_LOCK"
+    const val BOOST_LOCK = "com.milad.frostpro.BOOST_LOCK"
+    const val CLOSE_LAST = "com.milad.frostpro.CLOSE_LAST"
+    const val BOOST_OPEN = "com.milad.frostpro.BOOST_OPEN"
 
     suspend fun boost(context: Context, source: Source, toast: Boolean = true, targets: List<String>? = null, skippedBusy: List<String>? = null): Report {
         val r = context.engine.boost(source, targets, skippedBusy)
@@ -99,6 +104,11 @@ class ActionActivity : Activity() {
             Actions.FREEZE_LIST -> WorkService.start(ctx, WorkService.FREEZE_LIST, Source.SHORTCUT)
             Actions.UNFREEZE_ALL -> WorkService.start(ctx, WorkService.UNFREEZE_ALL, Source.SHORTCUT)
             Actions.FREEZE_GROUP -> intent?.getStringExtra("group")?.let { WorkService.start(ctx, WorkService.FREEZE_GROUP, Source.SHORTCUT, it) }
+            Actions.FREEZE_LOCK -> WorkService.start(ctx, WorkService.FREEZE_LOCK, Source.SHORTCUT)
+            Actions.BOOST_LOCK -> WorkService.start(ctx, WorkService.BOOST_LOCK, Source.SHORTCUT)
+            // the launcher is in front now: close the app the user just left
+            Actions.CLOSE_LAST -> WorkService.start(ctx, WorkService.CLOSE_CURRENT, Source.SHORTCUT)
+            Actions.BOOST_OPEN -> pkg?.let { WorkService.start(ctx, WorkService.BOOST_OPEN, Source.SHORTCUT, it) }
             Actions.LAUNCH -> app.scope.launch {
                 if (pkg != null && !app.engine.unfreezeAndLaunch(pkg, Source.SHORTCUT)) {
                     withContext(Dispatchers.Main) { Toast.makeText(ctx, R.string.launch_failed, Toast.LENGTH_LONG).show() }
@@ -146,6 +156,11 @@ class SystemReceiver : BroadcastReceiver() {
         Schedules.rescheduleAll(context)
         Automation.sync(context)
         Shortcuts.publishDynamic(context)
+        // 1.3.0: after a reboot / update, put the accessibility service back if FrostPro may
+        val pending = goAsync()
+        FrostApp.from(context).scope.launch {
+            try { runCatching { com.milad.frostpro.engine.a11y.A11ySelfHeal.heal(context, intent.action ?: "boot") } } finally { pending.finish() }
+        }
     }
 }
 

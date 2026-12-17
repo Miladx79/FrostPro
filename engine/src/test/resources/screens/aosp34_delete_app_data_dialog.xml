@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<hierarchy rotation="0">
+<node text="" resource-id="" class="android.widget.FrameLayout" package="com.android.settings" clickable="false" enabled="true" scrollable="false" bounds="[0,0][1080,2400]"><node text="" resource-id="com.android.settings:id/recycler_view" class="androidx.recyclerview.widget.RecyclerView" package="com.android.settings" clickable="false" enabled="true" scrollable="true" bounds="[0,300][1080,2400]"><node text="Frost Dummy Cache" resource-id="com.android.settings:id/entity_header_title" class="android.widget.TextView" package="com.android.settings" clickable="false" enabled="true" scrollable="false" bounds="[300,350][780,420]"></node>
+<node text="" resource-id="" class="android.widget.LinearLayout" package="com.android.settings" clickable="true" enabled="true" scrollable="false" bounds="[0,500][1080,670]"><node text="Storage used" resource-id="android:id/title" class="android.widget.TextView" package="com.android.settings" clickable="false" enabled="true" scrollable="false" bounds="[180,530][1000,590]"></node>
+<node text="Internal shared storage" resource-id="android:id/summary" class="android.widget.TextView" package="com.android.settings" clickable="false" enabled="true" scrollable="false" bounds="[180,595][1000,650]"></node>
+</node>
+<node text="" resource-id="" class="android.widget.LinearLayout" package="com.android.settings" clickable="false" enabled="true" scrollable="false" bounds="[0,700][1080,880]"><node text="Clear storage" resource-id="com.android.settings:id/button1" class="android.widget.Button" package="com.android.settings" clickable="true" enabled="true" scrollable="false" bounds="[30,720][540,860]"></node>
+<node text="Clear cache" resource-id="com.android.settings:id/button2" class="android.widget.Button" package="com.android.settings" clickable="true" enabled="true" scrollable="false" bounds="[540,720][1050,860]"></node>
+</node>
+<node text="" resource-id="" class="android.widget.LinearLayout" package="com.android.settings" clickable="true" enabled="true" scrollable="false" bounds="[0,900][1080,1070]"><node text="Space used" resource-id="android:id/title" class="android.widget.TextView" package="com.android.settings" clickable="false" enabled="true" scrollable="false" bounds="[180,930][1000,990]"></node>
+</node>
+<node text="" resource-id="" class="android.widget.LinearLayout" package="com.android.settings" clickable="true" enabled="true" scrollable="false" bounds="[0,1070][1080,1240]"><node text="App size" resource-id="android:id/title" class="android.widget.TextView" package="com.android.settings" clickable="false" enabled="true" scrollable="false" bounds="[180,1100][1000,1160]"></node>
+<node text="24.58 kB" resource-id="android:id/summary" class="android.widget.TextView" package="com.android.settings" clickable="false" enabled="true" scrollable="false" bounds="[180,1165][1000,1220]"></node>
+</node>
+<node text="" resource-id="" class="android.widget.LinearLayout" package="com.android.settings" clickable="true" enabled="true" scrollable="false" bounds="[0,1240][1080,1410]"><node text="User data" resource-id="android:id/title" class="android.widget.TextView" package="com.android.settings" clickable="false" enabled="true" scrollable="false" bounds="[180,1270][1000,1330]"></node>
+<node text="40.96 kB" resource-id="android:id/summary" class="android.widget.TextView" package="com.android.settings" clickable="false" enabled="true" scrollable="false" bounds="[180,1335][1000,1390]"></node>
+</node>
+<node text="" resource-id="" class="android.widget.LinearLayout" package="com.android.settings" clickable="true" enabled="true" scrollable="false" bounds="[0,1410][1080,1580]"><node text="Cache" resource-id="android:id/title" class="android.widget.TextView" package="com.android.settings" clickable="false" enabled="true" scrollable="false" bounds="[180,1440][1000,1500]"></node>
+<node text="12.58 MB" resource-id="android:id/summary" class="android.widget.TextView" package="com.android.settings" clickable="false" enabled="true" scrollable="false" bounds="[180,1505][1000,1560]"></node>
+</node>
+<node text="" resource-id="" class="android.widget.LinearLayout" package="com.android.settings" clickable="true" enabled="true" scrollable="false" bounds="[0,1580][1080,1750]"><node text="Total" resource-id="android:id/title" class="android.widget.TextView" package="com.android.settings" clickable="false" enabled="true" scrollable="false" bounds="[180,1610][1000,1670]"></node>
+<node text="12.65 MB" resource-id="android:id/summary" class="android.widget.TextView" package="com.android.settings" clickable="false" enabled="true" scrollable="false" bounds="[180,1675][1000,1730]"></node>
+</node>
+</node>
+</node>
+<node text="" resource-id="" class="android.widget.FrameLayout" package="com.android.settings" clickable="false" enabled="true" scrollable="false" bounds="[60,800][1020,1600]"><node text="" resource-id="android:id/parentPanel" class="android.widget.LinearLayout" package="com.android.settings" clickable="false" enabled="true" scrollable="false" bounds="[60,800][1020,1600]"><node text="Delete app data?" resource-id="android:id/alertTitle" class="android.widget.TextView" package="com.android.settings" clickable="false" enabled="true" scrollable="false" bounds="[120,860][960,930]"></node>
+<node text="All this app’s data will be deleted permanently. This includes all files, settings, accounts, databases, etc." resource-id="android:id/message" class="android.widget.TextView" package="com.android.settings" clickable="false" enabled="true" scrollable="false" bounds="[120,960][960,1200]"></node>
+<node text="Cancel" resource-id="android:id/button2" class="android.widget.Button" package="com.android.settings" clickable="true" enabled="true" scrollable="false" bounds="[500,1450][720,1560]"></node>
+<node text="Delete" resource-id="android:id/button1" class="android.widget.Button" package="com.android.settings" clickable="true" enabled="true" scrollable="false" bounds="[740,1450][960,1560]"></node>
+</node>
+</node>
+</hierarchy>

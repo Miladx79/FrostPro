@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<hierarchy rotation="0">
+
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]">
+    <node index="0" text="" resource-id="com.miui.securitycenter:id/action_bar_root" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]">
+      <node index="0" text="App info" resource-id="com.miui.securitycenter:id/action_bar_title" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[48,120][600,200]" />
+      <node index="1" text="" resource-id="android:id/content" class="android.widget.FrameLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,220][1080,2200]">
+        <node index="0" text="" resource-id="com.miui.securitycenter:id/list" class="androidx.recyclerview.widget.RecyclerView" package="com.miui.securitycenter" clickable="false" enabled="true" scrollable="true" bounds="[0,220][1080,2200]">
+          <node index="0" text="Frost Dummy Cache" resource-id="com.miui.securitycenter:id/app_manager_details_applabel" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[300,260][900,330]" />
+          <node index="1" text="Version 1.0" resource-id="com.miui.securitycenter:id/app_manager_details_appversion" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[300,340][900,390]" />
+          <node index="2" text="" resource-id="" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[0,450][1080,600]">
+            <node index="0" text="Storage" resource-id="android:id/title" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[48,470][500,530]" />
+            <node index="1" text="12.6 MB" resource-id="android:id/summary" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[48,530][500,580]" />
+          </node>
+          <node index="3" text="" resource-id="" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[0,600][1080,750]">
+            <node index="0" text="Autostart" resource-id="android:id/title" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[48,620][500,680]" />
+          </node>
+          <node index="4" text="" resource-id="" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[0,750][1080,900]">
+            <node index="0" text="App permissions" resource-id="android:id/title" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[48,770][600,830]" />
+          </node>
+        </node>
+      </node>
+      <node index="2" text="" resource-id="com.miui.securitycenter:id/bottom_menu" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,2200][1080,2400]">
+        <node index="0" text="" resource-id="com.miui.securitycenter:id/action_menu_item_child" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[0,2200][360,2400]">
+          <node index="0" text="Force stop" resource-id="com.miui.securitycenter:id/action_menu_item_child_text" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[40,2320][320,2370]" />
+        </node>
+        <node index="1" text="" resource-id="com.miui.securitycenter:id/action_menu_item_child" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[360,2200][720,2400]">
+          <node index="0" text="Uninstall" resource-id="com.miui.securitycenter:id/action_menu_item_child_text" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[400,2320][680,2370]" />
+        </node>
+        <node index="2" text="" resource-id="com.miui.securitycenter:id/action_menu_item_child" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[720,2200][1080,2400]">
+          <node index="0" text="Clear data" resource-id="com.miui.securitycenter:id/action_menu_item_child_text" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[760,2320][1040,2370]" />
+        </node>
+      </node>
+    </node>
+  </node>
+
+<node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]">
+    <node index="0" text="" resource-id="" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]">
+      <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]">
+        <node index="0" text="" resource-id="com.miui.securitycenter:id/action_bar_root" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]">
+          <node index="0" text="" resource-id="android:id/content" class="android.widget.FrameLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]">
+            <node index="0" text="" resource-id="com.miui.securitycenter:id/dialog_root_view" class="android.widget.FrameLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]">
+            <node index="0" text="" resource-id="com.miui.securitycenter:id/dialog_dim_bg" class="android.view.View" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[0,0][1080,2400]" />
+            <node index="1" text="" resource-id="com.miui.securitycenter:id/parentPanel" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[40,1600][1040,2350]">
+              <node index="0" text="" resource-id="com.miui.securitycenter:id/topPanel" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[40,1600][1040,1740]">
+                <node index="0" text="Clear cache?" resource-id="com.miui.securitycenter:id/alertTitle" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[100,1640][980,1710]" />
+              </node>
+              <node index="2" text="" resource-id="com.miui.securitycenter:id/buttonPanel" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[40,2080][1040,2330]">
+                <node index="0" text="Cancel" resource-id="android:id/button2" class="android.widget.Button" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[100,2140][520,2290]" />
+                <node index="1" text="OK" resource-id="android:id/button1" class="android.widget.Button" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[560,2140][980,2290]" />
+              </node>
+            </node>
+            </node>
+          </node>
+        </node>
+      </node>
+    </node>
+  </node>
+</hierarchy>

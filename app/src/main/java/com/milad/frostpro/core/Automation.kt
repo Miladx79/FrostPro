@@ -93,6 +93,18 @@ object Automation {
         app.engine.freeze(temp, null, Source.AUTO)
     }
 
+    /** 1.3.0: apps that came back on their own after FrostPro stopped them → counted in Stats and noted in History. */
+    fun checkRestarts(context: Context) {
+        val app = FrostApp.from(context)
+        val back = com.milad.frostpro.engine.RestartWatch.check(context, app.engine.inspector)
+        if (back.isEmpty()) return
+        val now = System.currentTimeMillis()
+        app.data.history.add(back.map {
+            com.milad.frostpro.data.HistoryEntry(now, "info", it, app.engine.inspector.label(it), "", com.milad.frostpro.engine.Method.FORCE_STOP.key, true,
+                com.milad.frostpro.engine.RestartWatch.CAME_BACK)
+        })
+    }
+
     fun isCharging(context: Context): Boolean = runCatching {
         context.getSystemService(BatteryManager::class.java)?.isCharging == true
     }.getOrDefault(false)
@@ -154,11 +166,38 @@ class AutomationService : Service() {
         val f = IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) }
         ContextCompat.registerReceiver(this, receiver, f, ContextCompat.RECEIVER_NOT_EXPORTED)
         tick = scope.launch {
+            var n = 0
             while (isActive) {
                 delay(60_000)
                 runCatching { onTick() }
+                n++
+                // 1.3.0: every 5 min keep Accessibility alive; every 10 min look for apps that came back on their own
+                if (n % 5 == 0) runCatching { com.milad.frostpro.engine.a11y.A11ySelfHeal.heal(this@AutomationService, "tick") }
+                if (n % 10 == 0) runCatching { Automation.checkRestarts(this@AutomationService) }
             }
         }
+        // 1.3.0: queued work waits for a call to end (Android 12+: told at once; older phones: the 60 s tick)
+        if (Build.VERSION.SDK_INT >= 31) runCatching {
+            val am = getSystemService(android.media.AudioManager::class.java)
+            val l = android.media.AudioManager.OnModeChangedListener { mode ->
+                if (!com.milad.frostpro.engine.CallGuard.busyMode(mode)) scope.launch { delay(1_500); runQueuedAfterCall() }
+            }
+            am.addOnModeChangedListener(mainExecutor, l)
+            modeListener = l
+        }
+    }
+
+    private var modeListener: Any? = null
+    @Volatile private var lastBusy = false
+
+    /** 1.3.0: runs what waited for a call (the screen must be on and unlocked: Accessibility). */
+    private suspend fun runQueuedAfterCall() {
+        val app = FrostApp.from(this)
+        val busy = com.milad.frostpro.engine.CallGuard.inCall(this)
+        val usable = com.milad.frostpro.engine.ScreenState.usable(this)
+        if (!com.milad.frostpro.engine.CallGuard.shouldRunQueued(com.milad.frostpro.engine.PendingQueue.size(this), busy, usable)) return
+        val r = app.engine.runPending() ?: return
+        if (app.data.settings.notifyResults.value && r.done.isNotEmpty()) Notifications.result(this, getString(R.string.notif_auto_title), r)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -198,6 +237,8 @@ class AutomationService : Service() {
     private fun onUnlock() {
         screenOffJob?.cancel()
         val app = FrostApp.from(this)
+        // 1.3.0: HyperOS often switches Accessibility off while the phone sleeps
+        scope.launch { runCatching { com.milad.frostpro.engine.a11y.A11ySelfHeal.heal(this@AutomationService, "unlock") } }
         // 1.2.0: a scheduled cache clean that waited for the screen (Accessibility).
         if (app.data.settings.cachePending.value) {
             app.data.settings.cachePending.value = false
@@ -214,6 +255,14 @@ class AutomationService : Service() {
     private suspend fun onTick() {
         val app = FrostApp.from(this)
         val s = app.data.settings
+        // 1.3.0: a call just ended (older Android: no mode listener) → run what waited
+        val busyNow = com.milad.frostpro.engine.CallGuard.inCall(this)
+        if (lastBusy && !busyNow) runCatching { runQueuedAfterCall() }
+        lastBusy = busyNow
+        if (s.cachePending.value && !busyNow && com.milad.frostpro.engine.ScreenState.usable(this)) {
+            s.cachePending.value = false
+            WorkService.start(this, WorkService.CLEAN_CACHE, Source.SCHEDULE)
+        }
         if (!s.autoOnBackground.value) return
         if (s.skipWhileCharging.value && Automation.isCharging(this)) return
         val due = Automation.backgroundDue(this)
@@ -225,6 +274,9 @@ class AutomationService : Service() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(receiver) }
+        if (Build.VERSION.SDK_INT >= 31) runCatching {
+            (modeListener as? android.media.AudioManager.OnModeChangedListener)?.let { getSystemService(android.media.AudioManager::class.java).removeOnModeChangedListener(it) }
+        }
         scope.cancel()
         super.onDestroy()
     }

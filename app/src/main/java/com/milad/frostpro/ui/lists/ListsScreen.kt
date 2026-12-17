@@ -54,6 +54,7 @@ fun ListsScreen(kind: String) {
     val pkgs by pref.flow.collectAsState()
     val apps by app.apps.apps.collectAsState()
     var picker by remember { mutableStateOf(false) }
+    var pushCheck by remember { mutableStateOf<Set<String>?>(null) }
     val rows = remember(pkgs, apps) {
         val byPkg = apps.orEmpty().associateBy { it.pkg }
         pkgs.map { it to byPkg[it] }.sortedBy { (it.second?.label ?: it.first).lowercase() }
@@ -66,12 +67,19 @@ fun ListsScreen(kind: String) {
             NoticeCard(if (frost) R.drawable.ms_checklist else R.drawable.ms_shield,
                 stringResource(if (frost) R.string.frost_list_explain else R.string.exceptions_explain),
                 MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.secondary, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-            if (rows.isEmpty()) {
+            if (rows.isEmpty() && !frost) {
                 EmptyHint(if (frost) R.drawable.ms_checklist else R.drawable.ms_shield, stringResource(R.string.list_empty),
                     actionLabel = stringResource(R.string.add_apps), onAction = { picker = true })
                 return@Column
             }
             LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp)) {
+                // 1.3.0: rarely used apps, one tap to add them
+                if (frost) item(key = "suggest") {
+                    com.milad.frostpro.ui.common.SuggestionsCard(Modifier.padding(vertical = 8.dp), ListsPreview.suggestions)
+                }
+                if (frost && rows.isEmpty()) item(key = "empty") {
+                    EmptyHint(R.drawable.ms_checklist, stringResource(R.string.list_empty), actionLabel = stringResource(R.string.add_apps), onAction = { picker = true })
+                }
                 items(rows, key = { it.first }) { (pkg, info) ->
                     Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).clickable { ui.detail = pkg }.padding(vertical = 8.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically) {
@@ -94,5 +102,14 @@ fun ListsScreen(kind: String) {
         )
     }
     if (picker) AppPickerSheet(stringResource(if (frost) R.string.frost_list else R.string.exceptions), pkgs,
-        onDone = { pref.value = it; picker = false }, onDismiss = { picker = false })
+        onDone = { val before = pkgs; pref.value = it; picker = false; if (frost) pushCheck = it - before }, onDismiss = { picker = false })
+    pushCheck?.let { added ->
+        com.milad.frostpro.ui.common.PushWarning(added) { remove ->
+            if (remove.isNotEmpty()) pref.value = pref.value - remove
+            pushCheck = null
+        }
+    }
 }
+
+/** Screenshot tests put a prepared suggestion result here (Robolectric has no usage history); null in the app. */
+object ListsPreview { @Volatile var suggestions: com.milad.frostpro.engine.RarelyUsed.Result? = null }

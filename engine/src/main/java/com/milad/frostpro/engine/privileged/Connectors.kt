@@ -37,6 +37,8 @@ interface PrivilegedOps {
     fun screenOff(): Boolean
     /** 1.2.0: clear one app's cache (never data). */
     fun clearCache(pkg: String, user: Int): Boolean
+    /** 1.3.0: lets FrostPro re-enable its own accessibility service later without Shizuku. */
+    fun grantSecureSettings(pkg: String): Boolean
     fun lastError(): String
 }
 
@@ -55,6 +57,7 @@ class RemoteOps(private val s: IFrostService) : PrivilegedOps {
     override fun grantUsageAccess(pkg: String, user: Int) = safe(false) { s.grantUsageAccess(pkg, user) }
     override fun screenOff() = safe(false) { s.screenOff() }
     override fun clearCache(pkg: String, user: Int) = safe(false) { s.clearCache(pkg, user) }
+    override fun grantSecureSettings(pkg: String) = safe(false) { s.grantSecureSettings(pkg) }
     override fun lastError(): String = safe("") { s.lastError() }
     val alive: Boolean get() = s.asBinder().isBinderAlive
 }
@@ -118,7 +121,7 @@ class RootShellOps : PrivilegedOps {
     override fun allowRestrictedSettings(pkg: String, user: Int) = ok(pkg) && run("cmd", "appops", "set", "--user", "$user", pkg, "ACCESS_RESTRICTED_SETTINGS", "allow")
     override fun enableAccessibility(component: String): Boolean {
         val cur = Shell.cmd("settings get secure enabled_accessibility_services").exec().out.firstOrNull().orEmpty().takeUnless { it == "null" }.orEmpty()
-        val list = cur.split(':').filter { it.isNotBlank() }.toMutableList()
+        val list = cur.split(':').map { it.trim() }.filter { it.isNotBlank() }.toMutableList()
         if (list.none { it.equals(component, true) }) list += component
         val a = run("settings", "put", "secure", "enabled_accessibility_services", list.joinToString(":"))
         run("settings", "put", "secure", "accessibility_enabled", "1")
@@ -126,6 +129,7 @@ class RootShellOps : PrivilegedOps {
     }
     override fun grantUsageAccess(pkg: String, user: Int) = ok(pkg) && run("cmd", "appops", "set", "--user", "$user", pkg, "GET_USAGE_STATS", "allow")
     override fun screenOff() = run("input", "keyevent", "223")
+    override fun grantSecureSettings(pkg: String) = ok(pkg) && run("pm", "grant", pkg, "android.permission.WRITE_SECURE_SETTINGS")
     /** Only the app's own cache / code_cache folders' contents (CachePaths; find without -L never follows links). */
     override fun clearCache(pkg: String, user: Int): Boolean {
         if (!ok(pkg)) return false
@@ -198,6 +202,29 @@ object ShizukuConnector {
 
     /** MIUI / HyperOS need "USB debugging (Security settings)" for shell to change app states. */
     fun isXiaomiLike(): Boolean = android.os.Build.MANUFACTURER.lowercase().let { it.contains("xiaomi") || it.contains("redmi") || it.contains("poco") }
+
+    /**
+     * Can Shizuku clear other apps' caches here? Since Android 14 the package manager requires
+     * INTERNAL_DELETE_CACHE_FILES, which only root has (Shizuku started as root runs with uid 0).
+     */
+    fun canClearCaches(): Boolean {
+        val root = runCatching { Shizuku.getUid() == 0 }.getOrDefault(false)
+        if (root) return true
+        if (android.os.Build.VERSION.SDK_INT >= 34) return false
+        // 1.3.0 (found by the emulator tests on Android 11): some older builds ignore the shell's cache clear too.
+        // Once a Shizuku (adb) clean freed nothing on this OS build, Accessibility / root do the cache instead.
+        return cacheBrokenOn() != buildKey()
+    }
+
+    /** Shizuku runs as the shell user (adb mode), not as root. */
+    fun shellMode(): Boolean = runCatching { Shizuku.getUid() != 0 }.getOrDefault(false)
+
+    private fun buildKey() = "${android.os.Build.VERSION.SDK_INT}:${android.os.Build.FINGERPRINT}"
+    private fun prefs() = appContext?.getSharedPreferences("frost_engine", Context.MODE_PRIVATE)
+    private fun cacheBrokenOn(): String? = runCatching { prefs()?.getString("shizuku_cache_broken", null) }.getOrNull()
+
+    /** A Shizuku (adb mode) cache clean freed nothing although the package manager accepted it: remember it for this OS build. */
+    fun markCacheBroken() { runCatching { prefs()?.edit()?.putString("shizuku_cache_broken", buildKey())?.apply() } }
 
     fun requestPermission() {
         runCatching { if (Shizuku.pingBinder() && !Shizuku.isPreV11()) Shizuku.requestPermission(REQUEST_CODE) }
