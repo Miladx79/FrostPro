@@ -463,7 +463,10 @@ class FreezeEngine private constructor(private val context: Context) {
             busy = if (settings.skipMedia.value) usage?.foregroundServices.orEmpty() else emptySet(),
             running = exact?.keys,
             usedSince = if (usage != null && hours > 0) now - hours * 3600_000L else null,
-            vpn = VpnFacts.vpnPackages(context),
+            // 1.3.0 (found by the emulator tests): an app that only *contains* a VPN service (security suites, ad
+            // blockers…) is a VPN app for Boost only while a VPN is connected; otherwise its foreground service (music,
+            // navigation) makes it busy like any other app.
+            vpn = if (VpnFacts.vpnActive(context)) VpnFacts.vpnPackages(context) else emptySet(),
             idle = if (exact == null && settings.skipIdleApps.value) idleNow(apps.map { it.pkg }) else emptySet(),
         )
         BoostTargets.selectDetailed(apps, policy)
