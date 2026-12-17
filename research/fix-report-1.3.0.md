@@ -1,7 +1,8 @@
 # FrostPro 1.3.0: "do tonight" feature report (2026-12-17)
 
-- Repo: https://github.com/Miladx79/FrostPro (public, GPL-3.0-or-later). Branch **`features-1.3`** (from `main` = v1.2.0 `5218d0a`).
-  **Not merged to `main`, not released, no tag** (the merge / release is a later step).
+- Repo: https://github.com/Miladx79/FrostPro (public, GPL-3.0-or-later). Built on branch `features-1.3` (from `main` = v1.2.0
+  `5218d0a`), then merged with `e2e-tests` into **`release-1.3`** → `main`, tagged **v1.3.0** (see the E2E section at the end
+  and `research/e2e-report.md`).
 - versionCode 6 / versionName 1.3.0 (same app id `com.milad.frostpro`, same key → in-place update over 1.2.0 once released).
 - Source of the feature list: `research/gap-research-1.3.md` (committed on this branch in `1790a1d`), items T1–T10 + W4/W5.
 
@@ -122,3 +123,22 @@ icon was too dark in dark mode → theme primary. RTL, Persian digits and Jalali
   unlock" is on with Accessibility, the default); otherwise the queue runs at the next unlock.
 - Robolectric renders: placeholder icons, no blur. `home_conflict` was dropped (the warning is below the fold there);
   the conflict card is covered by the Diagnostics shots.
+
+## Merge with the emulator E2E work (release-1.3)
+`release-1.3` = `e2e-tests` (emulator E2E workflow + the bugs it found) + `features-1.3`. Conflicts: `app/build.gradle.kts`
+(versionCode 6 / 1.3.0 **and** the `testInstrumentationRunner`) and `FrostAccessibilityService.kt` (the e2e branch had
+moved the cache-page reader into the pure `CacheScreens`; the 1.3 greyed-"Clear data" skip (`openerDisabled`,
+`CacheText.GREYED`) was ported there). FrostUi.kt, settings.gradle.kts, CacheCleaner, Connectors and FrostServiceImpl
+merged cleanly (checked by hand: `grantSecureSettings` + the Android 14 Shizuku cache guard both present).
+
+Fixes made while getting E2E green on the merged code (details in `e2e-report.md`):
+- Shizuku (adb mode) cache clean that frees nothing on an older build (Android 11 emulator): remembered per OS build,
+  the same clean is redone with Accessibility at once.
+- Android 14 SPA App info scrolled past its header → scroll back up after three scrolls down ("force-stop button not
+  found" on the VPN dummy).
+- Boost: an app that only declares a VpnService is a VPN app (never "busy") only while a VPN is connected.
+- New E2E class `Features130E2ETest`: Freeze & lock, Close app tile, self-heal (adb grant → service off → back on by
+  itself), Repair now. Call guard not automated (no in-device way to start a call).
+
+Tests after the merge: `:engine:testDebugUnitTest` **92 tests, 0 failures** (79 from 1.3 + 13 HyperOS/AOSP screen-fixture
+tests from the E2E branch); 26 emulator tests × 3 API levels (results in `e2e-report.md`).
