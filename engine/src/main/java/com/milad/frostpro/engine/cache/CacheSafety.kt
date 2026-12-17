@@ -39,6 +39,7 @@ class CacheLabels(
             cacheTitle = CacheSafety.BUILTIN_CACHE_TITLE.map(Labels::norm).toSet(),
             clearData = CacheSafety.BUILTIN_CLEAR_DATA.map(Labels::norm).toSet(),
             storageEntry = CacheSafety.BUILTIN_STORAGE_ENTRY.map(Labels::norm).toSet(),
+            manageSpace = CacheSafety.BUILTIN_MANAGE_SPACE.map(Labels::norm).toSet(),
             confirm = listOf("OK", "Ok", "Okay", "Yes", "Confirm", "تأیید", "تایید", "باشه", "بله", "حسناً", "موافق", "ОК", "Да", "确定", "確定", "확인", "Aceptar", "Tamam")
                 .map(Labels::norm).toSet(),
             cancel = Labels.CANCEL,
@@ -64,7 +65,7 @@ object CacheSafety {
 
     /** Substrings that mean user data / storage (normalized: lower-case, no ZWNJ, Persian ی/ک). */
     val DATA_WORDS: List<String> = listOf(
-        "data", "storage", "داده", "ذخیره", "بيانات", "البيانات", "datos", "dados", "daten", "données", "donnees", "dati",
+        "data", "storage", "داده", "ذخیره", "اطلاعات", "بيانات", "البيانات", "datos", "dados", "daten", "données", "donnees", "dati",
         "gegevens", "dane", "danych", "veri", "данные", "данных", "дані", "даних", "хранилищ", "сховищ", "数据", "資料", "存储", "儲存",
         "データ", "ストレージ", "데이터", "저장", "almacenamiento", "armazenamento", "archiviazione", "stockage", "speicher leeren",
         "penyimpanan", "dữ liệu", "ข้อมูล", "डेटा", "डाटा", "úložiště", "tárhely", "adat", "δεδομέν",
@@ -89,7 +90,10 @@ object CacheSafety {
     val BUILTIN_CLEAR_CACHE = listOf(
         // AOSP clear_cache_btn_text / HyperOS app_manager_clear_cache (SD Maid SE lists)
         "Clear cache", "Clear Cache", "CLEAR CACHE", "پاک کردن حافظهٔ پنهان", "پاک کردن حافظه پنهان", "پاک‌سازی حافظه پنهان",
-        "پاکسازی حافظه پنهان", "پاک کردن کش", "پاک‌سازی کش", "مسح ذاكرة التخزين المؤقت", "مسح الذاكرة المؤقتة", "Очистить кэш", "Очистить кеш",
+        "پاکسازی حافظه پنهان", "پاک کردن کش", "پاک‌سازی کش",
+        // 1.3.1: Persian wordings seen on HyperOS / MIUI builds (normalisation also folds ZWNJ, ۀ / ٔ and Arabic ی / ک)
+        "پاک کردن حافظهٔ موقت", "پاک کردن حافظه موقت", "پاک‌سازی حافظهٔ پنهان", "پاک کردن حافظهٔ نهان", "پاک کردن حافظه نهان",
+        "پاک کردن حافظهٔ کش", "پاک کردن حافظه کش", "پاک کردن کَش", "حذف حافظهٔ پنهان", "حذف حافظه پنهان", "پاک کردن حافظه‌ی پنهان", "مسح ذاكرة التخزين المؤقت", "مسح الذاكرة المؤقتة", "Очистить кэш", "Очистить кеш",
         "Очистити кеш", "Önbelleği temizle", "Cache leeren", "Cache löschen", "Borrar caché", "Limpiar caché", "Vider le cache",
         "Limpar cache", "Svuota la cache", "Svuota cache", "清除缓存", "清除暫存", "清除快取", "キャッシュを削除", "キャッシュをクリア",
         "캐시 지우기", "캐시 삭제", "Hapus cache", "Bersihkan cache", "कैश साफ़ करें", "कैशे मिटाएं", "Xóa bộ nhớ đệm", "ล้างแคช",
@@ -107,10 +111,18 @@ object CacheSafety {
         "Delete all data", "Manage storage", "Clear user data",
         "پاک کردن داده‌ها", "پاک کردن داده", "پاک کردن همه داده‌ها", "پاک کردن فضای ذخیره‌سازی", "پاک کردن داده‌های برنامه", "داده‌های برنامه حذف شود؟",
         "حذف داده‌های برنامه؟", "پاک‌سازی داده‌ها", "پاک کردن تمام داده‌ها",
+        "پاک کردن اطلاعات", "پاک کردن همه اطلاعات", "پاک کردن تمام اطلاعات", "پاک کردن همهٔ داده‌ها", "حذف داده‌ها", "حذف همه داده‌ها",
+        "پاک کردن داده‌های کاربر", "پاک کردن فضا",
         "مسح البيانات", "مسح جميع البيانات", "Очистить", "Очистить данные", "Очистить хранилище", "Стереть данные", "Очистити дані",
         "Verileri temizle", "Daten löschen", "Speicher leeren", "Borrar datos", "Limpiar datos", "Effacer les données", "Limpar dados",
         "Elimina dati", "Cancella dati", "清除数据", "清除資料", "清除全部数据", "データを削除", "データをクリア", "데이터 지우기", "데이터 삭제",
         "Hapus data", "डेटा मिटाएं", "Xóa dữ liệu", "ล้างข้อมูล", "Wyczyść dane",
+    )
+    /** 1.3.1: apps declaring android:manageSpaceActivity show this instead of Clear data / Clear storage (never pressed). */
+    val BUILTIN_MANAGE_SPACE = listOf(
+        "Manage space", "Manage Space", "MANAGE SPACE", "مدیریت فضا", "مدیریت فضای ذخیره‌سازی", "مدیریت فضای برنامه", "إدارة المساحة",
+        "Управление местом", "Speicherplatz verwalten", "Administrar espacio", "Gérer l'espace", "Gerenciar espaço", "Gestisci spazio",
+        "管理空间", "管理空間", "空き容量を管理", "공간 관리", "Alanı yönet", "Kelola ruang",
     )
     val BUILTIN_STORAGE_ENTRY = listOf(
         "Storage & cache", "Storage and cache", "Storage usage", "Storage", "فضای ذخیره‌سازی و حافظه پنهان", "فضای ذخیره‌سازی و حافظهٔ پنهان",
@@ -129,7 +141,7 @@ object CacheSafety {
     fun isDataDanger(text: CharSequence?, l: CacheLabels): Boolean {
         if (text.isNullOrBlank()) return false
         val n = Labels.norm(text)
-        if (n in l.clearData) return true
+        if (Labels.hasLabel(l.clearData, n)) return true
         return has(n, DATA_WORDS)
     }
 
@@ -144,7 +156,7 @@ object CacheSafety {
         val n = Labels.norm(text)
         if (n.length > 48) return false
         if (isDataDanger(text, l) || mentionsAll(n)) return false
-        return n in l.clearCache
+        return Labels.hasLabel(l.clearCache, n)
     }
 
     /** Words meaning "all" (a dialog / row that says "all" is never confirmed: "Clear all data", "Delete all app data?"). */
@@ -188,16 +200,16 @@ object CacheSafety {
     fun isSheetOpener(text: CharSequence?, windowPackage: String?, l: CacheLabels): Boolean {
         if (text.isNullOrBlank() || windowPackage !in SHEET_PACKAGES) return false
         val n = Labels.norm(text)
-        return n in l.clearData && n in l.sheetOpeners()
+        return Labels.hasLabel(l.clearData, n) && Labels.hasLabel(l.sheetOpeners(), n)
     }
 
     /** "Storage & cache" entry on App info: navigation only, never a destructive action. */
     fun isStorageEntry(text: CharSequence?, l: CacheLabels): Boolean {
         if (text.isNullOrBlank()) return false
         val n = Labels.norm(text)
-        if (n in l.clearData) return false
+        if (Labels.hasLabel(l.clearData, n)) return false
         if (n.startsWith("clear") || n.startsWith("پاک") || n.startsWith("delete") || n.startsWith("حذف")) return false
-        return n in l.storageEntry
+        return Labels.hasLabel(l.storageEntry, n)
     }
 
     enum class Dialog { SAFE, UNSAFE, UNKNOWN }
@@ -214,9 +226,9 @@ object CacheSafety {
         for (t in texts) {
             if (t.isBlank()) continue
             val n = Labels.norm(t)
-            if (n in l.clearData || has(n, DATA_WORDS) || mentionsAll(n)) return Dialog.UNSAFE
+            if (Labels.hasLabel(l.clearData, n) || has(n, DATA_WORDS) || mentionsAll(n)) return Dialog.UNSAFE
             if (l.clearData.any { it.length >= 6 && n.startsWith(it) && !has(n, CACHE_WORDS) }) return Dialog.UNSAFE
-            if (n in l.cacheTitle || n in l.clearCache || l.cacheTitle.any { it.length >= 4 && n.startsWith(it) }) { cache = true; continue }
+            if (Labels.hasLabel(l.cacheTitle, n) || Labels.hasLabel(l.clearCache, n) || l.cacheTitle.any { it.length >= 4 && n.startsWith(it) }) { cache = true; continue }
             if (has(n, CACHE_WORDS) && n.length <= 60) cache = true
         }
         return if (cache) Dialog.SAFE else Dialog.UNKNOWN
@@ -245,6 +257,8 @@ object CacheSafety {
         data class Pick(val index: Int) : Sheet
         /** Data rows ("Clear all data") and no clear-cache row: this app has no cache → Back, press nothing. */
         data object OnlyData : Sheet
+        /** 1.3.1: no cache row, but a "Manage space" row: the app manages its own storage → Back, press nothing. */
+        data object ManageSpace : Sheet
         /** Nothing recognisable yet (keep waiting; Back at the deadline). */
         data object Wait : Sheet
     }
@@ -257,6 +271,7 @@ object CacheSafety {
     fun sheet(rows: List<Pair<CharSequence, Boolean>>, l: CacheLabels): Sheet {
         val pick = rows.indexOfFirst { (t, enabled) -> enabled && isClearCacheTarget(t, l) }
         if (pick >= 0) return Sheet.Pick(pick)
+        if (rows.any { (t, _) -> Labels.hasLabel(l.manageSpace, Labels.norm(t)) }) return Sheet.ManageSpace
         if (rows.any { (t, _) -> isDataDanger(t, l) }) return Sheet.OnlyData
         return Sheet.Wait
     }
@@ -265,14 +280,14 @@ object CacheSafety {
     fun isConfirmButton(text: CharSequence?, l: CacheLabels): Boolean {
         if (text.isNullOrBlank()) return false
         val n = Labels.norm(text)
-        if (isDataDanger(text, l) || mentionsAll(n) || n in l.cancel || n in Labels.CANCEL) return false
-        return n in l.confirm || isClearCacheTarget(text, l)
+        if (isDataDanger(text, l) || mentionsAll(n) || Labels.hasLabel(l.cancel, n) || Labels.hasLabel(Labels.CANCEL, n)) return false
+        return Labels.hasLabel(l.confirm, n) || isClearCacheTarget(text, l)
     }
 
     /** Apps whose App info has the "Clear data" menu → sheet flow (HyperOS / MIUI Security app). */
     val SHEET_PACKAGES = setOf("com.miui.securitycenter")
 
-    private val OPENERS = listOf("Clear data", "پاک کردن داده‌ها", "Очистить", "Очистити дані", "مسح البيانات", "Verileri temizle", "Daten löschen",
+    private val OPENERS = listOf("Clear data", "پاک کردن داده‌ها", "پاک کردن اطلاعات", "پاک‌سازی داده‌ها", "Очистить", "Очистити дані", "مسح البيانات", "Verileri temizle", "Daten löschen",
         "Limpiar datos", "Borrar datos", "Effacer les données", "Limpar dados", "Elimina dati", "清除数据", "清除資料", "データをクリア", "데이터 지우기",
         "Hapus data", "डेटा मिटाएं", "Xóa dữ liệu", "ล้างข้อมูล", "Wyczyść dane").map(Labels::norm).toSet()
 
@@ -283,7 +298,7 @@ object CacheSafety {
      */
     private fun CacheLabels.sheetOpeners(): Set<String> = sheetOpenerExtra + OPENERS + ALL_DATA
 
-    private val ALL_DATA = listOf("Clear all data", "پاک کردن همه داده‌ها", "پاک کردن تمام داده‌ها", "مسح جميع البيانات", "清除全部数据", "Delete all data")
+    private val ALL_DATA = listOf("Clear all data", "پاک کردن همه داده‌ها", "پاک کردن تمام داده‌ها", "پاک کردن همهٔ داده‌ها", "پاک کردن همه اطلاعات", "مسح جميع البيانات", "清除全部数据", "Delete all data")
         .map(Labels::norm).toSet()
 
     /** Filled by LabelSource from com.miui.securitycenter's menu labels in every language. */

@@ -73,6 +73,8 @@ class FrostSettings(context: Context) {
     val a11yFinish = str("a11yFinish", "back")
     /** Boost: skip apps busy in the background (a running foreground service: music, navigation, calls). */
     val skipMedia = bool("skipMedia", true)
+    /** 1.3.1: Boost never stops the app whose VPN is connected ("Keep my VPN running"). */
+    val keepVpn = bool("keepVpn", true)
     /** Boost: also stop pre-installed (system) apps. Off by default (1.0.1; 1.0.0 reused the app-list switch). */
     val boostIncludeSystem = bool("boostIncludeSystem", false)
     /** Boost without Shizuku/root: only apps used in the last N hours (0 = every app not in the stopped state). */

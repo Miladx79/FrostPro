@@ -72,7 +72,8 @@ class Cache120Test {
         // a row that mixes cache and data is not a distinct cache row
         assertEquals(CacheSafety.Sheet.OnlyData, CacheSafety.sheet(listOf("Clear cache and data" to true), l))
         // nothing recognisable: keep waiting (Back at the deadline), never press
-        assertEquals(CacheSafety.Sheet.Wait, CacheSafety.sheet(listOf("Cancel" to true, "Manage space" to true), l))
+        // 1.3.1: a "Manage space" row is recognised (the app is skipped; nothing is pressed either way)
+        assertEquals(CacheSafety.Sheet.ManageSpace, CacheSafety.sheet(listOf("Cancel" to true, "Manage space" to true), l))
         assertEquals(CacheSafety.Sheet.Wait, CacheSafety.sheet(emptyList(), l))
     }
 

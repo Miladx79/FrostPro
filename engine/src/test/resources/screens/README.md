@@ -14,3 +14,4 @@ Attributes read: `text`, `content-desc`, `resource-id`, `class`, `package`, `cli
 | `hyperos2_only_all_data_dialog.xml` | #1648 dialog without the "Clear cache" row (an app without cache). |
 | `hyperos2_dialog_in_app_window.xml` | Variant: the same MIUIX dialog drawn inside App info's own window. |
 | `aosp34_*.xml` | AOSP Settings, Android 14 emulator (google_apis). Recorded by `RecordScreensTest` in the E2E workflow when available, otherwise reconstructed from AOSP layouts. |
+| `hyperos2_fa_*.xml` | 1.3.1, **reconstructed** Persian variants of the HyperOS 2 fixtures (system locale fa, as on the user's redwood): half-space (ZWNJ) and Arabic ك / ي spellings, «حافظهٔ» with hamza, the menu label only in `content-desc` (`_desc`), a sheet with «مدیریت فضا» instead of the cache row, and an «اطلاعات» (data) wording. Not device recordings. |

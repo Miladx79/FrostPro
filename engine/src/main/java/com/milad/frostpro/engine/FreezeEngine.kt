@@ -176,6 +176,8 @@ class FreezeEngine private constructor(private val context: Context) {
         suspend fun caps(b: Backend) = capsCache.getOrPut(b.id) { runCatching { b.capabilities() }.getOrDefault(emptySet()) }
         val restrict = settings.restrictOnFreeze.value
         val records = ArrayList<FreezeRecord>()
+        // 1.3.1: requested levels that only a force stop could serve in this run (said once, not on every row)
+        val degradedLevels = LinkedHashSet<Level>()
 
         for ((lv, group) in byLevel.entries.sortedByDescending { it.key.rank }) {
             var pending = group.toList()
@@ -206,8 +208,8 @@ class FreezeEngine private constructor(private val context: Context) {
                                 RunControl.note(pkg, RunControl.RESTARTED)
                             // Accessibility (or a backend without that level) could only force-stop: say so instead of
                             // pretending the requested level happened.
-                            val degraded = if (method.rankOf() < lv.rank) RunControl.degraded(lv) else null
-                            val note = listOfNotNull(RunControl.noteOf(pkg), degraded).joinToString(" · ").ifEmpty { null }
+                            if (method.rankOf() < lv.rank) degradedLevels += lv
+                            val note = RunControl.noteOf(pkg)
                             results += OpResult.Done(pkg, b.id, method, note)
                             records += FreezeRecord(pkg, b.id.key, method.key, at, label,
                                 restricted = restrict && method in setOf(Method.SUSPEND, Method.DISABLE) || method == Method.RESTRICT, source = source.key)
@@ -238,6 +240,12 @@ class FreezeEngine private constructor(private val context: Context) {
                 history += HistoryEntry(at, "error", pkg, inspector.label(pkg), lastBackend[pkg].orEmpty(), lastMethod[pkg] ?: lv.key, false, err)
             }
         }
+        if (degradedLevels.isNotEmpty()) {
+            // one summary row for the run (1.3.0 repeated "needs Shizuku or root for suspend" on every app)
+            history += HistoryEntry(System.currentTimeMillis(), "info", "", "", "", degradedLevels.first().key, true,
+                RunControl.DEGRADED_RUN + " · " + degradedLevels.joinToString(", ") { it.key })
+        }
+        _lastDegraded.value = degradedLevels.firstOrNull()
         // records: force-stops are kept too (as non-persistent) so the "recently stopped" list can show them
         data.frozen.putAll(records)
         // 1.3.0: watch force-stopped apps whose stopped flag is really set: do they come back on their own?
@@ -256,6 +264,26 @@ class FreezeEngine private constructor(private val context: Context) {
         _lastReport.value = report
         _changes.value++
         return report
+    }
+
+    private val _lastDegraded = MutableStateFlow<Level?>(null)
+    /** 1.3.1: the level the last run could not do (apps force-stopped instead), null when everything ran as asked. */
+    val lastDegraded: StateFlow<Level?> = _lastDegraded.asStateFlow()
+
+    /**
+     * 1.3.1: what a requested [level] really becomes with the backends ready now: the level itself, or FORCE_STOP when
+     * only a force stop is possible (Accessibility only), or null when nothing can act.
+     */
+    suspend fun effectiveLevel(level: Level): Level? {
+        val caps = orderedBackends().flatMap { b -> runCatching { b.capabilities() }.getOrDefault(emptySet()) }.toSet()
+        if (caps.isEmpty()) return null
+        return when (methodsFor(level).firstOrNull { it in caps }) {
+            null -> null
+            Method.DISABLE, Method.HIDE -> Level.DEEP
+            Method.SUSPEND -> Level.SUSPEND
+            Method.RESTRICT -> Level.RESTRICT
+            Method.FORCE_STOP -> Level.FORCE_STOP
+        }
     }
 
     private fun Method.rankOf() = when (this) {
@@ -378,7 +406,9 @@ class FreezeEngine private constructor(private val context: Context) {
         // Say which running apps Boost left alone, so a skipped app is never a silent mystery.
         if (busy.isNotEmpty()) {
             val now = System.currentTimeMillis()
-            data.history.add(busy.map { HistoryEntry(now, "info", it, inspector.label(it), "", Method.FORCE_STOP.key, true, RunControl.SKIPPED_BUSY) })
+            val kept = plan?.keptVpn?.toSet() ?: lastKeptVpn
+            data.history.add(busy.map { HistoryEntry(now, "info", it, inspector.label(it), "", Method.FORCE_STOP.key, true,
+                if (it in kept) RunControl.SKIPPED_VPN else RunControl.SKIPPED_BUSY) })
         }
         val level = Level.of(settings.boostLevel.value)
         return freeze(list, level, source, respectExceptions = true, verb = Progress.Verb.BOOST)
@@ -452,6 +482,12 @@ class FreezeEngine private constructor(private val context: Context) {
             )
         }
         val hours = settings.boostRecentHours.value
+        val vpnUp = VpnFacts.vpnActive(context)
+        val vpnApps = VpnFacts.vpnPackages(context)
+        val keep = if (settings.keepVpn.value && vpnApps.isNotEmpty()) {
+            val notStopped = apps.filter { !it.stopped || exact?.containsKey(it.pkg) == true }.map { it.pkg }.toSet()
+            VpnFacts.ownerGuess(vpnUp, vpnApps, usage?.foregroundServices.orEmpty(), notStopped, VpnFacts.alwaysOnApp(context), VpnFacts.reportedOwners(context))
+        } else emptySet()
         val protectDefaults = settings.protectDefaults.value
         val protectedSet = apps.asSequence().map { it.pkg }.filter { guard.isProtected(it, protectDefaults) }.toHashSet()
         val policy = BoostTargets.Policy(
@@ -466,10 +502,30 @@ class FreezeEngine private constructor(private val context: Context) {
             // 1.3.0 (found by the emulator tests): an app that only *contains* a VPN service (security suites, ad
             // blockers…) is a VPN app for Boost only while a VPN is connected; otherwise its foreground service (music,
             // navigation) makes it busy like any other app.
-            vpn = if (VpnFacts.vpnActive(context)) VpnFacts.vpnPackages(context) else emptySet(),
+            vpn = if (vpnUp) vpnApps else emptySet(),
             idle = if (exact == null && settings.skipIdleApps.value) idleNow(apps.map { it.pkg }) else emptySet(),
+            keepVpn = keep,
         )
-        BoostTargets.selectDetailed(apps, policy)
+        BoostTargets.selectDetailed(apps, policy).also { lastKeptVpn = keep }
+    }
+
+    /** 1.3.1: the apps Boost keeps for "Keep my VPN running" at the last plan (History notes). */
+    @Volatile private var lastKeptVpn: Set<String> = emptySet()
+
+    /**
+     * 1.3.1: the app(s) whose VPN looks connected right now ([VpnFacts.ownerGuess]); empty when no VPN is seen.
+     * [running] = packages known to be running (exact list), else the not-stopped ones are read here.
+     */
+    suspend fun vpnOwners(fgs: Set<String>? = null, notStopped: Set<String>? = null): Set<String> = withContext(Dispatchers.IO) {
+        val vpnApps = VpnFacts.vpnPackages(context)
+        if (vpnApps.isEmpty()) return@withContext emptySet()
+        val up = VpnFacts.vpnActive(context)
+        val f = fgs ?: run {
+            val now = System.currentTimeMillis()
+            UsageFacts.read(context, now - 24 * 3600_000L, now)?.foregroundServices.orEmpty()
+        }
+        val ns = notStopped ?: vpnApps.filter { !inspector.isStopped(it) }.toSet()
+        VpnFacts.ownerGuess(up, vpnApps, f, ns, VpnFacts.alwaysOnApp(context), VpnFacts.reportedOwners(context))
     }
 
     fun availMem(): Long = runCatching {
