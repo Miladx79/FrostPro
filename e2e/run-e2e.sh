@@ -5,7 +5,7 @@
 # screen recordings, screenshots / window dumps written by the tests, and summary.md.
 set -u
 APKS=${1:-apks}; shift || true
-CLASSES=${*:-"EngineE2ETest CacheE2ETest UiE2ETest BulkE2ETest RecordScreensTest"}
+CLASSES=${*:-"EngineE2ETest CacheE2ETest UiE2ETest BulkE2ETest RecordScreensTest Features130E2ETest"}
 OUT=${E2E_OUT:-e2e-out}
 mkdir -p "$OUT"
 API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')

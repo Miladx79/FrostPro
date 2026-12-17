@@ -4,7 +4,7 @@ name: E2E
 # apps (e2e/dummy). See research/e2e-report.md in the project notes and app/src/androidTest.
 on:
   push:
-    branches: [ main, e2e-tests ]
+    branches: [ main, e2e-tests, release-1.3 ]
     paths-ignore: [ 'docs/**', '**.md' ]
   pull_request:
   workflow_dispatch:
