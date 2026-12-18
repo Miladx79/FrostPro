@@ -108,12 +108,22 @@ open class ScreenshotTest {
     }
     @Test fun about_light() = shot("about_light") { MainScaffold(Tab.SETTINGS, {}) { AboutPage {} } }
 
-    private fun wizard(name: String, page: WizardPage, index: Int, granted: Boolean = false, dark: Boolean = false) =
-        shot(name, dark) { WizardScreen(page, index, 6, granted, {}, {}, {}) }
+    private fun wizard(name: String, page: WizardPage, index: Int, granted: Boolean = false, dark: Boolean = false,
+                       restricted: Perms.Restricted = Perms.Restricted.NOT_NEEDED, xiaomi: Boolean = false) =
+        shot(name, dark) { WizardScreen(page, index, 6, granted, {}, {}, {}, restricted, xiaomi) }
     @Test fun ob_welcome_light() = wizard("ob_welcome_light", WizardPage.Welcome, 0)
     @Test fun ob_a11y_light() = wizard("ob_a11y_light", WizardPage.Perm(Perms.Step.ACCESSIBILITY), 1)
     @Test fun ob_a11y_dark() = wizard("ob_a11y_dark", WizardPage.Perm(Perms.Step.ACCESSIBILITY), 1, dark = true)
     @Test fun ob_a11y_granted_light() = wizard("ob_a11y_granted_light", WizardPage.Perm(Perms.Step.ACCESSIBILITY), 1, granted = true)
+    // 2.0.1: Android 13+ Accessibility page in two steps (restricted settings first), HyperOS and stock pictures
+    private val a11y = WizardPage.Perm(Perms.Step.ACCESSIBILITY)
+    @Test fun ob_rs_xiaomi_light() = wizard("ob_rs_xiaomi_light", a11y, 1, restricted = Perms.Restricted.NEEDED, xiaomi = true)
+    @Test fun ob_rs_xiaomi_dark() = wizard("ob_rs_xiaomi_dark", a11y, 1, dark = true, restricted = Perms.Restricted.NEEDED, xiaomi = true)
+    @Test fun ob_rs_stock_light() = wizard("ob_rs_stock_light", a11y, 1, restricted = Perms.Restricted.UNKNOWN)
+    @Test fun ob_rs_stock_dark() = wizard("ob_rs_stock_dark", a11y, 1, dark = true, restricted = Perms.Restricted.UNKNOWN)
+    @Test fun ob_rs_allowed_light() = wizard("ob_rs_allowed_light", a11y, 1, restricted = Perms.Restricted.ALLOWED, xiaomi = true)
+    @Test fun ob_rs_allowed_dark() = wizard("ob_rs_allowed_dark", a11y, 1, dark = true, restricted = Perms.Restricted.ALLOWED, xiaomi = true)
+    @Test fun ob_rs_all_done_light() = wizard("ob_rs_all_done_light", a11y, 1, granted = true, restricted = Perms.Restricted.ALLOWED)
     @Test fun ob_usage_light() = wizard("ob_usage_light", WizardPage.Perm(Perms.Step.USAGE), 2)
     @Test fun ob_notif_light() = wizard("ob_notif_light", WizardPage.Perm(Perms.Step.NOTIFICATIONS), 3)
     @Test fun ob_xiaomi_light() = wizard("ob_xiaomi_light", WizardPage.Perm(Perms.Step.XIAOMI), 4)

@@ -28,6 +28,42 @@ object Perms {
     fun notifications(c: Context): Boolean = Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(c, android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     fun xiaomiNeeded(): Boolean = OemCompat.isXiaomi
+
+    /**
+     * 2.0.1: Android 13+ "restricted settings". An app installed from a file (not a store) cannot be switched on in
+     * Accessibility (the switch is greyed out) until the user allows it in the app's App info: HyperOS → App info →
+     * Advanced settings → "Allow restricted settings" switch; stock Android → App info → ⋮ → "Allow restricted settings"
+     * (on stock it shows up only after one try to turn the service on).
+     */
+    enum class Restricted { NOT_NEEDED, NEEDED, ALLOWED, UNKNOWN }
+
+    /** Android's app-op behind "Allow restricted settings" (AppOpsManager.OPSTR_ACCESS_RESTRICTED_SETTINGS, hidden). */
+    private const val OPSTR_RESTRICTED = "android:access_restricted_settings"
+
+    fun restricted(c: Context): Restricted {
+        if (Build.VERSION.SDK_INT < 33) return Restricted.NOT_NEEDED
+        // Accessibility already on: whatever the setting is, it did not block FrostPro.
+        if (accessibility(c)) return Restricted.ALLOWED
+        val mode = runCatching {
+            val ops = c.getSystemService(android.app.AppOpsManager::class.java)
+            ops.unsafeCheckOpNoThrow(OPSTR_RESTRICTED, android.os.Process.myUid(), c.packageName)
+        }.getOrNull()
+        return when (mode) {
+            android.app.AppOpsManager.MODE_ALLOWED -> Restricted.ALLOWED
+            // ERRORED: installed from a file, never allowed; IGNORED: the "Restricted setting" dialog was shown once
+            android.app.AppOpsManager.MODE_ERRORED, android.app.AppOpsManager.MODE_IGNORED -> Restricted.NEEDED
+            else -> restrictedBySource(c)
+        }
+    }
+
+    /** The op could not be read: guess from how FrostPro was installed (a store install is never restricted). */
+    private fun restrictedBySource(c: Context): Restricted = runCatching {
+        val src = c.packageManager.getInstallSourceInfo(c.packageName).packageSource
+        when (src) {
+            android.content.pm.PackageInstaller.PACKAGE_SOURCE_STORE -> Restricted.NOT_NEEDED
+            else -> Restricted.UNKNOWN
+        }
+    }.getOrDefault(Restricted.UNKNOWN)
     fun xiaomi(c: Context): OemCompat.Perm = OemCompat.miuiBackgroundStart(c)
 
     fun granted(c: Context, s: Step): Boolean = when (s) {
@@ -70,7 +106,7 @@ object Perms {
 
     fun openXiaomi(c: Context) { OemCompat.openFirst(c, OemCompat.otherPermissionsIntents(c)) }
 
-    /** FrostPro's App info (Android 13+ "Allow restricted settings" lives in its ⋮ menu). */
+    /** FrostPro's App info (Android 13+ "Allow restricted settings": HyperOS → Advanced settings, stock → ⋮ menu). */
     fun appInfo(c: Context) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", c.packageName, null))
     fun openAppInfo(c: Context) { OemCompat.openFirst(c, listOf(appInfo(c))) }
 }
