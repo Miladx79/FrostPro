@@ -75,11 +75,11 @@
     <string name="set_never_close">هرگز بسته نشود</string>
     <string name="set_never_close_sum">%1$s برنامه که «بستن همه» به آن‌ها دست نمی‌زند</string>
     <string name="set_system_apps">بستن برنامه‌های سیستمی هم</string>
-    <string name="set_system_apps_sum">برنامه‌های از پیش نصب‌شدهٔ در حال اجرا (گالری، مرورگر…) هم بسته شوند. برنامه‌های ضروری گوشی همیشه باز می‌مانند.</string>
+    <string name="set_system_apps_sum">برنامه‌های پیش‌نصب در حال اجرا (گالری، مرورگر…) هم بسته شوند. ضروری‌های گوشی همیشه باز می‌مانند.</string>
     <string name="set_keep_vpn">VPN من وصل بماند</string>
     <string name="set_keep_vpn_sum">برنامهٔ VPN وصل هرگز بسته نمی‌شود</string>
-    <string name="set_auto">بستن خودکار پس از خاموش شدن صفحه</string>
-    <string name="set_auto_sum">اندروید فقط با قفل باز اجازه می‌دهد، پس بلافاصله بعد از باز کردن قفل انجام می‌شود</string>
+    <string name="set_auto">بستن خودکار بعد از خاموشی صفحه</string>
+    <string name="set_auto_sum">اندروید با قفل اجازه نمی‌دهد؛ بلافاصله بعد از باز کردن قفل انجام می‌شود</string>
     <string name="set_cache_system">نمایش برنامه‌های سیستمی در کش</string>
     <string name="set_cache_system_sum">خاموش: فقط برنامه‌هایی که خودتان نصب کرده‌اید</string>
     <string name="set_setup">دسترسی‌ها</string>

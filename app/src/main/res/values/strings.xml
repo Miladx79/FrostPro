@@ -79,11 +79,11 @@
     <string name="set_never_close">Never close</string>
     <string name="set_never_close_sum">%1$s apps that Stop all leaves alone</string>
     <string name="set_system_apps">Close system apps too</string>
-    <string name="set_system_apps_sum">Also close pre-installed apps that are running (Gallery, Browser…). Phone essentials are always kept.</string>
+    <string name="set_system_apps_sum">Also close running pre-installed apps (Gallery, Browser…). Phone essentials always stay.</string>
     <string name="set_keep_vpn">Keep my VPN running</string>
     <string name="set_keep_vpn_sum">The app of a connected VPN is never closed</string>
     <string name="set_auto">Close apps after the screen turns off</string>
-    <string name="set_auto_sum">Android allows it only while unlocked, so it runs right after you unlock</string>
+    <string name="set_auto_sum">Android blocks it while locked, so it runs right after you unlock</string>
     <string name="set_cache_system">Show system apps in Cache</string>
     <string name="set_cache_system_sum">Off: only apps you installed</string>
     <string name="set_setup">Permissions</string>

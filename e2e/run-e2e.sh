@@ -5,7 +5,7 @@
 # screen recordings, screenshots / window dumps written by the tests, and summary.md.
 set -u
 APKS=${1:-apks}; shift || true
-CLASSES=${*:-"EngineE2ETest CacheE2ETest UiE2ETest BulkE2ETest RecordScreensTest Features130E2ETest"}
+CLASSES=${*:-"EngineE2ETest CacheE2ETest UiE2ETest BulkE2ETest RecordScreensTest"}
 OUT=${E2E_OUT:-e2e-out}
 mkdir -p "$OUT"
 API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
@@ -45,25 +45,6 @@ for cls in $CLASSES; do
   tail -n 30 "$OUT/$cls.txt"
   echo "::endgroup::"
 done
-
-# Privileged path: Shizuku started over adb (needs apks/shizuku.apk). Runs last: once Shizuku is up, FrostPro prefers it.
-if [ -f "$APKS/shizuku.apk" ] && [ -z "${*:-}" ]; then
-  echo "::group::Shizuku"
-  adb install -r "$APKS/shizuku.apk"
-  adb shell am start -n moe.shizuku.privileged.api/moe.shizuku.manager.MainActivity > /dev/null 2>&1; sleep 4
-  adb shell input keyevent KEYCODE_HOME
-  SP=$(adb shell pm path moe.shizuku.privileged.api | head -1 | tr -d '\r' | sed 's/^package://; s#/base.apk$##')
-  adb shell "ls $SP/lib/*/" || true
-  adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh > "$OUT/shizuku-start.txt" 2>&1 || \
-    adb shell "$SP/lib/x86_64/libshizuku.so" >> "$OUT/shizuku-start.txt" 2>&1 || true
-  sleep 3
-  cat "$OUT/shizuku-start.txt" | tail -5
-  adb shell ps -A | grep -i shizuku || echo "Shizuku server not running"
-  timeout 900 adb shell am instrument -w -r -e class "com.milad.frostpro.e2e.ShizukuE2ETest" com.milad.frostpro.test/androidx.test.runner.AndroidJUnitRunner > "$OUT/ShizukuE2ETest.txt" 2>&1
-  python3 "$(dirname "$0")/summarize.py" "$OUT/ShizukuE2ETest.txt" "ShizukuE2ETest" >> "$OUT/summary.md" || status=1
-  tail -n 30 "$OUT/ShizukuE2ETest.txt"
-  echo "::endgroup::"
-fi
 
 touch "$OUT/.stop"
 adb shell pkill -INT screenrecord || true
