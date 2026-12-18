@@ -314,4 +314,46 @@ class EngineE2ETest {
         val limit = if (Build.VERSION.SDK_INT >= 34) 6_000L else 3_000L
         assertTrue("too slow: avg ${r.avgMsPerApp} ms per app (limit $limit)", r.avgMsPerApp in 1..limit || r.perAppMs.isEmpty())
     }
+
+    /**
+     * 2.0.1: FrostPro's own tap gesture goes through the covering screen at exactly one point (HyperOS sheet rows that
+     * ignore ACTION_CLICK), and a touch of the user meanwhile never reaches the page below (2.0.0 made the whole cover
+     * pass-through; on the user's phone a touch went through to "Clear all data"). The dummy's FROST-TOP button also
+     * filters obscured touches, like a security app: the gesture must not arrive flagged as obscured.
+     */
+    @Test fun t10_coverLetsOnlyFrostProsTapThrough() = runBlocking<Unit> {
+        launch(IDLE, "--ez shield true")
+        val top = E2E.device.wait(androidx.test.uiautomator.Until.findObject(androidx.test.uiautomator.By.text("FROST-TOP")), 8_000)
+        val bottom = E2E.device.findObject(androidx.test.uiautomator.By.text("FROST-BOTTOM"))
+        assertTrue("shield UI shown", top != null && bottom != null)
+        val tb = top!!.visibleBounds; val bb = bottom!!.visibleBounds
+        fun clicks() = sh("run-as $IDLE cat files/clicks.txt").lines().map { it.trim() }.filter { it == "top" || it == "bottom" }
+        val svc = FrostAccessibilityService.instance!!
+        // the "user" taps hit the lower-left part of FROST-BOTTOM (away from the cover's own Cancel button)
+        val ux = (bb.left + bb.width() / 5).toFloat(); val uy = (bb.bottom - bb.height() / 6).toFloat()
+        val done = svc.e2eShieldedTap(tb.centerX(), tb.centerY(),
+            beforeHole = { injectTap(ux, uy) },   // cover up: swallowed by the cover
+            whileOpen = { injectTap(ux, uy) },    // hole open at FROST-TOP: swallowed by a shield
+        )
+        assertTrue("gesture completed", done)
+        E2E.waitUntil(3_000) { clicks().isNotEmpty() }
+        SystemClock.sleep(500)
+        val c = clicks()
+        log("t10 clicks=$c")
+        assertEquals("only FrostPro's tap reached the page (top once, bottom never): $c", listOf("top"), c)
+        // sanity: without the cover the same injected tap does reach the page
+        injectTap(bb.centerX().toFloat(), bb.centerY().toFloat())
+        assertTrue("an uncovered tap reaches the page: ${clicks()}", E2E.waitUntil(3_000) { "bottom" in clicks() })
+        home()
+        sh("am force-stop $IDLE")
+    }
+
+    private fun injectTap(x: Float, y: Float) {
+        val ua = E2E.ua
+        val t = SystemClock.uptimeMillis()
+        val down = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }
+        val up = android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, x, y, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }
+        ua.injectInputEvent(down, true); ua.injectInputEvent(up, true)
+        down.recycle(); up.recycle()
+    }
 }

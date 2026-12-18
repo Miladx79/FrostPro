@@ -961,6 +961,7 @@ class FrostAccessibilityService : AccessibilityService() {
             withContext(Dispatchers.Main) { c.openHole(x, y) }
             // window flags apply after the next layout pass: give it a few frames before the gesture
             delay(140)
+            e2eWhileOpen?.let { runCatching { it() } }
         }
         try {
             val path = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
@@ -975,6 +976,28 @@ class FrostAccessibilityService : AccessibilityService() {
             return sent && (withTimeoutOrNull(1_000) { done.await() } ?: false)
         } finally {
             if (c != null) withContext(NonCancellable + Dispatchers.Main) { c.closeHole() }
+        }
+    }
+
+    @Volatile private var e2eWhileOpen: (() -> Unit)? = null
+
+    /**
+     * E2E only (EngineE2ETest.t10): shows the cover, runs [beforeHole] (a "user" tap that the cover must swallow), then
+     * taps ([x], [y]) through the cover's one-point hole while [whileOpen] runs (a "user" tap elsewhere that the shields
+     * must swallow). Returns whether the gesture completed.
+     */
+    suspend fun e2eShieldedTap(x: Int, y: Int, beforeHole: () -> Unit, whileOpen: () -> Unit): Boolean = withContext(worker) {
+        val c = withContext(Dispatchers.Main) { OverlayCover(this@FrostAccessibilityService).also { it.show() } }
+        cover = c
+        try {
+            delay(400)
+            beforeHole()
+            e2eWhileOpen = whileOpen
+            tapAt(x, y)
+        } finally {
+            e2eWhileOpen = null
+            cover = null
+            withContext(NonCancellable + Dispatchers.Main) { c.dismiss() }
         }
     }
 

@@ -19,6 +19,8 @@ import java.util.Random;
  *   --es svc fg|bg|vpn  start a foreground service, a plain background service, or the VpnService
  *   --ez finish true    finish right after setting up
  *   --es nonce X        write X to files/ready.txt once the setup is done (the test waits for it)
+ *   --ez shield true    2.0.1: two big buttons FROST-TOP / FROST-BOTTOM; each click appends "top" / "bottom" to
+ *                       files/clicks.txt. FROST-TOP filters touches when obscured, like a security app's sheet.
  * Always writes the data sentinels (files/sentinel.txt, shared_prefs/sentinel.xml, databases/sentinel.db) once;
  * the tests read them back with run-as and fail if a cache clean ever removed them.
  */
@@ -28,11 +30,14 @@ public class DummyActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        TextView tv = new TextView(this);
-        tv.setText(getPackageName());
-        tv.setTextSize(22);
-        setContentView(tv);
         Intent i = getIntent();
+        if (i.getBooleanExtra("shield", false)) shieldUi();
+        else {
+            TextView tv = new TextView(this);
+            tv.setText(getPackageName());
+            tv.setTextSize(22);
+            setContentView(tv);
+        }
         try {
             writeSentinels(this);
             int mb = i.getIntExtra("cache_mb", 0);
@@ -55,6 +60,25 @@ public class DummyActivity extends Activity {
             Log.e(TAG, "setup failed", e);
         }
         if (i.getBooleanExtra("finish", false)) finish();
+    }
+
+    private void shieldUi() {
+        new File(getFilesDir(), "clicks.txt").delete();
+        android.widget.LinearLayout col = new android.widget.LinearLayout(this);
+        col.setOrientation(android.widget.LinearLayout.VERTICAL);
+        for (String which : new String[] {"top", "bottom"}) {
+            android.widget.Button b = new android.widget.Button(this);
+            b.setText("FROST-" + which.toUpperCase(java.util.Locale.ROOT));
+            if (which.equals("top")) b.setFilterTouchesWhenObscured(true);
+            b.setOnClickListener(v -> {
+                try (FileOutputStream o = new FileOutputStream(new File(getFilesDir(), "clicks.txt"), true)) {
+                    o.write((which + "\n").getBytes("UTF-8")); o.getFD().sync();
+                } catch (Exception e) { Log.e(TAG, "click log", e); }
+                Log.i(TAG, "click " + which);
+            });
+            col.addView(b, new android.widget.LinearLayout.LayoutParams(-1, 0, 1f));
+        }
+        setContentView(col);
     }
 
     static void writeSentinels(Context c) throws Exception {
