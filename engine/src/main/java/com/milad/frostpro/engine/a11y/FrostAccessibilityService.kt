@@ -145,6 +145,17 @@ class FrostAccessibilityService : AccessibilityService() {
         /** 2.0.2: still within the grace time after process start in which the service normally binds. */
         fun isConnecting(context: Context): Boolean = instance == null && isEnabled(context) && processAgeMs() < BIND_GRACE_MS
 
+        /**
+         * 2.0.2: what Android itself reports — AccessibilityManager lists only services the system has bound
+         * (AOSP: getEnabledAccessibilityServiceList reads the user's bound services). null = could not be read.
+         */
+        fun systemBound(context: Context): Boolean? = runCatching {
+            val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+            val me = component(context)
+            am.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                .any { it.resolveInfo?.serviceInfo?.let { si -> ComponentName(si.packageName, si.name) } == me }
+        }.getOrNull()
+
         fun processAgeMs(): Long = android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis()
         const val BIND_GRACE_MS = 4_000L
 

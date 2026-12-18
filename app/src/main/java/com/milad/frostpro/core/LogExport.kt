@@ -42,7 +42,9 @@ object LogExport {
             val enabled = FrostAccessibilityService.isEnabled(context)
             val bound = FrostAccessibilityService.instance != null
             val age = FrostAccessibilityService.processAgeMs() / 1000
-            appendLine("Accessibility: ${if (enabled) "enabled" else "off"}, service ${if (bound) "running" else "not running"}" +
+            val sysBound = FrostAccessibilityService.systemBound(context)
+            appendLine("Accessibility: ${if (enabled) "enabled" else "off"}, service ${if (bound) "running" else "not running"}, " +
+                "Android lists it as bound: ${sysBound ?: "unknown"}" +
                 when {
                     !enabled || bound -> ""
                     FrostAccessibilityService.isConnecting(context) -> "  (FrostPro started ${age} s ago, Android is still connecting it)"

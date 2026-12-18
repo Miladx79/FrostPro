@@ -66,6 +66,8 @@ fun CacheScreen(
     LazyColumn(Modifier.fillMaxSize(), contentPadding = ListBottomPadding) {
         item { PageTitle(stringResource(R.string.cache_title)) }
         if (!ui.perms.a11y) item { FixBanner(stringResource(R.string.fix_a11y_off), stringResource(R.string.fix), onFixA11y) }
+        // 2.0.2: on but not running (HyperOS stops it after a Recents swipe): the same fix as on Home
+        else if (ui.perms.a11yStuck) item { FixBanner(stringResource(R.string.fix_a11y_stuck), stringResource(R.string.fix), onFixA11y) }
         if (!ui.perms.usage) item { FixBanner(stringResource(R.string.fix_usage_cache), stringResource(R.string.fix), onFixUsage) }
         if (ui.sizesKnown) item {
             Surface(

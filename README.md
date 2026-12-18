@@ -49,15 +49,20 @@ No root, no Shizuku, no PC.
 The first start is a short wizard, one permission per page; it ticks each one by itself when you come back:
 
 1. **Accessibility** (required) — presses Force stop / Clear cache for you. On Android 13+ this page has two steps:
-   **① Allow restricted settings** (an app installed from a file cannot be switched on before it — HyperOS / MIUI:
-   FrostPro's App info → *Advanced settings* → *Allow restricted settings* switch; stock Android: App info → ⋮ →
-   *Allow restricted settings*; the step ticks itself when Android reports it allowed) and **② Turn on Accessibility**.
+   **① Allow restricted settings** (an app installed from a file cannot be switched on before it — FrostPro's App info →
+   **⋮ (three dots, top right)** → *Allow restricted settings*, on HyperOS / MIUI and stock Android alike; the step ticks
+   itself when Android reports it allowed) and **② Turn on Accessibility**.
 2. **Usage access** (recommended) — shows which apps really ran, keeps music / navigation running, shows cache sizes.
 3. **Notifications** (Android 13+, optional) — progress with Cancel.
 4. **Xiaomi / HyperOS only** — allow *Display pop-up windows while running in the background*, else App info cannot be
    opened. Autostart and battery *No restrictions* help too.
 
-A missing permission later shows as one small banner with a **Fix** button.
+A missing permission later shows as one small banner with a **Fix** button. *"Android stopped FrostPro's service"*:
+HyperOS / MIUI stop the accessibility service when FrostPro is swiped away from Recents — turn FrostPro off and on
+again in Accessibility, and lock FrostPro in Recents so it does not happen again.
+
+While FrostPro works, a blue screen covers App info: touches are ignored (they never reach the buttons below and never
+stop the run). To stop, **hold Cancel for one second** or tap Cancel in the notification.
 
 ### Permissions
 
@@ -76,6 +81,11 @@ No root, Shizuku, Device Owner or `WRITE_SECURE_SETTINGS` — 2.0 removed them a
 
 Get the APK from [Releases](https://github.com/Miladx79/FrostPro/releases). 2.0 installs over 1.x (same signing key);
 your *Exceptions* become the *Never close* list, the old Freeze list is dropped.
+
+Both release files — `FrostPro-vX.Y.Z.apk` and, from 2.0.2 on, `FrostPro-vX.Y.Z-debug.apk` (extra logging) — are signed
+with the same permanent key (certificate SHA-256 `ee812bcf77f244613ef706a249304efe33fb2336aaeaa502b964bcaae700cfd7`),
+so either one installs over the other without uninstalling. Only the 2.0.1 (and older) *debug* APK carried a
+throw-away key: if that is installed, uninstall it once before installing 2.0.2.
 
 ### Build
 
@@ -131,19 +141,28 @@ GPL-3.0-or-later. The accessibility steps adapt code from [SD Maid SE](https://g
 اولین اجرا یک راهنمای کوتاه است، هر صفحه یک دسترسی؛ وقتی برگردید خودش تیک می‌زند و جلو می‌رود:
 
 ۱. **دسترس‌پذیری** (ضروری). در اندروید ۱۳ به بالا این صفحه دو گام دارد: **① اجازه دادن به تنظیمات محدودشده** (برنامه‌ای که از
-   فایل نصب شده تا این کار انجام نشود روشن نمی‌شود — هایپراواس / میوآی: «اطلاعات برنامه» فراست‌پرو ← «تنظیمات پیشرفته» ← کلید
-   «اجازه دادن به تنظیمات محدودشده»؛ اندروید معمولی: اطلاعات برنامه ← ⋮ ← همان گزینه؛ وقتی اندروید مجاز بودنش را گزارش کند خودش
+   فایل نصب شده تا این کار انجام نشود روشن نمی‌شود — «اطلاعات برنامه» فراست‌پرو ← **⋮ (سه نقطه در گوشهٔ بالای صفحه)** ←
+   «اجازه دادن به تنظیمات محدودشده»، در هایپراواس / میوآی و اندروید معمولی یکسان؛ وقتی اندروید مجاز بودنش را گزارش کند خودش
    تیک می‌خورد) و **② روشن کردن دسترس‌پذیری**.
 ۲. **دسترسی استفاده** (پیشنهادی): برنامه‌هایی که واقعاً اجرا شده‌اند، باز ماندن موسیقی و حجم کش.
 ۳. **اعلان** (اندروید ۱۳ به بالا، اختیاری): پیشرفت با دکمهٔ لغو.
 ۴. **فقط شیائومی / هایپراواس**: «نمایش پنجره‌های بازشو هنگام اجرا در پس‌زمینه» را مجاز کنید.
 
-اگر بعداً دسترسی‌ای قطع شود، فقط یک نوار کوچک با دکمهٔ «درست کردن» نمایش داده می‌شود.
+اگر بعداً دسترسی‌ای قطع شود، فقط یک نوار کوچک با دکمهٔ «درست کردن» نمایش داده می‌شود. «اندروید سرویس فراست‌پرو را متوقف
+کرده»: هایپراواس / میوآی وقتی فراست‌پرو از برنامه‌های اخیر کنار زده شود سرویس را متوقف می‌کنند — در دسترس‌پذیری فراست‌پرو را
+خاموش و دوباره روشن کنید و آن را در برنامه‌های اخیر قفل کنید.
+
+وقتی فراست‌پرو کار می‌کند، یک صفحهٔ آبی روی «اطلاعات برنامه» است: لمس‌ها نادیده گرفته می‌شوند (نه به دکمه‌های زیر می‌رسند و نه
+کار را متوقف می‌کنند). برای توقف، **دکمهٔ لغو را یک ثانیه نگه دارید** یا «لغو» را در اعلان بزنید.
 
 ### دانلود
 
 فایل APK را از [Releases](https://github.com/Miladx79/FrostPro/releases) بگیرید. نسخهٔ ۲ روی ۱.x نصب می‌شود (همان
 کلید امضا)؛ «استثناها»ی قبلی همان فهرست «هرگز بسته نشود» می‌شوند و فهرست فریز قدیمی حذف می‌شود.
+
+هر دو فایل هر نسخه — `FrostPro-vX.Y.Z.apk` و از ۲.۰.۲ به بعد `FrostPro-vX.Y.Z-debug.apk` (با گزارش بیشتر) — با یک کلید ثابت
+امضا شده‌اند (SHA-256 گواهی `ee812bcf…00cfd7`)، پس هر کدام بدون حذف روی دیگری نصب می‌شود. فقط APK «debug» نسخهٔ ۲.۰.۱ و
+قبل‌تر کلید موقت داشت: اگر آن نصب است، یک بار حذفش کنید و بعد ۲.۰.۲ را نصب کنید.
 
 ### مجوز
 

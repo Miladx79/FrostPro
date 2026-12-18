@@ -179,7 +179,7 @@
     <string name="notif_auto_text">Running apps close after the screen turns off (right after unlock)</string>
     <string name="notif_auto_done">Closed after screen off</string>
     <string name="a11y_stuck_title">FrostPro\'s service is not running</string>
-    <string name="a11y_stuck_text">Accessibility is still on, but Android stopped FrostPro\'s service (HyperOS / MIUI do this when FrostPro is swiped away from Recents). Open Accessibility, turn FrostPro off, then on again.</string>
+    <string name="a11y_stuck_text">Accessibility is still on, but Android stopped FrostPro\'s service (HyperOS / MIUI do this when FrostPro is swiped away from Recents). Open Accessibility, turn FrostPro off, then on again. Tip: lock FrostPro in Recents (long-press its card → lock) so it is not stopped again.</string>
 
     <!-- engine reasons / cache results (translated by prefix) -->
     <string name="progress_of">%1$s of %2$s</string>

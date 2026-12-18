@@ -35,8 +35,8 @@ android {
         applicationId = "com.milad.frostpro"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "2.0.1"
+        versionCode = 10
+        versionName = "2.0.2"
         // Emulator end-to-end tests (app/src/androidTest, run by .github/workflows/e2e.yml).
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -56,6 +56,10 @@ android {
     }
     buildTypes {
         debug {
+            // 2.0.2: the debug APK attached to releases is signed with the same permanent key as the release APK, so
+            // either one installs over the other (2.0.1's debug APK carried CI's throw-away debug key and could only be
+            // installed after uninstalling). Without the release key (local / E2E builds) the debug key is used.
+            if (releaseKey != null) signingConfig = signingConfigs.getByName("release")
         }
         release {
             isMinifyEnabled = (project.findProperty("frost.minify") ?: "true") == "true"
