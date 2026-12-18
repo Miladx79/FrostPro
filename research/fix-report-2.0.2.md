@@ -101,4 +101,21 @@ keeps the switch on but does not bind the service again until it is toggled.
 - Hold-to-cancel and shields on HyperOS (emulator only); whether HyperOS rebinds the service without a toggle.
 
 ## CI and release
-(filled in below)
+- Branch `fix-2.0.2` @ `90b698f`: Build 50401507548 ✅ (debug **and** release APK both cert `ee812bcf…`), Screenshots
+  50401510089 ✅ (`ob_rs_xiaomi` / `ob_rs_stock` fa + en, light + dark reviewed: ① ⋮ ② menu item, mirrored in fa),
+  **E2E 50401512654 ✅ 25/25 on API 30, 34 and 35** (t10 cover hole, new t11 hold-to-cancel; data-sentinel
+  CacheE2ETest t01–t04 and UiE2ETest u03 pass on every API).
+- `main` merge `98a52d2` (no-ff): Build 50404748292 ✅, Screenshots 50404748380 ✅, E2E 50404748248 ✅ 25/25 on API 30, 34, 35.
+- Tag `v2.0.2` → `98a52d2`, tag Build 50405528677 ✅ attached the assets. Release (published, latest, not draft, fa + en notes
+  from `research/release-notes-2.0.2.md`): https://github.com/Miladx79/FrostPro/releases/tag/v2.0.2
+- `FrostPro-v2.0.2.apk` 2,455,363 B and `FrostPro-v2.0.2-debug.apk` 14,511,594 B: apksigner v2 + v3, one signer each, cert
+  SHA-256 `ee812bcf77f244613ef706a249304efe33fb2336aaeaa502b964bcaae700cfd7` on **both**; aapt2 `com.milad.frostpro`
+  2.0.2 (code 10) on both. `SHA256SUMS.txt` verified (`sha256sum -c`).
+
+## What the user should test (HyperOS)
+1. If the 2.0.1 debug APK is installed: uninstall once, then install either 2.0.2 file (they now install over each other).
+2. Cache tab → Clear cache (test run on one app): expected sheet → "Clear cache" pressed once → "Clear cache?" → OK once →
+   size drops. Settings → About → Send log: the dump/trace line should read `… gesture sent → cache dialog · ok sent · confirmed`.
+3. During a run, touch / hold the blue screen: nothing happens underneath and the run continues; holding Cancel 1 s stops it.
+4. Setup on a fresh install: step 1 picture shows App info's ⋮ menu.
+5. After swiping FrostPro away in Recents: Home / Cache show "Android stopped FrostPro's service …" with Fix.
