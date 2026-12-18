@@ -2,57 +2,13 @@
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:enabled="true"
-        android:icon="@drawable/sc_boost"
-        android:shortcutId="boost"
-        android:shortcutShortLabel="@string/sc_boost_short"
-        android:shortcutLongLabel="@string/sc_boost_long">
+        android:icon="@drawable/sc_stop"
+        android:shortcutId="stop_all"
+        android:shortcutShortLabel="@string/sc_stop_short"
+        android:shortcutLongLabel="@string/sc_stop_long">
         <intent
-            android:action="com.milad.frostpro.BOOST"
+            android:action="com.milad.frostpro.STOP_ALL"
             android:targetClass="com.milad.frostpro.core.ActionActivity"
-            android:targetPackage="com.milad.frostpro" />
-    </shortcut>
-    <shortcut
-        android:enabled="true"
-        android:icon="@drawable/sc_freeze"
-        android:shortcutId="freeze_list"
-        android:shortcutShortLabel="@string/sc_freeze_short"
-        android:shortcutLongLabel="@string/sc_freeze_long">
-        <intent
-            android:action="com.milad.frostpro.FREEZE_LIST"
-            android:targetClass="com.milad.frostpro.core.ActionActivity"
-            android:targetPackage="com.milad.frostpro" />
-    </shortcut>
-    <shortcut
-        android:enabled="true"
-        android:icon="@drawable/sc_freeze_lock"
-        android:shortcutId="freeze_lock"
-        android:shortcutShortLabel="@string/tile_freeze_lock"
-        android:shortcutLongLabel="@string/sc_freeze_lock_long">
-        <intent
-            android:action="com.milad.frostpro.FREEZE_LOCK"
-            android:targetClass="com.milad.frostpro.core.ActionActivity"
-            android:targetPackage="com.milad.frostpro" />
-    </shortcut>
-    <shortcut
-        android:enabled="true"
-        android:icon="@drawable/sc_close"
-        android:shortcutId="close_last"
-        android:shortcutShortLabel="@string/sc_close_short"
-        android:shortcutLongLabel="@string/sc_close_long">
-        <intent
-            android:action="com.milad.frostpro.CLOSE_LAST"
-            android:targetClass="com.milad.frostpro.core.ActionActivity"
-            android:targetPackage="com.milad.frostpro" />
-    </shortcut>
-    <shortcut
-        android:enabled="true"
-        android:icon="@drawable/sc_drawer"
-        android:shortcutId="drawer"
-        android:shortcutShortLabel="@string/sc_drawer_short"
-        android:shortcutLongLabel="@string/sc_drawer_long">
-        <intent
-            android:action="com.milad.frostpro.OPEN_FROZEN"
-            android:targetClass="com.milad.frostpro.MainActivity"
             android:targetPackage="com.milad.frostpro" />
     </shortcut>
 </shortcuts>

@@ -14,7 +14,6 @@ import com.milad.frostpro.e2e.E2E.log
 import com.milad.frostpro.e2e.E2E.sh
 import com.milad.frostpro.e2e.E2E.stoppedFlag
 import com.milad.frostpro.engine.IdleMemo
-import com.milad.frostpro.ui.FrostUi
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -23,14 +22,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.atomic.AtomicLong
 
-/** Boost of ~45 running apps through Accessibility, started from the UI: no ANR, main thread never blocked, every app verified. */
+/** "Stop all" of ~45 running apps through Accessibility, started from the UI: no ANR, main thread never blocked, every app verified. */
 @RunWith(AndroidJUnit4::class)
 class BulkE2ETest {
     @get:Rule val shots = FailureShots()
 
     @Before fun setUp() {
         E2E.prepare()
-        app.data.settings.preferredBackend.value = "accessibility"
         app.data.settings.exceptions.value = emptySet()
     }
 
@@ -52,7 +50,7 @@ class BulkE2ETest {
         E2E.clearLogcat()
         val sc = ActivityScenario.launch(MainActivity::class.java)
         SystemClock.sleep(1500)
-        val auto = runBlocking { app.engine.boostPlan() }
+        val auto = runBlocking { app.engine.plan() }
         log("bulk: Boost's own plan found ${auto.targets.size} of ${started.size} (usage events can lag on Android 14+)")
         // The run itself is what is measured here: Boost of every started app, as confirmed in the dialog.
         val plan = com.milad.frostpro.engine.BoostTargets.Selection(started, emptyList())
@@ -66,7 +64,10 @@ class BulkE2ETest {
         } }
         main.post(tick)
         val t0 = SystemClock.uptimeMillis()
-        instr.runOnMainSync { FrostUi.current!!.get()!!.startBoost(plan) }
+        instr.runOnMainSync {
+            com.milad.frostpro.core.WorkService.confirmedTargets = plan.targets
+            com.milad.frostpro.core.WorkService.start(ctx, com.milad.frostpro.core.WorkService.STOP_ALL, com.milad.frostpro.engine.Source.USER)
+        }
         SystemClock.sleep(2_000)
         val finished = E2E.waitUntil(12 * 60_000L, 1_000) { !app.engine.busy }
         running.set(false)

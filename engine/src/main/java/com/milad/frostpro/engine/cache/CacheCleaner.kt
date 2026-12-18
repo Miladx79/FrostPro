@@ -4,16 +4,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import com.milad.frostpro.data.HistoryEntry
-import com.milad.frostpro.engine.FreezeEngine
+import com.milad.frostpro.engine.StopEngine
 import com.milad.frostpro.engine.Progress
 import com.milad.frostpro.engine.RunControl
 import com.milad.frostpro.engine.ScreenState
 import com.milad.frostpro.engine.Source
 import com.milad.frostpro.engine.TargetFilter
 import com.milad.frostpro.engine.a11y.FrostAccessibilityService
-import com.milad.frostpro.engine.privileged.PrivilegedOps
-import com.milad.frostpro.engine.privileged.RootConnector
-import com.milad.frostpro.engine.privileged.ShizukuConnector
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,12 +22,11 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Clear cache (1.2.0): scans every app's cache size and clears the chosen apps' caches with the best backend:
- * Shizuku / root (IPackageManager, no UI) → Accessibility (App info → Storage → Clear cache) → none (the user opens
- * App info himself). FrostPro's own cache is always cleared directly. Runs under the freeze engine's lock, so a cache
+ * Clear cache: scans every app's cache size and clears the chosen apps' caches through the accessibility service
+ * (App info → Storage → Clear cache; never Clear data / Clear storage). FrostPro's own cache is always cleared directly. Runs under the freeze engine's lock, so a cache
  * clean never overlaps a freeze / Boost; uses the same progress, cancel and History plumbing.
  */
-class CacheCleaner internal constructor(private val context: Context, private val engine: FreezeEngine) {
+class CacheCleaner internal constructor(private val context: Context, private val engine: StopEngine) {
     private val settings get() = engine.data.settings
 
     private val _scan = MutableStateFlow<CacheScan?>(null)
@@ -71,12 +67,24 @@ class CacheCleaner internal constructor(private val context: Context, private va
                 val s = CacheStats.scan(context, apps, { ai -> engine.inspector.label(ai.packageName) }) { done, total ->
                     _scanProgress.value = if (total > 0) done.toFloat() / total else 1f
                 }
+                migrateCacheList(s)
                 _scan.value = s
                 s
             } finally {
                 _scanning.value = false
             }
         }
+    }
+
+    /**
+     * FrostPro 2 keeps one cache choice per app: ticked (cleaned) or not (in [com.milad.frostpro.data.FrostSettings.cacheExclusions]).
+     * 1.2–1.3's "Cache list" (only these apps) becomes "every other scanned app is unticked", once.
+     */
+    private fun migrateCacheList(scan: CacheScan) {
+        val list = settings.cacheList.value
+        if (list.isEmpty()) return
+        settings.cacheExclusions.value = settings.cacheExclusions.value + scan.items.map { it.pkg }.filter { it !in list }
+        settings.cacheList.value = emptySet()
     }
 
     /** The user looked at the test run and said it was right: later Accessibility cleans run in full. */
@@ -91,9 +99,6 @@ class CacheCleaner internal constructor(private val context: Context, private va
     /** The best way to clear other apps' caches right now. */
     suspend fun backend(): CacheBackend = withContext(Dispatchers.IO) {
         when {
-            // Android 14+: Shizuku in adb (shell) mode may no longer clear other apps' caches; Shizuku as root still can.
-            ShizukuConnector.isReady && ShizukuConnector.canClearCaches() -> CacheBackend.SHIZUKU
-            settings.rootEnabled.value && (RootConnector.granted.value == true || RootConnector.peek()) -> CacheBackend.ROOT
             FrostAccessibilityService.instance != null || FrostAccessibilityService.isEnabled(context) -> CacheBackend.ACCESSIBILITY
             else -> CacheBackend.NONE
         }
@@ -106,7 +111,7 @@ class CacheCleaner internal constructor(private val context: Context, private va
     suspend fun clean(pkgs: Collection<String>?, source: Source): CacheReport =
         engine.exclusive(Progress.Verb.CLEAN_CACHE) { withContext(Dispatchers.Default) { doClean(pkgs, source) } }
 
-    private suspend fun doClean(requested: Collection<String>?, source: Source, shizukuRetried: Boolean = false): CacheReport {
+    private suspend fun doClean(requested: Collection<String>?, source: Source): CacheReport {
         val t0 = System.currentTimeMillis()
         val scan = if (requested == null || _scan.value == null) rescan() else _scan.value!!
         val sizes = scan.items.associate { it.pkg to it.cacheBytes }
@@ -130,25 +135,6 @@ class CacheCleaner internal constructor(private val context: Context, private va
             engine.setProgress(Progress(total, i, pkg, pkg?.let { engine.inspector.label(it) }, backend.backendId, Progress.Verb.CLEAN_CACHE))
         }
         if (order.isNotEmpty()) when (backend) {
-            CacheBackend.SHIZUKU, CacheBackend.ROOT -> {
-                val ops: PrivilegedOps? = if (backend == CacheBackend.SHIZUKU) ShizukuConnector.ops() else RootConnector.ops(context)
-                if (ops == null) order.forEach { results += CacheResult.Failed(it, "${backend.key} not ready") }
-                else {
-                    val r = privileged(ops, order, ::progress)
-                    // 1.3.0: Shizuku in adb mode whose cache clears free nothing on this phone (seen on Android 11):
-                    // remember it, and do this clean again with Accessibility / root (nothing was changed yet).
-                    if (backend == CacheBackend.SHIZUKU && !shizukuRetried && ShizukuConnector.shellMode() &&
-                        r.none { it is CacheResult.Cleaned && it.note != CacheText.NOTHING } &&
-                        r.any { it is CacheResult.Failed && it.error == CacheText.NOT_VERIFIED }) {
-                        ShizukuConnector.markCacheBroken()
-                        if (backend() != CacheBackend.SHIZUKU) {
-                            engine.setProgress(null)
-                            return doClean(requested, source, shizukuRetried = true)
-                        }
-                    }
-                    results += r
-                }
-            }
             CacheBackend.ACCESSIBILITY -> results += accessibility(order, ::progress)
             CacheBackend.NONE -> order.forEach { results += CacheResult.Skipped(it, CacheText.NEEDS_BACKEND) }
         }
@@ -165,34 +151,6 @@ class CacheCleaner internal constructor(private val context: Context, private va
         _lastReport.value = report
         engine.notifyChanged()
         return report
-    }
-
-    private suspend fun privileged(ops: PrivilegedOps, order: List<String>, progress: (Int, String?) -> Unit): List<CacheResult> {
-        val out = ArrayList<CacheResult>()
-        val user = engine.inspector.userId
-        for ((i, pkg) in order.withIndex()) {
-            if (RunControl.cancelled) { out += CacheResult.Skipped(pkg, CacheText.CANCELLED); continue }
-            progress(i, pkg)
-            val before = CacheStats.cacheOf(context, pkg)
-            if (before != null && before in 0..CacheVerify.EMPTY_BYTES) { out += CacheResult.Cleaned(pkg, 0, CacheText.NOTHING); continue }
-            val ok = runCatching { ops.clearCache(pkg, user) }.getOrDefault(false)
-            RunControl.stamp(pkg)
-            if (!ok) { out += CacheResult.Failed(pkg, ops.lastError().ifBlank { CacheText.PRIVILEGED_FAILED }); continue }
-            out += verify(pkg, before)
-        }
-        return out
-    }
-
-    private suspend fun verify(pkg: String, before: Long?): CacheResult {
-        val deadline = System.currentTimeMillis() + 2_500
-        while (true) {
-            val final = System.currentTimeMillis() >= deadline
-            when (val v = CacheVerify.verdict(before, CacheStats.cacheOf(context, pkg), final)) {
-                is CacheVerify.Verdict.Ok -> return CacheResult.Cleaned(pkg, v.freed, v.note)
-                null -> return CacheResult.Failed(pkg, CacheText.NOT_VERIFIED)
-                CacheVerify.Verdict.NotYet -> delay(250)
-            }
-        }
     }
 
     /** Never driven through App info by Accessibility: the apps that host App info / the screen itself. */
@@ -220,8 +178,7 @@ class CacheCleaner internal constructor(private val context: Context, private va
         // Never drive App info of the apps that host App info / the screen itself.
         val never = a11yNever()
         val (skip, run) = order.partition { it in never }
-        val s = settings
-        val res = svc.clearCaches(run, engine.inspector, overlay = s.a11yOverlay.value, speed = s.a11ySpeed.value, finish = s.a11yFinish.value,
+        val res = svc.clearCaches(run, engine.inspector, overlay = true, speed = "normal", finish = "back",
             sizeOf = { CacheStats.cacheOf(context, it) }, isCancelled = { RunControl.cancelled }, onEach = { i, pkg -> progress(i, pkg) })
         return run.map { res[it] ?: CacheResult.Skipped(it, CacheText.CANCELLED) } +
             skip.map { CacheResult.Skipped(it, "not touched by accessibility (system UI / launcher / keyboard / FrostPro)") }

@@ -24,19 +24,5 @@
                 android:resource="@xml/frost_accessibility" />
         </service>
 
-        <!-- Device Owner backend: adb shell dpm set-device-owner com.milad.frostpro/com.milad.frostpro.engine.owner.FrostAdminReceiver -->
-        <receiver
-            android:name="com.milad.frostpro.engine.owner.FrostAdminReceiver"
-            android:description="@string/admin_description"
-            android:exported="true"
-            android:label="@string/admin_label"
-            android:permission="android.permission.BIND_DEVICE_ADMIN">
-            <meta-data
-                android:name="android.app.device_admin"
-                android:resource="@xml/frost_device_admin" />
-            <intent-filter>
-                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
-            </intent-filter>
-        </receiver>
     </application>
 </manifest>

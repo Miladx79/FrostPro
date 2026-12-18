@@ -4,7 +4,7 @@ name: E2E
 # apps (e2e/dummy). See research/e2e-report.md in the project notes and app/src/androidTest.
 on:
   push:
-    branches: [ main, e2e-tests, release-1.3 ]
+    branches: [ main, v2 ]
     paths-ignore: [ 'docs/**', '**.md' ]
   pull_request:
   workflow_dispatch:
@@ -13,6 +13,10 @@ on:
         description: 'Test classes (space separated, default all)'
         required: false
         default: ''
+      apis:
+        description: 'API levels as a JSON list (default [34, 30, 35])'
+        required: false
+        default: '[34, 30, 35]'
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -46,9 +50,6 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk apks/
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apks/
           find e2e/dummy/build/outputs/apk -name '*.apk' -exec cp {} apks/dummy/ \;
-          # Shizuku (Apache-2.0, RikkaApps) for the privileged-path tests; optional
-          gh release download -R RikkaApps/Shizuku --pattern '*.apk' -D shz || true
-          f=$(ls shz/*.apk 2>/dev/null | head -1); [ -n "$f" ] && cp "$f" apks/shizuku.apk || echo "no Shizuku apk"
           ls -la apks apks/dummy | head -60
       - uses: actions/upload-artifact@v4
         with:
@@ -63,7 +64,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [ 34, 30, 35 ]
+        api: ${{ fromJSON(github.event.inputs.apis || '[34, 30, 35]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

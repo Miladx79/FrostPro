@@ -35,8 +35,8 @@ android {
         applicationId = "com.milad.frostpro"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.3.1"
+        versionCode = 8
+        versionName = "2.0.0"
         // Emulator end-to-end tests (app/src/androidTest, run by .github/workflows/e2e.yml).
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -100,16 +100,8 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.animation:animation")
     implementation("androidx.compose.ui:ui-tooling-preview")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
-    implementation("androidx.lifecycle:lifecycle-process:2.11.1")
-    implementation("dev.chrisbanes.haze:haze:2.2.0")
-    implementation("dev.chrisbanes.haze:haze-blur:2.2.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    implementation("androidx.work:work-runtime-ktx:2.11.2")
-    implementation("androidx.glance:glance-appwidget:1.2.0")
-    implementation("androidx.glance:glance-material3:1.2.0")
-    implementation("androidx.biometric:biometric:1.4.0")
 
     // Screenshot tests (Robolectric + Roborazzi) — visual review only, run in CI (see .github/workflows/screenshots.yml)
     testImplementation(bom)

@@ -1,50 +1,10 @@
 package com.milad.frostpro.engine
 
-/**
- * Kill levels, from lightest to deepest. Each level is a promise about what the app can still do:
- *  - FORCE_STOP: processes killed, alarms/jobs cancelled, no implicit broadcasts until the user opens it again.
- *  - RESTRICT:   force-stop + background execution blocked (AppOps RUN_ANY_IN_BACKGROUND=ignore, standby bucket "restricted").
- *  - SUSPEND:    force-stop + the app is paused (greyed icon, no UI, no notifications) and, optionally, restricted.
- *  - DEEP:       force-stop + disabled (pm disable-user) or hidden — the app disappears until unfrozen.
- */
-enum class Level(val key: String, val rank: Int) {
-    FORCE_STOP("force_stop", 0),
-    RESTRICT("restrict", 1),
-    SUSPEND("suspend", 2),
-    DEEP("deep", 3);
+/** What was done to an app (kept as a key in History rows). FrostPro 2 only force-stops. */
+enum class Method(val key: String) { FORCE_STOP("force_stop") }
 
-    companion object {
-        fun of(key: String?): Level = entries.firstOrNull { it.key == key } ?: SUSPEND
-    }
-}
-
-/** What a backend actually did to an app (recorded per app, used to undo it). */
-enum class Method(val key: String) {
-    FORCE_STOP("force_stop"),
-    RESTRICT("restrict"),
-    SUSPEND("suspend"),
-    DISABLE("disable"),
-    HIDE("hide");
-
-    /** true when the app stays "frozen" (needs an unfreeze), false for a one-shot kill. */
-    val persistent: Boolean get() = this != FORCE_STOP
-
-    companion object {
-        fun of(key: String?): Method? = entries.firstOrNull { it.key == key }
-    }
-}
-
-enum class BackendId(val key: String) {
-    SHIZUKU("shizuku"),
-    ROOT("root"),
-    OWNER("owner"),
-    DHIZUKU("dhizuku"),
-    ACCESSIBILITY("accessibility");
-
-    companion object {
-        fun of(key: String?): BackendId? = entries.firstOrNull { it.key == key }
-    }
-}
+/** How it was done. FrostPro 2 works through its accessibility service only. */
+enum class BackendId(val key: String) { ACCESSIBILITY("accessibility") }
 
 /** The outcome for one package. */
 sealed interface OpResult {
@@ -69,7 +29,11 @@ data class Report(
     val availBefore: Long = -1,
     val availAfter: Long = -1,
     val durationMs: Long = 0,
+    /** 2.0: ms per app that App info was opened for (the accessibility round trip). */
+    val perAppMs: Map<String, Long> = emptyMap(),
 ) {
+    /** Average ms per app that was really driven through App info; 0 when none. */
+    val avgMsPerApp: Long get() = if (perAppMs.isEmpty()) 0 else perAppMs.values.sum() / perAppMs.size
     val done get() = results.filterIsInstance<OpResult.Done>()
     val failed get() = results.filterIsInstance<OpResult.Failed>()
     val skipped get() = results.filterIsInstance<OpResult.Skipped>()
@@ -85,11 +49,11 @@ data class Progress(
     val backend: BackendId?,
     val verb: Verb,
 ) {
-    enum class Verb { FREEZE, UNFREEZE, BOOST, CLEAN_CACHE }
+    enum class Verb { STOP, CLEAN_CACHE }
 }
 
 /** Who started an operation (stored in records and history). */
-enum class Source(val key: String) { USER("user"), AUTO("auto"), SCHEDULE("schedule"), BOOST("boost"), TILE("tile"), WIDGET("widget"), SHORTCUT("shortcut"), API("api"), NOTIFICATION("notification") }
+enum class Source(val key: String) { USER("user"), AUTO("auto"), SCHEDULE("schedule"), TILE("tile"), SHORTCUT("shortcut"), NOTIFICATION("notification") }
 
 /**
  * Cooperative cancel for the batch that is running (one at a time — the engine holds a mutex).
@@ -100,19 +64,23 @@ object RunControl {
     private val flag = java.util.concurrent.atomic.AtomicBoolean(false)
     val cancelled: Boolean get() = flag.get()
     fun cancel() = flag.set(true)
-    internal fun reset() { flag.set(false); stamps.clear(); notes.clear() }
+    internal fun reset() { flag.set(false); stamps.clear(); notes.clear(); took.clear() }
 
     /** When each app of the running batch was finished (ms), so History shows a real time per app (1.0.2). */
     private val stamps = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** A remark on an app that succeeded with a caveat (e.g. "restarted right away"), shown in History. */
     private val notes = java.util.concurrent.ConcurrentHashMap<String, String>()
     fun stamp(pkg: String) { stamps[pkg] = System.currentTimeMillis() }
+    /** 2.0: how long each app of the running batch took (ms), for the speed numbers in the log. */
+    private val took = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    fun took(pkg: String, ms: Long) { took[pkg] = ms }
+    fun tookAll(): Map<String, Long> = HashMap(took)
     fun stampOf(pkg: String): Long? = stamps[pkg]
     fun note(pkg: String, text: String) { notes[pkg] = text }
     fun noteOf(pkg: String): String? = notes[pkg]
 
     /** What the running batch is (set by the engine), so the accessibility cover can say "Boosting…" vs "Freezing…". */
-    @Volatile var verb: Progress.Verb = Progress.Verb.FREEZE
+    @Volatile var verb: Progress.Verb = Progress.Verb.STOP
         internal set
 
     /** Error strings shared by the backends and the engine. */
@@ -124,7 +92,7 @@ object RunControl {
     // Failure / remark reasons (English; the UI translates them by prefix — keep them stable).
     const val A11Y_NOT_RUNNING = "accessibility is on but its service is not running — turn FrostPro off and on in Accessibility settings"
     const val A11Y_OFF = "accessibility service is off"
-    const val NO_BACKEND = "no backend can do this — set up Shizuku, root or Accessibility"
+    const val NO_BACKEND = "accessibility service is off"
     const val BUTTON_NOT_FOUND = "force-stop button not found"
     /** 1.0.2 only (kept so old History rows still translate). Since 1.1.0 a greyed button counts as success. */
     const val BUTTON_GREYED_RUNNING = "force-stop button is greyed out but the app is still running"
@@ -135,8 +103,6 @@ object RunControl {
     const val SKIPPED_BUSY = "skipped: running foreground service"
     /** 1.3.1: Boost kept the app whose VPN is connected ("Keep my VPN running"). */
     const val SKIPPED_VPN = "kept running: your connected VPN"
-    /** 1.3.1: one line per run instead of one per app: the chosen level needs Shizuku / root, apps were force-stopped. */
-    const val DEGRADED_RUN = "this level needs Shizuku or root — apps were force-stopped instead"
     const val RESTARTED = "stopped, but it started again right away"
     const val VPN_ALWAYS_ON = "VPN still connected: this app is the Always-on VPN, so Android restarts it — turn off Always-on VPN to stop it"
     /** 1.0.2-1.1.0 failure (kept so old History rows still translate). */
@@ -158,8 +124,5 @@ object RunControl {
     /** Skipped by Freeze list / Boost because App info showed it not running and it has not run since. */
     const val SKIPPED_IDLE = "skipped: not running since the last check"
     const val NOT_APPLICABLE = "resource-only package (overlay / library) — nothing that can run"
-    /** Prefix; followed by the requested level key, e.g. "needs Shizuku or root for suspend — force-stopped instead". */
-    const val DEGRADED = "needs Shizuku or root for"
     const val DIALOG_STUCK = "the confirmation dialog did not close"
-    fun degraded(level: Level) = "$DEGRADED ${level.key} — force-stopped instead"
 }

@@ -3,7 +3,7 @@ name: Screenshots
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, v2 ]
     paths: [ 'app/src/**', 'core-ui/src/**', '.github/workflows/screenshots.yml' ]
 
 jobs:

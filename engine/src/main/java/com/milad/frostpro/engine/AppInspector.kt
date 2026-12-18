@@ -108,31 +108,6 @@ class AppInspector(private val context: Context) {
 
     fun uid(pkg: String): Int = info(pkg, PackageManager.MATCH_UNINSTALLED_PACKAGES or PackageManager.MATCH_DISABLED_COMPONENTS)?.uid ?: -1
 
-    /** Is [method] in effect for [pkg] according to the OS? */
-    fun verify(pkg: String, method: Method): Boolean {
-        val s = state(pkg)
-        if (!s.installed) return false
-        return when (method) {
-            Method.FORCE_STOP -> s.stopped
-            Method.RESTRICT -> true // AppOps / bucket are not visible to an unprivileged app; trust the call
-            Method.SUSPEND -> s.suspended
-            Method.DISABLE -> s.disabled
-            Method.HIDE -> s.hidden
-        }
-    }
-
-    /** Is [method] undone? */
-    fun verifyUndone(pkg: String, method: Method): Boolean {
-        val s = state(pkg)
-        if (!s.installed) return false
-        return when (method) {
-            Method.FORCE_STOP, Method.RESTRICT -> true
-            Method.SUSPEND -> !s.suspended
-            Method.DISABLE -> !s.disabled
-            Method.HIDE -> !s.hidden
-        }
-    }
-
     companion object {
         /** ApplicationInfo.FLAG_INSTALLED (public since API 17). */
         private const val FLAG_INSTALLED = 0x00800000

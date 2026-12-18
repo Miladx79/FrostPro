@@ -1,12 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="a11y_service_label">FrostPro force-stop helper</string>
-    <string name="a11y_service_summary">Force-stops the apps you choose, without root</string>
-    <string name="a11y_service_description">FrostPro uses this service only to force-stop the apps you select: it opens each app\'s App info page and presses \"Force stop\" and \"OK\" for you, then returns you to where you were. When you ask it to clear app caches, it opens the app\'s storage page and presses \"Clear cache\" only (never \"Clear data\" or \"Clear storage\"). It also notices which app is on screen so apps opened from FrostPro\'s frozen-apps drawer can be frozen again when you leave them. FrostPro never reads what you type, never collects personal data and sends nothing anywhere.</string>
-    <string name="admin_label">FrostPro</string>
-    <string name="admin_description">Lets FrostPro suspend or hide apps as Device Owner (only when you set it up with adb).</string>
-    <string name="a11y_overlay_title">Freezing apps…</string>
-    <string name="a11y_overlay_title_boost">Boosting…</string>
+    <string name="a11y_service_label">FrostPro</string>
+    <string name="a11y_service_summary">Closes running apps and clears caches for you, without root</string>
+    <string name="a11y_service_description">FrostPro uses this service only to close apps when you tap \"Stop all\" (or turn on auto-stop): it opens each app\'s App info page and presses \"Force stop\" and \"OK\" for you, then returns you to where you were. When you ask it to clear caches, it opens the app\'s storage page and presses \"Clear cache\" only (never \"Clear data\" or \"Clear storage\"). It also notices which app is on screen so that app is never closed. FrostPro never reads what you type, never collects personal data and sends nothing anywhere.</string>
+    <string name="a11y_overlay_title">Closing apps…</string>
     <string name="a11y_overlay_title_cache">Clearing cache…</string>
     <string name="a11y_overlay_count">%1$d of %2$d</string>
     <string name="a11y_overlay_hint">Please don\'t touch the screen for a moment</string>

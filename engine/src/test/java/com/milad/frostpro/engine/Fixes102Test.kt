@@ -128,7 +128,7 @@ class Fixes102Test {
             if (vw >= 100f && max < vw / 10f) bad += "${f.name}: viewport $vw but path max $max"
             if (vw <= 48f && max > vw * 3f) bad += "${f.name}: viewport $vw but path max $max"
         }
-        assertTrue("no drawables checked", checked > 50)
+        assertTrue("no drawables checked", checked >= 5) // 2.0 removed most icons
         assertTrue(bad.joinToString("\n"), bad.isEmpty())
     }
 }

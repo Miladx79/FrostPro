@@ -67,7 +67,7 @@ class BoostTargetsTest {
     @Test fun exactRunningListWins() {
         val t = BoostTargets.select(apps, base.copy(running = setOf("com.whatsapp", "com.old.game", "com.no.launcher", "com.spotify.music")))
         // stopped flag / recency / launcher entry are ignored with an exact process list; busy apps still skipped
-        assertEquals(listOf("com.whatsapp", "com.old.game", "com.no.launcher"), t)
+        assertEquals(setOf("com.whatsapp", "com.old.game", "com.no.launcher"), t.toSet())
     }
 
     @Test fun withoutUsageDataEveryNonStoppedLaunchableUserApp() {
@@ -78,6 +78,35 @@ class BoostTargetsTest {
     @Test fun recencyWindowFilters() {
         assertFalse("com.old.game" in BoostTargets.select(apps, base))
         assertTrue("com.old.game" in BoostTargets.select(apps, base.copy(usedSince = now - 72 * hour)))
+    }
+
+    // ---- 2.0 rules -------------------------------------------------------------------------------------------
+    private val v2 = base.copy(usedSince = null)
+
+    @Test fun v2EveryNotStoppedUserAppIsListedWithoutARecencyWindow() {
+        // a user app started in the background long ago (push message, boot receiver) is still "may be running"
+        assertTrue("com.old.game" in BoostTargets.select(apps, v2))
+        assertFalse("stopped apps are never listed", "com.whatsapp" in BoostTargets.select(apps, v2))
+    }
+
+    @Test fun v2AUserAppWithoutAnIconNeedsASignOfLife() {
+        assertFalse("com.no.launcher" in BoostTargets.select(apps, v2))
+        assertTrue("com.no.launcher" in BoostTargets.select(apps, v2.copy(active = setOf("com.no.launcher"))))
+    }
+
+    @Test fun v2SystemAppsNeedTheSwitchAndAnIconOrAForegroundService() {
+        val sysService = Candidate("com.android.providers.foo", system = true, stopped = false, launchable = false)
+        val list = apps + sysService
+        assertFalse("com.miui.gallery" in BoostTargets.select(list, v2))
+        val on = BoostTargets.select(list, v2.copy(includeSystem = true, active = setOf("com.android.providers.foo")))
+        assertTrue("launchable system app listed with the switch on", "com.miui.gallery" in on)
+        assertFalse("a system service without an icon is never listed", "com.android.providers.foo" in on)
+        listOf("com.android.systemui", "com.android.settings").forEach { assertFalse(it, it in on) }
+    }
+
+    @Test fun v2LikelyRunningAppsComeFirst() {
+        val t = BoostTargets.select(apps, v2.copy(active = setOf("com.old.game")))
+        assertEquals("com.old.game", t.first())
     }
 
     @Test fun foregroundServiceEvents() {

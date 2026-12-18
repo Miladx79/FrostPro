@@ -56,30 +56,10 @@ class SafetyGuard(private val context: Context) {
         "com.samsung.android.providers.context",
         "com.coloros.safecenter",
         "com.oplus.safecenter",
-        // privilege tools FrostPro relies on
+        // privilege / root tools: stopping them breaks other apps the user relies on
         "moe.shizuku.privileged.api",
-        "com.rosan.dhizuku",
         "com.topjohnwu.magisk",
-        "io.github.huskydg.magisk",
-        "io.github.vvb2060.magisk",
         "me.weishu.kernelsu",
-        "me.bmax.apatch",
-        "com.oasisfeng.island",
-        "com.oasisfeng.island.fdroid",
-    )
-
-    /** Apps that may be force-stopped but never disabled / hidden / suspended (a deep freeze breaks the phone). */
-    private val noDeep = setOf(
-        "com.google.android.gms",
-        "com.android.vending",
-        "com.google.android.webview",
-        "com.android.webview",
-        "com.android.chrome",
-        "com.google.android.inputmethod.latin",
-        "com.android.launcher3",
-        "com.google.android.apps.nexuslauncher",
-        "com.miui.home",
-        "com.sec.android.app.launcher",
     )
 
     @Volatile private var cachedDefaults: Set<String> = emptySet()
@@ -117,16 +97,13 @@ class SafetyGuard(private val context: Context) {
     }
 
     /** null = allowed; otherwise why not. */
-    fun check(pkg: String, level: Level, protectDefaults: Boolean): SkipReason? = when {
+    fun check(pkg: String): SkipReason? = when {
         pkg == context.packageName -> SkipReason.SELF
         pkg in always -> SkipReason.PROTECTED
-        protectDefaults && pkg in dynamicProtected() -> SkipReason.PROTECTED
-        level.rank >= Level.SUSPEND.rank && pkg in noDeep -> SkipReason.PROTECTED
+        pkg in dynamicProtected() -> SkipReason.PROTECTED
         else -> null
     }
 
-    fun isProtected(pkg: String, protectDefaults: Boolean = true) = check(pkg, Level.FORCE_STOP, protectDefaults) != null
+    fun isProtected(pkg: String) = check(pkg) != null
 
-    /** Deep freeze is refused for these even though force-stop is allowed. */
-    fun deepRefused(pkg: String) = pkg in noDeep
 }

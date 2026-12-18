@@ -65,7 +65,7 @@ class OverlayCover(private val service: AccessibilityService, private val onCanc
         title = TextView(ctx).apply {
             text = ctx.getString(
                 when (com.milad.frostpro.engine.RunControl.verb) {
-                    com.milad.frostpro.engine.Progress.Verb.BOOST -> R.string.a11y_overlay_title_boost
+                    com.milad.frostpro.engine.Progress.Verb.STOP -> R.string.a11y_overlay_title
                     com.milad.frostpro.engine.Progress.Verb.CLEAN_CACHE -> R.string.a11y_overlay_title_cache
                     else -> R.string.a11y_overlay_title
                 },

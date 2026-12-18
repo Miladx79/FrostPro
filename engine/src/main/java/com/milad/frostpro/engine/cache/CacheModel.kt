@@ -25,17 +25,12 @@ data class CacheScan(
 
 /** How caches can be cleared on this phone right now, best first. */
 enum class CacheBackend(val key: String) {
-    /** Shizuku (shell / root) or root: IPackageManager.deleteApplicationCacheFilesAsUser, no UI. */
-    SHIZUKU("shizuku"),
-    ROOT("root"),
     /** No root: opens App info → Storage → Clear cache through the accessibility service. */
     ACCESSIBILITY("accessibility"),
     /** Nothing: the user clears each app from App info himself. */
     NONE("none");
 
     val backendId: BackendId? get() = when (this) {
-        SHIZUKU -> BackendId.SHIZUKU
-        ROOT -> BackendId.ROOT
         ACCESSIBILITY -> BackendId.ACCESSIBILITY
         NONE -> null
     }
@@ -88,7 +83,7 @@ object CacheText {
     const val OPTION_NOT_FOUND = "clear-cache option not found"
     const val STORAGE_NOT_FOUND = "storage page not found"
     const val DIALOG_UNKNOWN = "unrecognised confirmation dialog — not pressed"
-    const val NEEDS_BACKEND = "needs Shizuku, root or Accessibility to clear other apps' caches"
+    const val NEEDS_BACKEND = "needs FrostPro's accessibility service to clear other apps' caches"
     const val SCREEN_OFF = "needs the screen on and unlocked (Accessibility)"
     const val CANCELLED = "cancelled"
     const val PRIVILEGED_FAILED = "Android refused to clear the cache"

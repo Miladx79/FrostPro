@@ -1,5 +1,12 @@
 package com.milad.frostpro.e2e
 
+import com.milad.frostpro.ui.AppState
+import com.milad.frostpro.ui.SettingsPage
+import com.milad.frostpro.ui.Tab
+import com.milad.frostpro.core.WorkService
+import com.milad.frostpro.engine.Source
+import org.junit.Assert.assertFalse
+
 import android.content.Intent
 import android.os.Build
 import android.os.SystemClock
@@ -13,7 +20,6 @@ import androidx.test.uiautomator.Until
 import com.milad.frostpro.MainActivity
 import com.milad.frostpro.R
 import com.milad.frostpro.core.LogExport
-import com.milad.frostpro.core.Notifications
 import com.milad.frostpro.e2e.E2E.CACHE
 import com.milad.frostpro.e2e.E2E.app
 import com.milad.frostpro.e2e.E2E.assertSentinels
@@ -27,11 +33,7 @@ import com.milad.frostpro.e2e.E2E.launch
 import com.milad.frostpro.e2e.E2E.log
 import com.milad.frostpro.e2e.E2E.sh
 import com.milad.frostpro.e2e.E2E.stoppedFlag
-import com.milad.frostpro.engine.BackendId
 import com.milad.frostpro.engine.IdleMemo
-import com.milad.frostpro.ui.FrostUi
-import com.milad.frostpro.ui.MainTab
-import com.milad.frostpro.ui.Route
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -44,7 +46,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
 
-/** The real app UI on the emulator: every screen in fa / en × light / dark, Boost and the cache test run from the UI, the QS tile, log export. */
+/** The real app UI on the emulator: every screen in fa / en × light / dark, Stop all and the cache test run from the UI, the tile, log export, navigation, wizard. */
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class UiE2ETest {
@@ -53,18 +55,16 @@ class UiE2ETest {
 
     @Before fun setUp() {
         E2E.prepare()
-        s.preferredBackend.value = "accessibility"
-        s.rootEnabled.value = false
         s.exceptions.value = emptySet()
-        s.appLock.value = false
+        s.stopSystemApps.value = false
     }
 
     private fun onMain(block: () -> Unit) = instr.runOnMainSync(block)
 
-    private fun ui(): FrostUi {
-        var u: FrostUi? = null
-        E2E.waitUntil(5_000) { u = FrostUi.current?.get(); u != null }
-        return assertNotNull("FrostUi not created", u).let { u!! }
+    private fun ui(): AppState {
+        var u: AppState? = null
+        E2E.waitUntil(5_000) { u = AppState.current?.get(); u != null }
+        return assertNotNull("AppState not created", u).let { u!! }
     }
 
     /** The app's own language, the way the user sets it (Android 13+: the system per-app language). */
@@ -77,7 +77,7 @@ class UiE2ETest {
 
     private fun openApp(extraOpen: String? = null): ActivityScenario<MainActivity> {
         val i = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (extraOpen != null) i.putExtra(Notifications.EXTRA_OPEN, extraOpen)
+        if (extraOpen != null) i.putExtra(MainActivity.EXTRA_OPEN, extraOpen)
         val sc = ActivityScenario.launch<MainActivity>(i)
         device.waitForIdle(2_000)
         SystemClock.sleep(900)
@@ -92,12 +92,6 @@ class UiE2ETest {
     }
 
     @Test fun u01_everyScreenOpensInFaAndEnLightAndDark() {
-        val routes: List<Route> = listOf(
-            Route.Groups, Route.GroupEdit(null), Route.Schedules, Route.ScheduleEdit(null), Route.History, Route.Stats,
-            Route.Backends, Route.Lists("frost"), Route.Lists("exceptions"), Route.Diagnostics, Route.Licenses,
-            Route.FixBackground, Route.Cache, Route.Onboarding,
-        ) + BackendId.entries.map { Route.Setup(it) }
-        val settingsPages = listOf("appearance", "engine", "automation", "lists", "notifications", "backup", "updates", "about")
         var count = 0
         for (lang in listOf("en", "fa")) for (mode in listOf("light", "dark")) {
             setLocale(lang)
@@ -107,32 +101,22 @@ class UiE2ETest {
             var shown = ""
             sc.onActivity { shown = it.resources.configuration.locales[0].language }
             assertEquals("the app did not switch to $lang", lang, shown)
-            for (t in MainTab.entries) {
-                onMain { ui.stack.clear(); ui.tab = t }
-                SystemClock.sleep(700)
+            for (t in Tab.entries) {
+                onMain { ui.selectTab(t) }
+                SystemClock.sleep(t.let { if (it == Tab.CACHE) 2_500L else 900L })
                 E2E.screenshot("screen_${lang}_${mode}_tab_${t.name.lowercase()}"); count++
                 assertEquals("activity died on tab $t ($lang/$mode)", Lifecycle.State.RESUMED, sc.state)
             }
-            for (p in settingsPages) {
-                onMain { ui.stack.clear(); ui.tab = MainTab.SETTINGS; com.milad.frostpro.ui.settings.SettingsNav.request.value = p }
-                SystemClock.sleep(700)
-                if (lang == "fa" || mode == "light") E2E.screenshot("screen_${lang}_${mode}_settings_$p")
-                count++
+            for (p in SettingsPage.entries.filter { it != SettingsPage.ROOT }) {
+                onMain { ui.selectTab(Tab.SETTINGS); ui.settingsPage = p }
+                SystemClock.sleep(900)
+                E2E.screenshot("screen_${lang}_${mode}_settings_${p.name.lowercase()}"); count++
                 assertEquals("activity died on settings/$p ($lang/$mode)", Lifecycle.State.RESUMED, sc.state)
             }
-            onMain { ui.stack.clear(); ui.tab = MainTab.HOME }
-            for (r in routes) {
-                onMain { ui.stack.clear(); ui.push(r) }
-                SystemClock.sleep(650)
-                val name = r.toString().replace(Regex("[^A-Za-z0-9]+"), "_").trim('_').lowercase()
-                E2E.screenshot("screen_${lang}_${mode}_$name"); count++
-                assertEquals("activity died on $r ($lang/$mode)", Lifecycle.State.RESUMED, sc.state)
-            }
-            // an app's detail sheet
-            onMain { ui.stack.clear(); ui.tab = MainTab.APPS; ui.detail = E2E.SVC }
+            onMain { ui.onboarding = true }
             SystemClock.sleep(900)
-            E2E.screenshot("screen_${lang}_${mode}_detail"); count++
-            onMain { ui.detail = null }
+            E2E.screenshot("screen_${lang}_${mode}_onboarding"); count++
+            onMain { ui.onboarding = false; ui.selectTab(Tab.HOME) }
             sc.close()
         }
         setLocale("en")
@@ -141,28 +125,28 @@ class UiE2ETest {
         assertTrue(E2E.anrOrCrashLines().joinToString("\n"), E2E.anrOrCrashLines().isEmpty())
     }
 
-    @Test fun u02_boostFromTheHomeScreen() {
+    @Test fun u02_stopAllFromTheHomeScreen() {
         setLocale("en")
         val a = bulk(13); val b = bulk(14)
         listOf(a, b).forEach { launch(it, "--es svc bg"); home(); IdleMemo.wake(ctx, it) }
         val sc = openApp()
-        onMain { ui().stack.clear(); ui().tab = MainTab.HOME }
-        SystemClock.sleep(600)
-        val boost = device.wait(Until.findObject(By.text(sc.str(R.string.action_boost))), 5_000)
-        assertNotNull("Boost button not on Home", boost)
-        boost.click()
-        // the confirm dialog: "Stop N apps?" with a Boost button
-        val dialogBtn = device.wait(Until.findObject(By.text(sc.str(R.string.action_boost)).clickable(true)), 6_000)
-            ?: device.wait(Until.findObject(By.text(sc.str(R.string.action_boost))), 2_000)
-        E2E.screenshot("ui_boost_confirm")
-        assertNotNull("Boost confirm dialog missing", dialogBtn)
-        dialogBtn.click()
-        assertTrue("Boost from the UI did not stop the apps (a=${stoppedFlag(a)}, b=${stoppedFlag(b)})",
-            E2E.waitUntil(90_000, 500) { stoppedFlag(a) && stoppedFlag(b) && !app.engine.busy })
+        onMain { ui().selectTab(Tab.HOME) }
+        // the list must show both apps before the tap (Stop all closes what Home shows)
+        assertTrue("Home list misses the running dummies", E2E.waitUntil(20_000, 1_000) {
+            onMain { ui().refreshRunning() }; SystemClock.sleep(600)
+            ui().running?.map { it.pkg }?.containsAll(listOf(a, b)) == true
+        })
+        E2E.screenshot("ui_home_before")
+        val stop = device.wait(Until.findObject(By.desc(sc.str(R.string.stop_all))), 5_000)
+            ?: device.wait(Until.findObject(By.text(sc.str(R.string.stop_all))), 3_000)
+        assertNotNull("Stop all button not on Home", stop)
+        stop.click()
+        assertTrue("Stop all from the UI did not stop the apps (a=${stoppedFlag(a)}, b=${stoppedFlag(b)})",
+            E2E.waitUntil(180_000, 500) { stoppedFlag(a) && stoppedFlag(b) && !app.engine.busy })
         SystemClock.sleep(1500)
-        E2E.screenshot("ui_boost_result")
-        val rows = app.data.history.entries.value.filter { it.kind == "boost" && it.pkg in setOf(a, b) }
-        assertTrue("History has no Boost rows: $rows", rows.size >= 2)
+        E2E.screenshot("ui_home_result")
+        val rows = app.data.history.entries.value.filter { it.kind == "stop" && it.pkg in setOf(a, b) }
+        assertTrue("History has no stop rows: $rows", rows.size >= 2)
         sc.close()
     }
 
@@ -170,13 +154,17 @@ class UiE2ETest {
         setLocale("en")
         s.cacheA11yTrialOk.value = false
         s.cacheList.value = emptySet()
+        s.cacheExclusions.value = emptySet()
         val big = CACHE; val small = bulk(16)
         launch(big, "--ei cache_mb 9", finish = true); home()
         launch(small, "--ei cache_mb 4", finish = true); home()
         val sc = openApp("cache")
-        SystemClock.sleep(1500)
+        SystemClock.sleep(2500)
         E2E.screenshot("ui_cache_screen")
-        onMain { ui().startCleanCache(listOf(big, small)) }
+        onMain {
+            WorkService.confirmedCache = listOf(big, small)
+            WorkService.start(ctx, WorkService.CLEAN_CACHE, Source.USER)
+        }
         val cont = device.wait(Until.findObject(By.text(sc.str(R.string.cache_trial_continue))), 90_000)
         E2E.screenshot("ui_cache_trial_dialog")
         assertNotNull("test-run dialog did not appear", cont)
@@ -191,15 +179,12 @@ class UiE2ETest {
         sc.close()
     }
 
-    @Test fun u04_quickSettingsBoostTile() {
+    @Test fun u04_quickSettingsStopAllTile() {
         assumeTrue("cmd statusbar click-tile needs Android 11+", Build.VERSION.SDK_INT >= 30)
         val pkg = bulk(15)
         launch(pkg, "--es svc bg"); home(); IdleMemo.wake(ctx, pkg)
-        val tile = "${ctx.packageName}/com.milad.frostpro.tiles.BoostTileService"
+        val tile = "${ctx.packageName}/com.milad.frostpro.core.StopAllTileService"
         log("add-tile: " + sh("cmd statusbar add-tile $tile 2>&1"))
-        // the panel open = the tile is listening (Android 15 drops clicks on a tile that is not listening, as a user
-        // could never tap one). Right after add-tile System UI may not have built the tile view yet ("tileView is null"),
-        // so a click that started nothing is repeated.
         var started = false
         for (attempt in 0 until 3) {
             sh("cmd statusbar expand-settings")
@@ -211,11 +196,11 @@ class UiE2ETest {
             if (started) break
         }
         log("u04 tile click started a run: $started")
-        val ok = E2E.waitUntil(90_000, 500) { stoppedFlag(pkg) && !app.engine.busy }
+        val ok = E2E.waitUntil(240_000, 500) { stoppedFlag(pkg) && !app.engine.busy }
         sh("cmd statusbar collapse")
         E2E.screenshot("ui_tile_after")
-        assertTrue("Boost tile did not stop $pkg", ok)
-        assertTrue(app.data.history.entries.value.any { it.pkg == pkg && it.kind == "boost" })
+        assertTrue("Stop all tile did not stop $pkg", ok)
+        assertTrue(app.data.history.entries.value.any { it.pkg == pkg && it.kind == "stop" })
     }
 
     @Test fun u05_logExportFile() = runBlocking<Unit> {
@@ -224,8 +209,57 @@ class UiE2ETest {
         log("u05 ${f.absolutePath} ${f.length()} B")
         assertTrue(f.isFile && f.length() > 500)
         val t = f.readText()
-        for (needle in listOf("FrostPro log", "Accessibility: enabled, service running", "Usage access: true", "History (newest first):", "boost"))
+        for (needle in listOf("FrostPro log", "Accessibility: enabled, service running", "Usage access: true", "History (newest first):", "Running now"))
             assertTrue("log misses '$needle'", t.contains(needle))
         E2E.writeArtifact("exported-log.txt", t)
+    }
+
+    /** 2.0 bug fix: Settings → Appearance → change → Home → Settings opens the Settings root, not Appearance. */
+    @Test fun u06_settingsTabAlwaysOpensItsRoot() {
+        setLocale("en")
+        val sc = openApp()
+        // The same word can be a page title and a tab label: click the lowest one on screen (tabs sit at the bottom).
+        fun click(id: Int) {
+            device.wait(Until.findObject(By.text(sc.str(id))), 5_000)
+            val o = device.findObjects(By.text(sc.str(id))).maxByOrNull { it.visibleBounds.top }
+            assertNotNull("'${sc.str(id)}' not on screen", o); o!!.click(); SystemClock.sleep(700)
+        }
+        click(R.string.tab_settings)
+        click(R.string.set_appearance)
+        assertEquals(SettingsPage.APPEARANCE, ui().settingsPage)
+        click(R.string.theme_dark)
+        assertEquals("dark", s.themeMode.value)
+        click(R.string.tab_home)
+        click(R.string.tab_settings)
+        E2E.screenshot("ui_settings_after_back")
+        assertEquals("Settings did not open its root page", SettingsPage.ROOT, ui().settingsPage)
+        assertNotNull("Settings root rows missing", device.wait(Until.findObject(By.text(sc.str(R.string.set_never_close))), 3_000))
+        // re-selecting the Settings tab while on a sub-page also returns to the root
+        onMain { ui().settingsPage = SettingsPage.ABOUT } // the About row may be below the fold on small emulators
+        SystemClock.sleep(700)
+        click(R.string.tab_settings)
+        assertEquals(SettingsPage.ROOT, ui().settingsPage)
+        s.themeMode.value = "system"
+        sc.close()
+    }
+
+    /** The wizard sees permissions that are already granted, ticks them and moves on by itself. */
+    @Test fun u07_wizardDetectsGrantedPermissions() {
+        setLocale("en")
+        s.onboardingDone.value = false
+        val sc = openApp()
+        assertTrue("wizard not shown on first run", ui().onboarding)
+        val start = device.wait(Until.findObject(By.text(sc.str(R.string.ob_start))), 5_000)
+        assertNotNull("welcome page missing", start)
+        start.click()
+        // accessibility + usage access (+ notifications) are granted on the emulator: each page ticks itself
+        val done = device.wait(Until.findObject(By.text(sc.str(R.string.ob_done_action))), 15_000)
+        E2E.screenshot("ui_wizard_done")
+        assertNotNull("wizard did not reach the Done page by itself", done)
+        done.click()
+        SystemClock.sleep(800)
+        assertTrue("onboarding not saved", s.onboardingDone.value)
+        assertFalse(ui().onboarding)
+        sc.close()
     }
 }

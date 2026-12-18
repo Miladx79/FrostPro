@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="fp_bg">#0B1220</color>
+    <color name="fp_bg">#111318</color>
     <style name="Theme.FrostPro" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/fp_bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
