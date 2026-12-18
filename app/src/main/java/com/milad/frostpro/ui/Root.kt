@@ -52,7 +52,7 @@ fun FrostRoot(state: AppState) {
                 val never by state.app.data.settings.exceptions.flow.collectAsStateWithLifecycle()
                 HomeScreen(
                     HomeUi(state.running, state.perms, state.ramAvail, state.ramTotal, state.lastStop?.let { Summaries.stop(ctx, it) },
-                        progress?.takeIf { it.verb == com.milad.frostpro.engine.Progress.Verb.STOP }, progress != null && engine.busy, never.size),
+                        progress?.takeIf { it.verb == com.milad.frostpro.engine.Progress.Verb.STOP }, progress?.verb == com.milad.frostpro.engine.Progress.Verb.STOP && engine.busy, never.size),
                     onStop = { state.stopAll() },
                     onKeep = { state.neverClose(it, true) },
                     onFix = { fixFirst(state) },

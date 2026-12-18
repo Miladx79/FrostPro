@@ -25,6 +25,7 @@
     <string name="home_kept_busy">Working in the background (music, navigation, call) — kept</string>
     <string name="home_kept_vpn">Your connected VPN — kept</string>
     <string name="home_of_total">of %1$s</string>
+    <string name="home_keep_cd">Never close %1$s</string>
     <string name="home_ram">%1$s free of %2$s</string>
     <string name="fix_a11y_off">Turn on FrostPro in Accessibility to close apps</string>
     <string name="fix_a11y_stuck">Android stopped FrostPro\'s service — turn it off and on again</string>

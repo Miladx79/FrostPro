@@ -24,6 +24,7 @@
     <string name="home_kept_busy">در پس‌زمینه کار می‌کند (موسیقی، مسیریابی، تماس) — باز می‌ماند</string>
     <string name="home_kept_vpn">VPN وصل شما — باز می‌ماند</string>
     <string name="home_of_total">از %1$s</string>
+    <string name="home_keep_cd">%1$s هرگز بسته نشود</string>
     <string name="home_ram">%1$s آزاد از %2$s</string>
     <string name="fix_a11y_off">برای بستن برنامه‌ها، فراست‌پرو را در دسترس‌پذیری روشن کنید</string>
     <string name="fix_a11y_stuck">اندروید سرویس فراست‌پرو را متوقف کرده — آن را خاموش و دوباره روشن کنید</string>

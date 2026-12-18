@@ -69,7 +69,8 @@ fun HomeScreen(ui: HomeUi, onStop: () -> Unit, onKeep: (String) -> Unit, onFix: 
             Column(Modifier.fillMaxWidth().padding(top = Space.m, bottom = Space.s), horizontalAlignment = Alignment.CenterHorizontally) {
                 StopButton(count = closable.size, loading = ui.items == null, progress = ui.progress, busy = ui.busy, onClick = onStop)
                 Spacer(Modifier.height(Space.xl))
-                if (ui.result != null && !ui.busy) ResultChip(ui.result) else RamLine(ui.ramAvail, ui.ramTotal)
+                if (ui.result != null && !ui.busy) { ResultChip(ui.result); Spacer(Modifier.height(Space.l)) }
+                RamLine(ui.ramAvail, ui.ramTotal)
             }
         }
         if (ui.items != null) {
@@ -87,8 +88,9 @@ fun HomeScreen(ui: HomeUi, onStop: () -> Unit, onKeep: (String) -> Unit, onFix: 
                 EmptyState(R.drawable.ms_task_alt, stringResource(R.string.home_calm_title), stringResource(R.string.home_calm_text))
             }
             items(closable, key = { it.pkg }) { a ->
+                val keepCd = stringResource(R.string.home_keep_cd, a.label)
                 AppRow(a.pkg, a.label, trailing = {
-                    IconButton(onClick = { onKeep(a.pkg) }, modifier = Modifier.semantics { contentDescription = "keep" }) {
+                    IconButton(onClick = { onKeep(a.pkg) }, modifier = Modifier.semantics { contentDescription = keepCd }) {
                         Ico(R.drawable.ms_shield, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 22.dp)
                     }
                 })
