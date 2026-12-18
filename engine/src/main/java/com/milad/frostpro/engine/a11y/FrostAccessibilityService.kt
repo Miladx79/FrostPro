@@ -152,11 +152,6 @@ class FrostAccessibilityService : AccessibilityService() {
         instance = this
         _connected.value = true
         imePackage = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')
-        // 1.3.0: the user has set Accessibility up at least once, so self-heal may switch it back on later.
-        runCatching {
-            val st = com.milad.frostpro.data.FrostData.get(this).settings
-            if (!st.a11yEverOn.value) st.a11yEverOn.value = true
-        }
         // Warm the label cache off the main thread (reads the Settings app's resources in every enabled language).
         Thread({ runCatching { LabelSource.get(this) } }, "frost-labels").apply { isDaemon = true }.start()
     }
@@ -184,7 +179,6 @@ class FrostAccessibilityService : AccessibilityService() {
         if (_foreground.value != pkg) {
             _foreground.value = pkg
             pushRecent(pkg)
-            com.milad.frostpro.engine.RestartWatch.opened(pkg)
             runCatching { IdleMemo.wake(this, pkg) }
             runCatching { onForegroundChanged?.invoke(pkg) }
         }
@@ -1115,5 +1109,5 @@ class FrostAccessibilityService : AccessibilityService() {
     @Suppress("DEPRECATION")
     private val NO_CACHE_MARK: Find.Button by lazy { Find.Button(AccessibilityNodeInfo.obtain(), -1, Rect(), tapOnly = true) }
 
-    private val SCREEN_LOCKED get() = com.milad.frostpro.engine.AccessibilityBackend.SCREEN_LOCKED
+    private val SCREEN_LOCKED get() = com.milad.frostpro.engine.StopEngine.SCREEN_LOCKED
 }

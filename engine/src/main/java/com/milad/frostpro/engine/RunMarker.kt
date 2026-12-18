@@ -1,47 +1,12 @@
+/*
+ * FrostPro — Copyright (C) 2026 Miladx79. GPL-3.0-or-later.
+ */
 package com.milad.frostpro.engine
 
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
-import android.provider.Settings
-import com.milad.frostpro.engine.a11y.A11yList
 
-/**
- * 1.3.0: other force-stop / cleaner apps whose accessibility service is on. Two services racing through App info
- * make both fail (Zenify's README; KillApps reviews).
- */
-object Conflicts {
-    val KNOWN: Map<String, String> = linkedMapOf(
-        "com.oasisfeng.greenify" to "Greenify",
-        "com.tafayor.killall" to "KillApps",
-        "com.tafayor.hibernator" to "Hibernator",
-        "com.tafayor.baxa" to "Baxa",
-        "eu.darken.sdmse" to "SD Maid SE",
-        "eu.thedarken.sdm" to "SD Maid",
-        "superfreeze.tool.android" to "SuperFreezZ",
-        "com.catchingnow.icebox" to "Ice Box",
-        "com.zamansheikh.zenify" to "Zenify",
-        "com.lionmobi.powerclean" to "Power Clean",
-        "com.cleanmaster.mguard" to "Clean Master",
-        "com.avast.android.cleaner" to "Avast Cleanup",
-        "com.piriform.ccleaner" to "CCleaner",
-        "com.gogi.stopapps" to "Stop Apps",
-    )
-
-    /** Pure: the known force-stoppers among the enabled services list. */
-    fun match(enabledRaw: String?, self: String): List<String> =
-        A11yList.packages(enabledRaw).filter { it != self && it in KNOWN }
-
-    data class Found(val pkg: String, val label: String)
-
-    fun find(context: Context): List<Found> {
-        val raw = runCatching { Settings.Secure.getString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) }.getOrNull()
-        return match(raw, context.packageName).map { p ->
-            val label = runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(p, 0)).toString() }.getOrNull()
-            Found(p, label ?: KNOWN[p] ?: p)
-        }
-    }
-}
 
 /** 1.3.0: why FrostPro's own process ended (API 30+, own package only). */
 object ExitReasons {
@@ -78,5 +43,44 @@ object ExitReasons {
         val f = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
         if (list.isEmpty()) appendLine("  (none recorded${if (Build.VERSION.SDK_INT < 30) ": needs Android 11+" else ""})")
         list.forEach { appendLine("  ${f.format(java.util.Date(it.at))}  ${key(it.reason)}  ${it.process}  ${it.description.orEmpty().take(120)}") }
+    }
+}
+
+/** 1.3.1: what an exit reason means for the user (Diagnostics). Pure, unit-tested. */
+object ExitHints {
+    /**
+     * HyperOS / MIUI record "SwipeUpClean" (swiped away in Recents) or "OneKeyClean" / "clean all" (the Recents clean
+     * button, the Security app's cleaner) as REASON_OTHER: the system killed FrostPro because it was cleared from Recents.
+     */
+    fun killedFromRecents(description: String?): Boolean {
+        val d = description?.lowercase() ?: return false
+        return "swipeupclean" in d || "onekeyclean" in d || "swipe up clean" in d || "clean all" in d || "cleanall" in d ||
+            "forceclean" in d || "recentclean" in d || "memclean" in d
+    }
+
+    fun killedFromRecents(list: List<ExitReasons.Exit>): Boolean = list.firstOrNull()?.description?.let { killedFromRecents(it) } == true
+}
+
+/**
+ * 1.3.1: a run that Android ended by killing FrostPro (HyperOS "SwipeUpClean" from Recents) is reported clearly on the
+ * next start instead of vanishing: a marker is written when a run starts and removed when it ends.
+ */
+object RunMarker {
+    const val INTERRUPTED = "run interrupted: Android closed FrostPro before it finished"
+    private fun prefs(c: android.content.Context) = c.getSharedPreferences("frost_run_marker", android.content.Context.MODE_PRIVATE)
+
+    fun start(c: android.content.Context, verb: String, total: Int) {
+        prefs(c).edit().putString("verb", verb).putInt("total", total).putLong("at", System.currentTimeMillis()).commit()
+    }
+
+    fun end(c: android.content.Context) { prefs(c).edit().clear().apply() }
+
+    /** The run that was going on when FrostPro was killed (verb, total, start time), then forgotten; null when none. */
+    fun takeInterrupted(c: android.content.Context): Triple<String, Int, Long>? {
+        val p = prefs(c)
+        val verb = p.getString("verb", null) ?: return null
+        val r = Triple(verb, p.getInt("total", 0), p.getLong("at", 0L))
+        p.edit().clear().commit()
+        return r
     }
 }
