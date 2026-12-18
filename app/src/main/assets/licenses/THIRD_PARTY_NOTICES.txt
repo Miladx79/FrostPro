@@ -24,27 +24,11 @@ It uses or adapts the following third-party components:
 • Material Symbols icons — © Google LLC — Apache License 2.0
   https://github.com/google/material-design-icons
 
-• Shizuku-API (dev.rikka.shizuku:api, provider) — © RikkaApps — MIT License
-  https://github.com/RikkaApps/Shizuku-API
-
-• Dhizuku-API (io.github.iamr0s:Dhizuku-API) — © iamr0s — MIT License
-  https://github.com/iamr0s/Dhizuku-API
-
-• libsu (core, service) — © John Wu (topjohnwu) — Apache License 2.0
-  https://github.com/topjohnwu/libsu
-
-• AndroidHiddenApiBypass — © LSPosed — Apache License 2.0
-  https://github.com/LSPosed/AndroidHiddenApiBypass
-
-• Haze — © Chris Banes — Apache License 2.0
-  https://github.com/chrisbanes/haze
-
-• AndroidX / Jetpack Compose / Material 3 / Glance / WorkManager / Kotlin coroutines — © Google LLC, JetBrains —
+• AndroidX / Jetpack Compose / Material 3 / Kotlin coroutines — © Google LLC, JetBrains —
   Apache License 2.0
 
 • Theme system, settings layout and several UI components are adapted from the author's own app Mi Cloner
   (© Milad; reused by the same author and released here under FrostPro's GPL-3.0-or-later licence).
 
 Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
-MIT License: https://opensource.org/licenses/MIT
 SIL Open Font License 1.1: https://openfontlicense.org

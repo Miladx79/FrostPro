@@ -18,13 +18,8 @@ Projects studied for 1.1.0 but **not** copied: Hail (GPL-3.0), KillMyApps (GPL-3
 
 | Library | Licence |
 |---|---|
-| Shizuku-API (`dev.rikka.shizuku:api`, `provider`) © RikkaApps | MIT |
-| Dhizuku-API © iamr0s | MIT |
-| libsu © John Wu | Apache-2.0 |
-| AndroidHiddenApiBypass © LSPosed | Apache-2.0 |
-| Haze © Chris Banes | Apache-2.0 |
-| AndroidX, Jetpack Compose, Material 3, Glance, WorkManager © Google LLC; Kotlin, kotlinx.coroutines © JetBrains | Apache-2.0 |
+| AndroidX, Jetpack Compose, Material 3 © Google LLC; Kotlin, kotlinx.coroutines © JetBrains | Apache-2.0 |
 | Material Symbols © Google LLC | Apache-2.0 |
 | Vazirmatn font © Saber Rastikerdar and contributors | SIL OFL 1.1 (`Vazirmatn-OFL.txt`) |
 
-MIT and Apache-2.0 components keep their own notices. They are compatible with GPL-3.0.
+Apache-2.0 components keep their own notices. They are compatible with GPL-3.0. (2.0 removed Shizuku-API, Dhizuku-API, libsu, AndroidHiddenApiBypass, Haze, Glance and WorkManager.)
