@@ -300,6 +300,7 @@ class EngineE2ETest {
         log("t09 total=${total}ms avg=${r.avgMsPerApp}ms perApp=${r.perAppMs}")
         E2E.writeArtifact("speed_api${Build.VERSION.SDK_INT}.txt", "total ${total} ms for ${pkgs.size} apps; avg ${r.avgMsPerApp} ms per app opened; ${r.perAppMs}\n")
         for (p in pkgs) assertTrue("$p: ${r.results.of(p)}", r.results.of(p) is OpResult.Done)
-        assertTrue("too slow: avg ${r.avgMsPerApp} ms per app", r.avgMsPerApp in 1..6_000 || r.perAppMs.isEmpty())
+        // 2.0.0 target: ≤ 2 s per app on a phone; the CI emulator gets 3 s (KillApps ≈ 0.5–1 s on phones)
+        assertTrue("too slow: avg ${r.avgMsPerApp} ms per app", r.avgMsPerApp in 1..3_000 || r.perAppMs.isEmpty())
     }
 }
