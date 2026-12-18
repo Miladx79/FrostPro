@@ -60,6 +60,9 @@ object LogExport {
             appendLine("Clear cache: last ${if (st.cacheLastCleaned.value > 0) f.format(Date(st.cacheLastCleaned.value)) else "never"}, " +
                 "freed ${st.cacheLastFreed.value / 1000} KB (total ${st.cacheTotalFreed.value / 1_000_000} MB), unticked ${st.cacheExclusions.value.size}, " +
                 "system ${st.cacheIncludeSystem.value}, test run approved ${st.cacheA11yTrialOk.value}")
+            // 2.0.1: which press made the HyperOS "Clear data" sheet react (row click / ancestor / gesture), this session
+            com.milad.frostpro.engine.a11y.FrostAccessibilityService.instance?.lastCacheTrace?.takeIf { it.isNotBlank() }
+                ?.let { appendLine("Clear cache: last HyperOS sheet: $it") }
             appendLine("FrostPro exit reasons (newest first):")
             append(ExitReasons.text(ExitReasons.read(context)))
             val dumps = A11yDiag.read(context)
