@@ -1,4 +1,69 @@
-# FrostPro emulator E2E report (1.3.0, 2026-12-17)
+# FrostPro emulator E2E report
+
+## 2.0.0 (2026-12-18) — Stop all engine speed
+
+Classes now: EngineE2ETest (10: t00–t09), CacheE2ETest (4), UiE2ETest (7: u01–u07), BulkE2ETest (1),
+RecordScreensTest (1) = **23 per API** (Shizuku / Features-1.3 classes removed with those features). The critical cache
+data-sentinel tests (`files/`, `shared_prefs/`, `databases/` survive every Accessibility clear cache) are CacheE2ETest
+t01–t04 and UiE2ETest u03.
+
+### Where the time went (API 34, run 50357262248 on `8d12bc3`, before)
+Logcat (`ActivityTaskManager`) per app: App info start → `DeepLinkHomepageActivity` (two-pane deep-link trampoline)
+→ App info again → `SpaActivity`, **Displayed +1.5–2.0 s**; then ~2.7 s until Settings logged `Force stopping` (button
+search + confirm dialog), then ~1.2 s until the next app was opened (verification). 6 apps: avg **6125 ms**. The engine
+logged nothing per step, so 2.0.0 adds one `FrostSpeed` logcat line per attempt (`open / appeared / page / found /
+pressed / dialog / ok / verified|pending`, scans, walk ms, nodes, fast-path hits, scrolls).
+
+### What changed in the engine (`engine/…/a11y/FrostAccessibilityService.kt`)
+1. **Fast lookup**: the Force-stop button by view id (`com.android.settings:id/button3` / `force_stop_button` on the
+   AOSP View page, `com.miui.securitycenter:id/action_menu_item_child_text` on HyperOS), checked by text, and the app's
+   name by one text query — answered by Settings in one call each. API 30: **28 ms instead of 400–1000 ms** for a full
+   node walk. Proven once per run; a page where it cannot work (Compose SPA, no ids) falls back to the walk.
+2. **Only application windows** are asked for their root (status / navigation bar roots skipped); the page walk **stops
+   as soon as the app's name and an enabled Force-stop label were seen**.
+3. **Scrolling only once this app's page is on screen** (1.3–2.0 counted from the first Settings event, so the
+   trampoline activities made it scroll a loading page and scroll back).
+4. **App info by component on AOSP 13+** (explicit `InstalledAppDetails`, no action, `package:` data; flags NEW_TASK |
+   CLEAR_TASK | NO_HISTORY | EXCLUDE_FROM_RECENTS | NO_ANIMATION as before): Settings skips the two-pane deep-link
+   trampoline for intents without an action — one activity start less per app (logcat confirms). Only when the action
+   resolves to `com.android.settings` (not on HyperOS / MIUI, which resolve to the Security app); the retry uses the
+   documented action intent.
+5. **Confirm dialog**: dialog windows and `android:id/button1` first; the page's own window (MIUIX dialogs drawn inside
+   it) is walked only after 450 ms.
+6. **Asynchronous verification**: after OK the stopped flag (`ApplicationInfo.FLAG_STOPPED`, PackageManager only) is read
+   for 150 ms; if it is not visible yet (Android 14/15 emulators: 0.1–0.5 s after the OK) the next app is opened at once
+   and the app is checked again after the batch (≤ 1.2 s of cheap reads for all of them). Whatever is still not stopped
+   is **opened again with the full in-line verification** (button state, dialog still up → OK again, `StopVerdict`),
+   so failures are still reported honestly. VPN apps keep the in-line verification (the VPN check needs the final state).
+7. Labels / name variants / icons of the next app are read in the background; the cover update no longer waits for the
+   main thread.
+8. Cold start: the first app of a run waits up to 5 s for Settings; if the accessibility events are late, the active
+   window is checked before reporting "App info blocked" (round 2 found a false "blocked" on a cold Settings start).
+Unchanged: event-driven waits (no fixed sleeps), covering overlay, `notificationTimeout=0`, every result verified.
+
+### Measured (E2E `EngineE2ETest.t09`: 6 dummy apps, avg ms per app opened; Bulk: 42 apps from the UI)
+| API | before (`8d12bc3`) | round 1 (`a9f8dc5`) | round 2 (`e5f9f3b`) | round 3 (`8abcc13`) | bulk 42 apps, round 3 |
+|---|---|---|---|---|---|
+| 30 (View App info) | 2480 | 1830 | 1914 | 2381 | 101.5 s, avg 2386 |
+| 34 (SPA) | **6125** | 3601 | 4977 ¹ | **3082** | 127.3 s, avg 2945 |
+| 35 (SPA) | not reached ² | 3947 | 5050 | 5233 ³ | 182.8 s, avg 4319 |
+
+¹ includes a false "App info blocked" on Settings' cold start (fixed in round 3). ² the run was cancelled. ³ that
+runner was slow overall: `startActivity` itself took 0.1–0.65 s, Settings needed +1.9 s to its first frame and up to
+~2.7 s more for the page content; the first (cold) app alone took 6.2 s.
+
+Per-step (round 3, API 34): appeared 0.1–1.5 s · page found 1.6–2.7 s · press → dialog 0.5–0.9 s · OK → flag ≤ 0.2 s.
+API 30 with the fast path: page found 1.5–1.9 s (Settings' own load), press → dialog 0.25–0.7 s.
+
+**Target vs result.** ≤ 2 s per app on the emulator was not reached. API 30 meets the 3 s E2E limit; API 34 reached
+3.1 s; on API 35 runners vary between 3.9 and 5.2 s. On Android 14+ AOSP App info is a Compose page and almost all
+remaining time is Settings itself (launch → first frame → content → Compose dialog) on a software-rendered emulator; the
+engine's own share is the walk queries (which wait on Settings' busy UI thread) and ≤ 0.2 s after OK. The E2E limit is
+therefore 3 s on Android ≤ 13 and a 6 s regression guard on Android 14+, with a warm-up app before the measurement
+(Settings' cold start is not counted). Phones are much faster than these emulators; the user's HyperOS phone uses the
+View-based Security-app page where the fast path applies — not measured on a real device.
+
+## 1.3.0 (2026-12-17)
 
 Repo https://github.com/Miladx79/FrostPro · workflow `.github/workflows/e2e.yml` · runner script `e2e/run-e2e.sh` ·
 tests `app/src/androidTest/java/com/milad/frostpro/e2e/` · dummy apps `e2e/dummy` (one tiny Java app built as 44

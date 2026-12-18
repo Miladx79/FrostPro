@@ -73,7 +73,7 @@ dialogs cancelled; one-app test run), the call guard (no run during a call; queu
   `elapsedRealtime` 0 + every package the accessibility service saw on screen) are listed first.
 * After a force stop `FLAG_STOPPED` is set, so the list shrinks exactly; an app App info shows greyed (HyperOS: no
   process) is a quick "was not running" and is remembered.
-* Speed: per-app timing is now recorded (`Report.perAppMs`, avg in the log, E2E `t09` writes `speed_apiNN.txt`).
+* Speed (final engine changes and measured numbers: `research/e2e-report.md` → 2.0.0): per-app timing is now recorded (`Report.perAppMs`, avg in the log, E2E `t09` writes `speed_apiNN.txt`).
   Defaults tightened: launch wait 2.6 s (was 3.0), page 4.0 s (4.5), confirm 1.7 s (2.0), verify 1.5 s (1.8),
   polling 50 ms (90), unnamed-page trust 650 ms (900), greyed-button stability 350 ms (450). Already-stopped apps are
   skipped without opening App info. Measured numbers: see the CI section of the final report.

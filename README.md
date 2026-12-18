@@ -29,6 +29,10 @@ No root, no Shizuku, no PC.
 - **Close apps after the screen turns off** (optional): Android does not allow it while locked, so it runs right after
   you unlock.
 - One Quick Settings tile and one launcher shortcut: **Stop all**.
+- **Faster in 2.0.0**: the Force-stop button is found with direct lookups instead of reading the whole page, Android 13+
+  App info opens without Settings' extra deep-link step, and the next app opens while the last one's stop is still being
+  confirmed (anything Android does not report stopped is checked again, so failures are still shown). On the CI
+  emulators: Android 11 ≈ 1.8–2.4 s per app (was 2.5 s), Android 14 ≈ 3.1 s (was 6.1 s); real phones are faster.
 
 ### Screenshots
 
@@ -101,6 +105,10 @@ GPL-3.0-or-later. The accessibility steps adapt code from [SD Maid SE](https://g
   پاک‌سازی آزمایشی و فقط روی یک برنامه است.
 - **بستن خودکار بعد از خاموشی صفحه** (اختیاری): چون اندروید با قفل اجازه نمی‌دهد، بلافاصله بعد از باز کردن قفل انجام می‌شود.
 - یک کاشی تنظیمات سریع و یک میان‌بر: «بستن همه».
+- **سریع‌تر در ۲.۰.۰**: دکمهٔ «توقف اجباری» مستقیم پیدا می‌شود (بدون خواندن کل صفحه)، در اندروید ۱۳ به بالا «اطلاعات برنامه» بدون
+  مرحلهٔ اضافهٔ تنظیمات باز می‌شود و برنامهٔ بعدی همان موقع باز می‌شود که توقف قبلی هنوز تأیید می‌شود (هر برنامه‌ای که اندروید
+  متوقف گزارش نکند دوباره بررسی می‌شود، پس خطاها پنهان نمی‌مانند). روی شبیه‌سازهای CI: اندروید ۱۱ حدود ۱٫۸ تا ۲٫۴ ثانیه برای هر
+  برنامه (قبلاً ۲٫۵)، اندروید ۱۴ حدود ۳٫۱ ثانیه (قبلاً ۶٫۱)؛ گوشی واقعی سریع‌تر است.
 
 ### تصویرها
 
