@@ -133,7 +133,25 @@
     <string name="ob_a11y_text">FrostPro opens each app\'s App info page and presses Force stop for you. Android allows that only through an accessibility service.</string>
     <string name="ob_a11y_note">FrostPro uses it only to press Force stop and Clear cache. It never reads what you type and collects nothing. In the list, open “Installed apps” or “Downloaded apps” → FrostPro → On.</string>
     <string name="ob_a11y_action">Open Accessibility</string>
-    <string name="ob_a11y_restricted">Greyed out? Open App info → ⋮ → Allow restricted settings</string>
+    <!-- 2.0.1: Android 13+ restricted settings as step 1 of the Accessibility page -->
+    <string name="ob_a11y_steps_text">Two quick steps. FrostPro presses Force stop in each app\'s App info for you; Android allows that only through Accessibility.</string>
+    <string name="ob_rs_title">Allow restricted settings</string>
+    <string name="ob_rs_text_xiaomi">Android locks Accessibility for apps installed from a file. Open FrostPro\'s App info, scroll to the bottom and, under Advanced settings, turn on “Allow restricted settings”.</string>
+    <string name="ob_rs_text_stock">Android locks Accessibility for apps installed from a file. Open FrostPro\'s App info, tap ⋮ (three dots) at the top and choose “Allow restricted settings”. Not in the menu? Tap Open Accessibility once, then come back.</string>
+    <string name="ob_rs_done">Allowed</string>
+    <string name="ob_rs_unknown">Do this first if FrostPro\'s switch in Accessibility is greyed out.</string>
+    <string name="ob_rs_open">Open App info</string>
+    <string name="ob_rs_main_action">Step 1: Open App info</string>
+    <string name="ob_rs_mock_where_xiaomi">App info · at the bottom</string>
+    <string name="ob_rs_mock_where_stock">App info · top bar</string>
+    <string name="ob_rs_mock_advanced">Advanced settings</string>
+    <string name="ob_rs_mock_defaults">Clear defaults</string>
+    <string name="ob_rs_mock_appinfo">App info</string>
+    <string name="ob_rs_mock_uninstall_updates">Uninstall updates</string>
+    <string name="ob_a11y_step2_title">Turn on Accessibility</string>
+    <string name="ob_a11y_step2_text">Open Accessibility → “Installed apps” (or “Downloaded apps”) → FrostPro → On.</string>
+    <string name="ob_a11y_step2_action">Step 2: Open Accessibility</string>
+    <string name="ob_a11y_privacy">FrostPro uses Accessibility only to press Force stop and Clear cache. It never reads what you type and collects nothing.</string>
     <string name="ob_usage_title">Allow Usage access</string>
     <string name="ob_usage_text">Shows which apps really ran, keeps music and navigation playing, and shows cache sizes.</string>
     <string name="ob_usage_note">Find FrostPro in the list and switch it on.</string>

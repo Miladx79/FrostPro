@@ -853,9 +853,22 @@ class FrostAccessibilityService : AccessibilityService() {
             val sameColumn = cx in b.left..b.right
             val nearRow = b.bottom >= lb.top - lb.height() * 3 && b.top <= lb.bottom + lb.height()
             val area = b.width() * b.height()
-            if (sameColumn && nearRow && area in 1 until bestArea && !containsDanger(n, labels)) { best = n; bestArea = area }
+            // 2.0.1: a hit test on the label's own column, never an order / left-right pick; the container must not
+            // hold another button's label (RTL swaps the bar's order, the label's own column does not move).
+            if (sameColumn && nearRow && area in 1 until bestArea && !containsDanger(n, labels) && !holdsOtherLabel(n, node, labels)) { best = n; bestArea = area }
         }
         return best
+    }
+
+    /** Does [n]'s subtree show a text other than [label] and other than a Force-stop label (another button)? */
+    private fun holdsOtherLabel(n: AccessibilityNodeInfo, label: AccessibilityNodeInfo, labels: Labels): Boolean {
+        var other = false
+        forEachNode(n, limit = 40) { c ->
+            if (c == label) return@forEachNode
+            val t = c.text ?: return@forEachNode
+            if (t.isNotBlank() && !labels.isForceStop(t)) other = true
+        }
+        return other
     }
 
     private fun containsDanger(n: AccessibilityNodeInfo, labels: Labels): Boolean {
@@ -910,11 +923,13 @@ class FrostAccessibilityService : AccessibilityService() {
     }
 
     /** Clicks [b] (accessibility click, then its parent, then a real tap gesture at its centre). */
-    private suspend fun press(b: Find.Button): Boolean {
+    private suspend fun press(b: Find.Button, parentFallback: Boolean = true): Boolean {
         if (!b.tapOnly) {
             if (runCatching { b.node.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)) return true
+            // 2.0.1: the clear-cache flows resolve the node to press themselves ([CacheScreens.target] checks the subtree
+            // for data wording); a blind parent click is only for force stop.
             val p = b.node.parent
-            if (p != null && clickable(p) && runCatching { p.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)) return true
+            if (parentFallback && p != null && clickable(p) && runCatching { p.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)) return true
         } else if (b.node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_CLICK } &&
             runCatching { b.node.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)) {
             // 1.3.1: a list row (HyperOS sheet RadioButton) that is not "clickable" but still takes ACTION_CLICK on
@@ -933,17 +948,23 @@ class FrostAccessibilityService : AccessibilityService() {
         return wb.isEmpty || wb.contains(r.centerX(), r.centerY())
     }
 
-    private suspend fun tap(r: Rect): Boolean {
-        if (r.isEmpty) return false
+    private suspend fun tap(r: Rect): Boolean = if (r.isEmpty) false else tapAt(r.centerX(), r.centerY())
+
+    /**
+     * A real tap gesture at ([x], [y]). 2.0.1: while it runs, the cover lets only that point through ([OverlayCover.openHole]:
+     * shields everywhere else, the cover itself invisible to input so it neither takes nor obscures the tap); 1.3.1–2.0.0
+     * made the whole cover pass-through, so a finger of the user could reach the page below.
+     */
+    private suspend fun tapAt(x: Int, y: Int): Boolean {
         val c = cover
         if (c != null) {
-            withContext(Dispatchers.Main) { c.passThrough(true) }
-            // 1.3.1: the cover's "not touchable" flag only applies after the next layout pass; a gesture sent at once
-            // can still land on the cover (no effect on the sheet row underneath). Give it a few frames.
-            delay(120)
+            withContext(Dispatchers.Main) { c.openHole(x, y) }
+            // window flags apply after the next layout pass: give it a few frames before the gesture
+            delay(140)
+            e2eWhileOpen?.let { runCatching { it() } }
         }
         try {
-            val path = Path().apply { moveTo(r.exactCenterX(), r.exactCenterY()) }
+            val path = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
             val g = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 60)).build()
             val done = CompletableDeferred<Boolean>()
             val sent = runCatching {
@@ -954,7 +975,29 @@ class FrostAccessibilityService : AccessibilityService() {
             }.getOrDefault(false)
             return sent && (withTimeoutOrNull(1_000) { done.await() } ?: false)
         } finally {
-            if (c != null) withContext(NonCancellable + Dispatchers.Main) { c.passThrough(false) }
+            if (c != null) withContext(NonCancellable + Dispatchers.Main) { c.closeHole() }
+        }
+    }
+
+    @Volatile private var e2eWhileOpen: (() -> Unit)? = null
+
+    /**
+     * E2E only (EngineE2ETest.t10): shows the cover, runs [beforeHole] (a "user" tap that the cover must swallow), then
+     * taps ([x], [y]) through the cover's one-point hole while [whileOpen] runs (a "user" tap elsewhere that the shields
+     * must swallow). Returns whether the gesture completed.
+     */
+    suspend fun e2eShieldedTap(x: Int, y: Int, beforeHole: () -> Unit, whileOpen: () -> Unit): Boolean = withContext(worker) {
+        val c = withContext(Dispatchers.Main) { OverlayCover(this@FrostAccessibilityService).also { it.show() } }
+        cover = c
+        try {
+            delay(400)
+            beforeHole()
+            e2eWhileOpen = whileOpen
+            tapAt(x, y)
+        } finally {
+            e2eWhileOpen = null
+            cover = null
+            withContext(NonCancellable + Dispatchers.Main) { c.dismiss() }
         }
     }
 
@@ -1139,7 +1182,7 @@ class FrostAccessibilityService : AccessibilityService() {
         val p = page ?: return (CacheText.STORAGE_NOT_FOUND + " · " + describeCache(last)).also { dumpScreen(CacheText.STORAGE_NOT_FOUND, pkg) }
         val r = when {
             // an exact "Clear cache" button on the page is always preferred over HyperOS's "Clear data" menu
-            p.direct != null -> { if (!press(p.direct.toFind())) RunControl.CLICK_REFUSED else optionalConfirm(l, t) }
+            p.direct != null -> { if (!press(p.direct.toFind(), parentFallback = false)) RunControl.CLICK_REFUSED else optionalConfirm(l, t) }
             p.opener != null -> sheetFlow(pkg, p.opener.toFind(), l, t)
             p.manageSpaceOnly -> { cacheNote[pkg] = CacheText.MANAGE_SPACE; null }
             p.directDisabled -> { cacheNote[pkg] = CacheText.NOTHING; null }
@@ -1171,45 +1214,127 @@ class FrostAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * HyperOS / MIUI: the "Clear data" menu opens a sheet; only a distinct row whose text is exactly "Clear cache" is
-     * pressed ([CacheSafety.sheet]). A sheet with only data rows ("Clear all data"), or no clear-cache row before the
-     * deadline → BACK (or the sheet's Cancel), nothing else is ever pressed.
+     * HyperOS / MIUI: the "Clear data" menu opens a sheet (Clear all data / Clear cache / Cancel); only the row whose own
+     * text is exactly "Clear cache" is pressed ([CacheSafety.sheet]). A sheet with only data rows, or no clear-cache row
+     * before the deadline → its Cancel / BACK, nothing else is ever pressed.
+     *
+     * 2.0.1 (real HyperOS 2 log: the row was found and "clicked", but the sheet stayed open): the sheet slides in with an
+     * animation and 2.0.0 clicked the row on the first scan and took ACTION_CLICK's "true" for success, so it never tried
+     * anything else. Now: wait until the row's bounds stop moving, then try, each time on a **fresh** scan and each time
+     * waiting (event-driven) for the sheet to react — (1) ACTION_CLICK on the row itself, (2) ACTION_CLICK on its nearest
+     * clickable ancestor that holds no data wording, (3) a tap gesture at the row's own centre ([CacheScreens.safeTapPoint]:
+     * never when the row overlaps a data-labelled node) with the cover letting only that point through.
      */
     private suspend fun sheetFlow(pkg: String, opener: Find.Button, l: CacheLabels, t: Timing): String? {
-        if (!press(opener)) return RunControl.CLICK_REFUSED
+        if (!press(opener, parentFallback = false)) return RunControl.CLICK_REFUSED
         var allDataSeenAt = 0L
         var sawRows = false
         var manageSpace = false
         val pressedAt = SystemClock.uptimeMillis()
-        val option = waitFor(t.confirm + 1_500, t.poll) {
+        val trace = StringBuilder("sheet")
+        val first = waitFor(t.confirm + 1_500, t.poll) {
             // 1.3.1: "Clear data" of an app with its own storage screen (android:manageSpaceActivity) can open that
             // app instead of a sheet. Leave it at once, press nothing there.
             val top = activePackage()
-            if (top == pkg && SystemClock.uptimeMillis() - pressedAt > 300) { manageSpace = true; return@waitFor NO_CACHE_MARK }
+            if (top == pkg && SystemClock.uptimeMillis() - pressedAt > 300) { manageSpace = true; return@waitFor SheetWait.NoCache }
             when (val d = CacheScreens.sheet(uiWindows(), opener.windowId, l)) {
-                is CacheScreens.SheetScan.Pick -> d.target.toFind()
-                CacheScreens.SheetScan.ManageSpace -> { manageSpace = true; NO_CACHE_MARK }
+                is CacheScreens.SheetScan.Pick -> SheetWait.Row(d)
+                CacheScreens.SheetScan.ManageSpace -> { manageSpace = true; SheetWait.NoCache }
                 CacheScreens.SheetScan.OnlyData -> {
                     sawRows = true
                     // The sheet / dialog offers only "Clear all data": this app has no cache. Never pressed.
                     if (allDataSeenAt == 0L) allDataSeenAt = SystemClock.uptimeMillis()
-                    if (SystemClock.uptimeMillis() - allDataSeenAt > 900) NO_CACHE_MARK else null
+                    if (SystemClock.uptimeMillis() - allDataSeenAt > 900) SheetWait.NoCache else null
                 }
                 CacheScreens.SheetScan.Wait -> null
             }
         }
         if (RunControl.cancelled) { backOut(l); return RunControl.CANCELLED }
-        if (option == null || option === NO_CACHE_MARK) {
-            if (option == null) dumpScreen(CacheText.OPTION_NOT_FOUND + " (sheet)", pkg)
+        if (first == null || first == SheetWait.NoCache) {
+            if (first == null) dumpScreen(CacheText.OPTION_NOT_FOUND + " (sheet)", pkg)
             backOut(l)
             if (manageSpace) { cacheNote[pkg] = CacheText.MANAGE_SPACE; return null }
-            return if (option === NO_CACHE_MARK) { markNothing(); null }
+            return if (first == SheetWait.NoCache) { markNothing(); null }
             else CacheText.OPTION_NOT_FOUND + if (sawRows) " · the sheet showed no Clear cache row" else " · no sheet appeared after Clear data"
         }
-        if (!press(option)) { backOut(l); return RunControl.CLICK_REFUSED }
-        val r = confirmCache(l, t, required = true, retap = option)
-        return if (r == CacheText.OPTION_NOT_FOUND) "$r · the Clear cache row did not respond" else r
+        // Let the sheet settle: the row's bounds unchanged for SETTLE_MS (SD Maid SE waits the same way, 500 ms debounce).
+        val settleStart = SystemClock.uptimeMillis()
+        var lastBox: Box? = null
+        var sameSince = 0L
+        waitFor(2_500, 60) {
+            val pick = CacheScreens.sheet(uiWindows(), opener.windowId, l) as? CacheScreens.SheetScan.Pick ?: return@waitFor true
+            val b = pick.row.box
+            val now = SystemClock.uptimeMillis()
+            if (b != lastBox) { lastBox = b; sameSince = now; null } else if (now - sameSince >= SETTLE_MS) true else null
+        }
+        trace.append(" · settled ").append(SystemClock.uptimeMillis() - settleStart).append(" ms")
+        if (RunControl.cancelled) { backOut(l); return RunControl.CANCELLED }
+
+        var reacted = false
+        for (method in SheetPress.entries) {
+            val pick = CacheScreens.sheet(uiWindows(), opener.windowId, l) as? CacheScreens.SheetScan.Pick
+            if (pick == null) { reacted = true; trace.append(" · sheet gone"); break }
+            val row = (pick.row as? A11yNode)?.raw
+            val sent = when (method) {
+                SheetPress.CLICK_ROW -> row != null && runCatching { row.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)
+                SheetPress.CLICK_ANCESTOR -> (pick.ancestor as? A11yNode)?.raw?.let { a -> runCatching { a.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false) } ?: false
+                SheetPress.GESTURE -> {
+                    // fresh bounds of the exact row, checked against every data-labelled node of the sheet
+                    val pt = CacheScreens.safeTapPoint(pick.row.box, pick.dangers)
+                    if (pt == null) { trace.append(" · gesture refused (row overlaps a data row)"); false }
+                    else if (!insideWindow(pick.row.windowId, Rect(pt.first, pt.second, pt.first + 1, pt.second + 1))) false
+                    else tapAt(pt.first, pt.second) || tapAt(pt.first, pt.second) // a finger of the user cancels a gesture: once more
+                }
+            }
+            trace.append(" · ").append(method.name.lowercase()).append(if (sent) " sent" else " n/a")
+            if (!sent) continue
+            when (awaitSheetReaction(opener.windowId, l, if (method == SheetPress.GESTURE) 1_800 else 1_200)) {
+                SheetReaction.REACTED -> { reacted = true; trace.append(" → reacted"); break }
+                SheetReaction.DATA_DIALOG -> {
+                    // never expected (only the cache row is pressed), but a data dialog is always cancelled at once
+                    dumpScreen(CacheText.SAFETY_ABORT + " · data dialog after the cache row ($trace)", pkg)
+                    backOut(l)
+                    return CacheText.SAFETY_ABORT
+                }
+                SheetReaction.NONE -> trace.append(" → no reaction")
+            }
+            if (RunControl.cancelled) { backOut(l); return RunControl.CANCELLED }
+        }
+        lastCacheTrace = trace.toString()
+        if (!reacted) {
+            dumpScreen("sheet row did not react ($trace)", pkg)
+            backOut(l)
+            return CacheText.OPTION_NOT_FOUND + " · the Clear cache row did not respond"
+        }
+        return confirmCache(l, t, required = true, sheet = true)
     }
+
+    private enum class SheetPress { CLICK_ROW, CLICK_ANCESTOR, GESTURE }
+    private val SETTLE_MS = 400L
+    private enum class SheetReaction { REACTED, DATA_DIALOG, NONE }
+    private sealed interface SheetWait {
+        class Row(val pick: CacheScreens.SheetScan.Pick) : SheetWait
+        data object NoCache : SheetWait
+    }
+
+    /** The last clear-cache sheet trace (which press worked), shown in screen dumps. */
+    @Volatile var lastCacheTrace: String = ""
+        private set
+
+    /**
+     * After a press on the sheet's cache row: did the sheet react? REACTED = the sheet is gone or a dialog that is not
+     * the sheet is up (the "Clear cache?" confirmation); DATA_DIALOG = a dialog with data / "all" wording appeared.
+     */
+    private suspend fun awaitSheetReaction(openerWindowId: Int, l: CacheLabels, timeoutMs: Long): SheetReaction =
+        waitFor(timeoutMs, 40) {
+            val d = CacheScreens.dialog(uiWindows(), l)
+            when {
+                d != null && !d.cacheRow && d.action == CacheSafety.DialogAction.CANCEL -> SheetReaction.DATA_DIALOG
+                d != null && !d.cacheRow -> SheetReaction.REACTED
+                CacheScreens.sheet(uiWindows(), openerWindowId, l) !is CacheScreens.SheetScan.Pick -> SheetReaction.REACTED
+                else -> null
+            }
+        } ?: SheetReaction.NONE
 
     @Volatile private var currentPkg: String? = null
     private fun markNothing() { currentPkg?.let { cacheNote[it] = CacheText.NOTHING } }
@@ -1238,84 +1363,62 @@ class FrostAccessibilityService : AccessibilityService() {
         if (RunControl.cancelled) return RunControl.CANCELLED
         if (btn === NO_CACHE_MARK) { cacheNote[pkg] = CacheText.NOTHING; return null }
         val b = btn ?: return (CacheText.OPTION_NOT_FOUND + " · " + describeCache(null)).also { dumpScreen(CacheText.OPTION_NOT_FOUND + " (storage page)", pkg) }
-        if (!press(b)) return RunControl.CLICK_REFUSED
+        if (!press(b, parentFallback = false)) return RunControl.CLICK_REFUSED
         return optionalConfirm(l, t)
     }
 
     /** After a direct "Clear cache" press some skins ask "Clear cache?": confirm it (only if it is a cache dialog). */
-    private suspend fun optionalConfirm(l: CacheLabels, t: Timing): String? = confirmCache(l, t, required = false, retap = null)
+    private suspend fun optionalConfirm(l: CacheLabels, t: Timing): String? = confirmCache(l, t, required = false, sheet = false)
 
     /**
-     * Waits for a confirmation dialog. SAFE (names the cache, no data wording) → press its positive button.
-     * UNSAFE / unknown → never pressed: cancelled at the deadline. [required] = the flow always shows a dialog
-     * (HyperOS); otherwise no dialog within a short time simply means "done".
+     * Waits (event-driven) for a confirmation dialog. SAFE (names the cache, no data wording; after the HyperOS sheet its
+     * **title** must be exactly cache wording) → press its positive button, found by id (`…:id/button1`) or exact confirm
+     * word only — never by position (Persian / RTL swaps Cancel and OK on screen). UNSAFE → cancelled at once, the app
+     * aborted; unknown → cancelled at the deadline. [required] = the flow always shows a dialog (HyperOS); otherwise no
+     * dialog within a short time simply means "done". The HyperOS sheet itself (it still lists "Clear cache" while it
+     * animates away) is never pressed here: it is waited out.
      */
-    private suspend fun confirmCache(l: CacheLabels, t: Timing, required: Boolean, retap: Find.Button?): String? {
-        val wait = if (required) t.confirm + 1_500 else 1_200L
+    private suspend fun confirmCache(l: CacheLabels, t: Timing, required: Boolean, sheet: Boolean): String? {
+        val wait = if (required) t.confirm + 3_000 else 1_200L
         var verdict = CacheSafety.DialogAction.WAIT
-        var retapped = false
         var sawDialog = false
         var abort = false
-        var sheetSince = 0L
-        var retapNow = false
-        var button: Any? = null
         var lastWasSheet = false
-        // Pass 1, and pass 2 after the one re-tap of the exact "Clear cache" row (1.2.1: the HyperOS 2 sheet — rows are
-        // RadioButtons — is still on screen for a moment after the row tap while it animates away; 1.2.0 took it for an
-        // unsafe dialog and aborted every app).
-        for (pass in 0..1) {
-            retapNow = false
-            button = waitFor(wait, t.poll) {
-                val d = findCacheDialog(l) ?: return@waitFor null
-                sawDialog = true
-                verdict = d.action
-                lastWasSheet = retap != null && d.cacheRow && d.action == CacheSafety.DialogAction.CANCEL
-                when (d.action) {
-                    CacheSafety.DialogAction.CONFIRM -> d.positive
-                    CacheSafety.DialogAction.CANCEL -> {
-                        if (retap != null && d.cacheRow) {
-                            // Still the sheet (it lists "Clear all data" next to "Clear cache"): nothing in it is pressed.
-                            // Give it time to close; if it stays, the row tap did not land: re-tap the same exact row once.
-                            val now = SystemClock.uptimeMillis()
-                            if (sheetSince == 0L) sheetSince = now
-                            if (!retapped && now - sheetSince > 900) { retapNow = true; true } else null
-                        } else { abort = true; true }
-                    }
-                    CacheSafety.DialogAction.WAIT -> null
-                }
+        var lastTitle: String? = null
+        val button = waitFor(wait, t.poll) {
+            val d = CacheScreens.dialog(uiWindows(), l) ?: return@waitFor null
+            lastWasSheet = d.cacheRow && d.action == CacheSafety.DialogAction.CANCEL
+            if (lastWasSheet && sheet) return@waitFor null // the sheet animating away: wait, press nothing
+            sawDialog = true
+            verdict = d.action
+            lastTitle = d.title
+            when (d.action) {
+                CacheSafety.DialogAction.CONFIRM -> if (sheet && !d.cacheTitle) null else d.positive?.toFind()
+                CacheSafety.DialogAction.CANCEL -> { abort = true; NO_CACHE_MARK }
+                CacheSafety.DialogAction.WAIT -> null
             }
-            if (retapNow && retap != null && !abort) {
-                retapped = true
-                sheetSince = 0L
-                if (!press(retap)) { backOut(l); return RunControl.CLICK_REFUSED }
-                continue
-            }
-            break
         }
         if (abort) { dumpScreen(CacheText.SAFETY_ABORT, currentPkg); backOut(l); return CacheText.SAFETY_ABORT }
-        if (RunControl.cancelled) { if (sawDialog) backOut(l); return RunControl.CANCELLED }
-        if (button == null || button !is Find.Button) {
-            if (sawDialog || required) dumpScreen("confirm step: " + (if (lastWasSheet) "sheet still open" else verdict.name.lowercase()), currentPkg)
-            if (!sawDialog) return if (required) CacheText.DIALOG_UNKNOWN.also { backOut(l) } else null
+        if (RunControl.cancelled) { if (sawDialog || lastWasSheet) backOut(l); return RunControl.CANCELLED }
+        if (button == null) {
+            if (sawDialog || required) dumpScreen("confirm step: " + (if (lastWasSheet) "sheet still open" else verdict.name.lowercase()) +
+                (lastTitle?.let { " · title " + it.take(32) } ?: "") + (if (sheet) " ($lastCacheTrace)" else ""), currentPkg)
+            if (!sawDialog) {
+                if (lastWasSheet) { backOut(l); return CacheText.OPTION_NOT_FOUND + " · the Clear cache row did not respond" }
+                // the sheet closed but no "Clear cache?" came: nothing more is pressed; the size check decides
+                return null
+            }
             backOut(l)
-            // the sheet never went away (the row tap did not land twice): nothing was confirmed, not a safety stop
-            if (lastWasSheet) return CacheText.OPTION_NOT_FOUND
             return if (verdict == CacheSafety.DialogAction.CANCEL) CacheText.SAFETY_ABORT else CacheText.DIALOG_UNKNOWN
         }
         // last look right before the press: the dialog must still be the same safe cache dialog
-        val again = findCacheDialog(l)
-        if (again == null || again.action != CacheSafety.DialogAction.CONFIRM) { backOut(l); return CacheText.SAFETY_ABORT }
-        if (!press(button)) { backOut(l); return RunControl.CLICK_REFUSED }
+        val again = CacheScreens.dialog(uiWindows(), l)
+        if (again == null || again.action != CacheSafety.DialogAction.CONFIRM || (sheet && !again.cacheTitle)) { backOut(l); return CacheText.SAFETY_ABORT }
+        if (!press(button, parentFallback = false)) { backOut(l); return RunControl.CLICK_REFUSED }
         // the dialog closes (or the button greys); a few hundred ms is enough before the size check
-        waitFor(1_500, t.poll) { if (findCacheDialog(l) == null) true else null }
+        waitFor(1_500, t.poll) { if (CacheScreens.dialog(uiWindows(), l) == null) true else null }
         return null
     }
-
-    private class CacheDialog(val action: CacheSafety.DialogAction, val positive: Find.Button?, val cacheRow: Boolean)
-
-    /** The dialog on screen and the decision for it ([CacheScreens.dialog], unit-tested on AOSP / HyperOS dumps). */
-    private fun findCacheDialog(l: CacheLabels): CacheDialog? =
-        CacheScreens.dialog(uiWindows(), l)?.let { d -> CacheDialog(d.action, d.positive?.toFind(), d.cacheRow) }
 
     /** Leave a sheet / dialog without confirming: its Cancel button, else BACK. */
     private suspend fun backOut(l: CacheLabels) {

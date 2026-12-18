@@ -33,19 +33,25 @@ No root, no Shizuku, no PC.
   App info opens without Settings' extra deep-link step, and the next app opens while the last one's stop is still being
   confirmed (anything Android does not report stopped is checked again, so failures are still shown). On the CI
   emulators: Android 11 ≈ 1.8–2.4 s per app (was 2.5 s), Android 14 ≈ 3.1 s (was 6.1 s); real phones are faster.
+- **2.0.1**: Clear cache on HyperOS presses the sheet's *Clear cache* row reliably (waits for the sheet to settle, checks
+  that each press worked and only then tries the next way) and confirms only a dialog titled *Clear cache?* by its OK
+  button's id or word — never by position, so Persian (right-to-left, OK and Cancel swapped) works the same. While
+  FrostPro taps, the covering screen lets through only that one point, so a finger can never reach the page below.
 
 ### Screenshots
 
 <img src="docs/screenshots/en_home_light.png" width="200" alt="Home"> <img src="docs/screenshots/en_home_dark.png" width="200" alt="Home dark"> <img src="docs/screenshots/en_cache_light.png" width="200" alt="Cache"> <img src="docs/screenshots/en_settings_light.png" width="200" alt="Settings">
 
-<img src="docs/screenshots/en_ob_welcome_light.png" width="200" alt="Setup: welcome"> <img src="docs/screenshots/en_ob_a11y_light.png" width="200" alt="Setup: accessibility"> <img src="docs/screenshots/en_ob_usage_light.png" width="200" alt="Setup: usage access"> <img src="docs/screenshots/en_appearance_dark.png" width="200" alt="Appearance">
+<img src="docs/screenshots/en_ob_welcome_light.png" width="200" alt="Setup: welcome"> <img src="docs/screenshots/en_ob_rs_xiaomi_light.png" width="200" alt="Setup: accessibility in two steps"> <img src="docs/screenshots/en_ob_usage_light.png" width="200" alt="Setup: usage access"> <img src="docs/screenshots/en_appearance_dark.png" width="200" alt="Appearance">
 
 ### Setup (one minute)
 
 The first start is a short wizard, one permission per page; it ticks each one by itself when you come back:
 
-1. **Accessibility** (required) — presses Force stop / Clear cache for you. If it is greyed out (Android 13+ for
-   sideloaded apps): App info → ⋮ → *Allow restricted settings*.
+1. **Accessibility** (required) — presses Force stop / Clear cache for you. On Android 13+ this page has two steps:
+   **① Allow restricted settings** (an app installed from a file cannot be switched on before it — HyperOS / MIUI:
+   FrostPro's App info → *Advanced settings* → *Allow restricted settings* switch; stock Android: App info → ⋮ →
+   *Allow restricted settings*; the step ticks itself when Android reports it allowed) and **② Turn on Accessibility**.
 2. **Usage access** (recommended) — shows which apps really ran, keeps music / navigation running, shows cache sizes.
 3. **Notifications** (Android 13+, optional) — progress with Cancel.
 4. **Xiaomi / HyperOS only** — allow *Display pop-up windows while running in the background*, else App info cannot be
@@ -109,18 +115,25 @@ GPL-3.0-or-later. The accessibility steps adapt code from [SD Maid SE](https://g
   مرحلهٔ اضافهٔ تنظیمات باز می‌شود و برنامهٔ بعدی همان موقع باز می‌شود که توقف قبلی هنوز تأیید می‌شود (هر برنامه‌ای که اندروید
   متوقف گزارش نکند دوباره بررسی می‌شود، پس خطاها پنهان نمی‌مانند). روی شبیه‌سازهای CI: اندروید ۱۱ حدود ۱٫۸ تا ۲٫۴ ثانیه برای هر
   برنامه (قبلاً ۲٫۵)، اندروید ۱۴ حدود ۳٫۱ ثانیه (قبلاً ۶٫۱)؛ گوشی واقعی سریع‌تر است.
+- **۲.۰.۱**: پاک کردن کش در هایپراواس ردیف «پاک‌سازی حافظه پنهان» را مطمئن می‌زند (صبر می‌کند تا برگه ثابت شود، بعد از هر بار زدن
+  بررسی می‌کند اثر کرده یا نه و فقط بعد راه بعدی را امتحان می‌کند) و فقط پنجره‌ای با عنوان «حافظه پنهان پاک شود؟» را با شناسه یا
+  متن دکمهٔ «تأیید» تأیید می‌کند — هرگز با جای دکمه؛ پس فارسی (راست‌به‌چپ، جای تأیید و لغو برعکس) هم درست کار می‌کند. هنگام زدن،
+  صفحهٔ پوشاننده فقط همان یک نقطه را رد می‌کند و انگشت شما هرگز به صفحهٔ زیر نمی‌رسد.
 
 ### تصویرها
 
 <img src="docs/screenshots/fa_home_light.png" width="200" alt="خانه"> <img src="docs/screenshots/fa_home_dark.png" width="200" alt="خانه تیره"> <img src="docs/screenshots/fa_cache_light.png" width="200" alt="کش"> <img src="docs/screenshots/fa_settings_light.png" width="200" alt="تنظیمات">
 
-<img src="docs/screenshots/fa_ob_welcome_light.png" width="200" alt="راه‌اندازی"> <img src="docs/screenshots/fa_ob_a11y_light.png" width="200" alt="دسترس‌پذیری"> <img src="docs/screenshots/fa_ob_xiaomi_light.png" width="200" alt="شیائومی"> <img src="docs/screenshots/fa_appearance_light.png" width="200" alt="ظاهر">
+<img src="docs/screenshots/fa_ob_welcome_light.png" width="200" alt="راه‌اندازی"> <img src="docs/screenshots/fa_ob_rs_xiaomi_light.png" width="200" alt="دسترس‌پذیری در دو گام"> <img src="docs/screenshots/fa_ob_xiaomi_light.png" width="200" alt="شیائومی"> <img src="docs/screenshots/fa_appearance_light.png" width="200" alt="ظاهر">
 
 ### راه‌اندازی (یک دقیقه)
 
 اولین اجرا یک راهنمای کوتاه است، هر صفحه یک دسترسی؛ وقتی برگردید خودش تیک می‌زند و جلو می‌رود:
 
-۱. **دسترس‌پذیری** (ضروری). اگر خاکستری بود: اطلاعات برنامه ← ⋮ ← «اجازهٔ تنظیمات محدودشده».
+۱. **دسترس‌پذیری** (ضروری). در اندروید ۱۳ به بالا این صفحه دو گام دارد: **① اجازه دادن به تنظیمات محدودشده** (برنامه‌ای که از
+   فایل نصب شده تا این کار انجام نشود روشن نمی‌شود — هایپراواس / میوآی: «اطلاعات برنامه» فراست‌پرو ← «تنظیمات پیشرفته» ← کلید
+   «اجازه دادن به تنظیمات محدودشده»؛ اندروید معمولی: اطلاعات برنامه ← ⋮ ← همان گزینه؛ وقتی اندروید مجاز بودنش را گزارش کند خودش
+   تیک می‌خورد) و **② روشن کردن دسترس‌پذیری**.
 ۲. **دسترسی استفاده** (پیشنهادی): برنامه‌هایی که واقعاً اجرا شده‌اند، باز ماندن موسیقی و حجم کش.
 ۳. **اعلان** (اندروید ۱۳ به بالا، اختیاری): پیشرفت با دکمهٔ لغو.
 ۴. **فقط شیائومی / هایپراواس**: «نمایش پنجره‌های بازشو هنگام اجرا در پس‌زمینه» را مجاز کنید.

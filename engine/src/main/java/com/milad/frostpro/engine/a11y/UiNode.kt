@@ -12,6 +12,9 @@ data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
     val centerX get() = (left + right) / 2
     val centerY get() = (top + bottom) / 2
     fun toRect() = Rect(left, top, right, bottom)
+    /** Do the two boxes share any area (touching edges do not count)? */
+    fun overlaps(o: Box) = !isEmpty && !o.isEmpty && left < o.right && o.left < right && top < o.bottom && o.top < bottom
+    fun contains(x: Int, y: Int) = x in left until right && y in top until bottom
     companion object { val EMPTY = Box(0, 0, 0, 0) }
 }
 

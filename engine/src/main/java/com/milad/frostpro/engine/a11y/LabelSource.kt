@@ -120,7 +120,7 @@ object LabelSource {
     // d4rken-org: HyperOsLabels.kt, ColorOSLabels.kt).
     private val FORCE_STOP_KEYS = listOf("force_stop", "menu_item_force_stop", "oplus_force_stop", "force_stop_button", "app_manager_force_stop", "am_force_stop", "force_close", "common_force_stop", "app_manager_force_stop_text", "force_stop_app")
     private val CONFIRM_KEYS = listOf("dlg_ok", "okay", "ok", "app_manager_dlg_ok", "dialog_ok", "yes", "confirm", "ok_button", "button_ok", "app_manager_force_stop_ok")
-    private val CANCEL_KEYS = listOf("cancel", "dlg_cancel")
+    private val CANCEL_KEYS = listOf("cancel", "dlg_cancel", "app_manager_dlg_cancel")
     private val TITLE_KEYS = listOf("force_stop_dlg_title", "app_manager_force_stop_dlg_title", "force_stop_dialog_title")
     private val DANGER_KEYS = listOf("uninstall_text", "disable_text", "uninstall_all_users_text", "clear_user_data_text", "archive", "app_archive_button", "uninstall")
 
@@ -141,7 +141,9 @@ object LabelSource {
         "Bestätigen", "Ja", "Valider", "Oui", "Confirmar", "Sim", "Conferma", "Sì", "Oke", "Ya", "ОК", "Да", "Tamam", "Evet",
         "确定", "確定", "확인", "ठीक है", "Đồng ý", "ตกลง",
     )
-    private val BUILTIN_TITLE = listOf("Force stop?", "Force stop", "Force stop app?", "توقف اجباری؟", "اجبار به توقف؟", "توقف اجباری برنامه؟", "強行停止？", "强行停止？")
+    private val BUILTIN_TITLE = listOf("Force stop?", "Force stop", "Force stop app?", "توقف اجباری؟", "اجبار به توقف؟", "توقف اجباری برنامه؟",
+        // 2.0.1: MIUI / HyperOS SecurityCenter fa app_manager_force_stop_dlg_title
+        "به اجبار متوقف شود؟", "強行停止？", "强行停止？")
     private val BUILTIN_DANGER = listOf(
         "Uninstall", "Disable", "Archive", "Clear data", "Clear storage", "Uninstall updates",
         "حذف نصب", "غیرفعال کردن", "غیرفعال", "بایگانی", "پاک کردن داده", "حذف", "卸载", "停用", "Desinstalar", "Deinstallieren", "Désinstaller",
@@ -222,11 +224,11 @@ object LabelSource {
     }
 
     // ---- 1.2.0: clear cache (keys from SD Maid SE's AOSP / HyperOS AppCleaner label sources, GPL-3.0) -----------
-    private val CACHE_KEYS = listOf("clear_cache_btn_text", "app_manager_clear_cache")
-    private val CACHE_TITLE_KEYS = listOf("app_manager_dlg_clear_cache_title", "clear_cache_dlg_title")
+    private val CACHE_KEYS = listOf("clear_cache_btn_text", "app_manager_clear_cache", "storage_app_detail_clear_cache")
+    private val CACHE_TITLE_KEYS = listOf("app_manager_dlg_clear_cache_title", "clear_cache_dlg_title", "storage_app_detail_clear_cache_title")
     private val DATA_KEYS = listOf("app_manager_menu_clear_data", "app_manager_clear_all_data", "clear_user_data_text",
         "clear_data_dlg_title", "app_manager_clear_data", "app_manager_dlg_clear_data_title", "clear_storage", "clear_storage_text",
-        "app_manager_clear_data_dlg_title")
+        "app_manager_clear_data_dlg_title", "app_manager_clear_dlg_title")
     private val STORAGE_KEYS = listOf("storage_settings_for_app", "storage_use", "storage_settings", "app_manager_storage")
     private val MANAGE_SPACE_KEYS = listOf("app_manager_manage_space", "manage_space_text", "app_manager_menu_manage_space", "manage_space")
 
