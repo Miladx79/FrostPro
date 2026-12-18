@@ -101,7 +101,13 @@ object CacheScreens {
 
     /** The HyperOS sheet, one scan: which row to press (only an exact clear-cache row), data-only, or not there yet. */
     sealed interface SheetScan {
-        class Pick(val target: Target) : SheetScan
+        /**
+         * [target]: the legacy press target. 2.0.1: [row] = the node whose **own** text is exactly a clear-cache label,
+         * [ancestor] = its nearest clickable ancestor (≤ 3 up) whose whole subtree holds no data / all wording (null when
+         * there is none), [dangers] = the bounds of every data / "all" labelled node of the sheet (title "Clear data",
+         * row "Clear all data", …). A gesture is only ever sent to [safeTapPoint] of [row] against [dangers].
+         */
+        class Pick(val target: Target, val row: UiNode, val ancestor: UiNode?, val dangers: List<Box>) : SheetScan
         data object OnlyData : SheetScan
         /** 1.3.1: a "Manage space" row and no cache row (the app manages its own storage). */
         data object ManageSpace : SheetScan
@@ -115,6 +121,7 @@ object CacheScreens {
     fun sheet(windows: List<UiWindow>, openerWindowId: Int, l: CacheLabels): SheetScan {
         val rows = ArrayList<Pair<CharSequence, Boolean>>()
         val nodes = ArrayList<Pair<UiNode, UiNode>>()
+        val dangers = ArrayList<Box>()
         for (w in windows) {
             // App info's own window: only rows inside a dialog drawn into that window (HyperOS can draw the sheet
             // there instead of in a window of its own), never the page's rows.
@@ -122,6 +129,7 @@ object CacheScreens {
             for (r in scanRoots) r.walk(limit = 1500) { n ->
                 val tx = n.text ?: n.desc ?: return@walk
                 if (!n.visible) return@walk
+                if (CacheSafety.isDataDanger(tx, l) || CacheSafety.mentionsAll(Labels.norm(tx))) dangers += n.box
                 rows += tx to n.enabled
                 nodes += n to w.root
             }
@@ -129,12 +137,47 @@ object CacheScreens {
         return when (val d = CacheSafety.sheet(rows, l)) {
             is CacheSafety.Sheet.Pick -> {
                 val (n, root) = nodes[d.index]
-                target(n, root, l)?.let { SheetScan.Pick(it) } ?: SheetScan.Wait
+                target(n, root, l)?.let { SheetScan.Pick(it, n, safeAncestor(n, l), dangers) } ?: SheetScan.Wait
             }
             CacheSafety.Sheet.OnlyData -> SheetScan.OnlyData
             CacheSafety.Sheet.ManageSpace -> SheetScan.ManageSpace
             CacheSafety.Sheet.Wait -> SheetScan.Wait
         }
+    }
+
+    /**
+     * 2.0.1: the nearest clickable ancestor (≤ 3 up) of the exact cache row [n] whose subtree holds no data / "all"
+     * wording (a list that also holds "Clear all data" is never clicked), or null.
+     */
+    fun safeAncestor(n: UiNode, l: CacheLabels): UiNode? {
+        var p = n.parent; var depth = 0
+        while (p != null && depth < 3) {
+            if (p.clickable) {
+                var danger = false
+                p.walk(limit = 120) { c ->
+                    if (c == n) return@walk
+                    val tx = c.text ?: c.desc ?: return@walk
+                    if (CacheSafety.isDataDanger(tx, l) || CacheSafety.mentionsAll(Labels.norm(tx))) danger = true
+                }
+                return if (danger) null else p
+            }
+            p = p.parent; depth++
+        }
+        return null
+    }
+
+    /**
+     * 2.0.1 gesture guard (pure; unit-tested): the point to tap for the exact cache row [row], or null when a tap is not
+     * safe. The row must have a real size, must not overlap any data / "all" labelled node ([dangers]; rows that only
+     * touch at an edge are fine), and the point (the row's centre) must be inside the row and outside every danger box.
+     * No position / order / left-right logic: only the row's own bounds.
+     */
+    fun safeTapPoint(row: Box, dangers: List<Box>): Pair<Int, Int>? {
+        if (row.isEmpty || row.right - row.left < 4 || row.bottom - row.top < 4) return null
+        if (dangers.any { it.overlaps(row) }) return null
+        val x = row.centerX; val y = row.centerY
+        if (!row.contains(x, y) || dangers.any { it.contains(x, y) }) return null
+        return x to y
     }
 
     /** The storage page's "Clear cache" button: found, greyed (no cache) or not on screen (yet). */
@@ -161,7 +204,21 @@ object CacheScreens {
     }
 
     /** A dialog / action sheet on screen and the decision for it. [positive] only when it may be pressed. */
-    class Dialog(val action: CacheSafety.DialogAction, val positive: Target?, val cacheRow: Boolean, val texts: List<String>)
+    class Dialog(
+        val action: CacheSafety.DialogAction, val positive: Target?, val cacheRow: Boolean, val texts: List<String>,
+        /** 2.0.1: the dialog's title (alertTitle) is exactly cache wording ("Clear cache?", «حافظه پنهان پاک شود؟»). */
+        val cacheTitle: Boolean = false,
+        val title: String? = null,
+    )
+
+    /**
+     * 2.0.1: the AlertDialog positive / negative button ids of the framework and of MIUI / MIUIX dialogs. Only these
+     * prefixes: an app's own "button1" is not a dialog button (AOSP's storage page calls its *Clear storage* button
+     * `com.android.settings:id/button1`).
+     */
+    private val DIALOG_BUTTON_PREFIXES = listOf("android:id/", "miuix:id/", "miui:id/")
+    fun isPositiveId(id: String?) = id != null && DIALOG_BUTTON_PREFIXES.any { id == it + "button1" }
+    fun isNegativeId(id: String?) = id != null && DIALOG_BUTTON_PREFIXES.any { id == it + "button2" }
 
     /** Ids that mark a dialog / action sheet window (AOSP AlertDialog, MIUIX). A Settings page never has them. */
     val DIALOG_IDS = listOf("android:id/alertTitle", "id/alertTitle", "id/action_sheet_root_view", "id/action_sheet_content")
@@ -198,31 +255,35 @@ object CacheScreens {
             var positive: UiNode? = null
             var isDialog = false
             var cacheRow = false
+            var title: CharSequence? = null
             val texts = ArrayList<CharSequence>()
             val buttons = ArrayList<UiNode>()
             scope.walk(limit = 600) { n ->
                 val id = n.viewId.orEmpty()
-                if (id == "android:id/button1") { positive = n; isDialog = true }
+                if (isPositiveId(id)) { if (positive == null) positive = n; isDialog = true }
                 if (DIALOG_IDS.any { id.endsWith(it) }) isDialog = true
                 val tx = n.text ?: return@walk
+                if (id.endsWith("id/alertTitle") && title == null) title = tx
                 // an exact "Clear cache" row (HyperOS 2 draws the sheet's rows as RadioButtons): the sheet itself
                 if (CacheSafety.isClearCacheTarget(tx, l)) cacheRow = true
-                if (id == "android:id/button1" || id == "android:id/button2" || id == "android:id/button3" ||
+                if (isPositiveId(id) || isNegativeId(id) || DIALOG_BUTTON_PREFIXES.any { id == it + "button3" } ||
                     n.className?.toString()?.endsWith("Button") == true) { buttons += n; return@walk }
                 texts += tx
             }
             if (!isDialog) continue
             // Cancel / negative buttons are not judged (they say "Cancel"); every other button is.
             val judged = buttons.filter { b ->
-                val id = b.viewId.orEmpty()
-                id != "android:id/button2" && b.text?.let { Labels.hasLabel(l.cancel, Labels.norm(it)) || Labels.hasLabel(Labels.CANCEL, Labels.norm(it)) } != true
+                !isNegativeId(b.viewId) && b.text?.let { Labels.hasLabel(l.cancel, Labels.norm(it)) || Labels.hasLabel(Labels.CANCEL, Labels.norm(it)) } != true
             }.mapNotNull { it.text }
             val action = CacheSafety.dialogAction(texts, judged, l)
             val shown = texts.map { it.toString() } + buttons.mapNotNull { it.text?.toString() }
-            if (action != CacheSafety.DialogAction.CONFIRM) return Dialog(action, null, cacheRow, shown)
+            val titleOk = title?.let { CacheSafety.isCacheTitle(it, l) } == true
+            if (action != CacheSafety.DialogAction.CONFIRM) return Dialog(action, null, cacheRow, shown, titleOk, title?.toString())
+            // 2.0.1: the positive button only by its id (button1) or by an exact confirm word — never by its position
+            // (RTL swaps Cancel / OK on screen; ids and words do not move).
             val pos = positive?.takeIf { it.enabled && (it.text == null || CacheSafety.isConfirmButton(it.text, l)) }
-                ?: buttons.firstOrNull { it.enabled && CacheSafety.isConfirmButton(it.text, l) }
-            return Dialog(action, pos?.let { Target(it, it.box) }, cacheRow, shown)
+                ?: buttons.firstOrNull { it.enabled && !isNegativeId(it.viewId) && CacheSafety.isConfirmButton(it.text, l) }
+            return Dialog(action, pos?.let { Target(it, it.box) }, cacheRow, shown, titleOk, title?.toString())
         }
         return null
     }
@@ -234,7 +295,7 @@ object CacheScreens {
             if (cancel != null) return@walk
             val id = n.viewId.orEmpty()
             val tx = n.text
-            if (id == "android:id/button2" || (tx != null && (Labels.hasLabel(l.cancel, Labels.norm(tx)) || Labels.hasLabel(Labels.CANCEL, Labels.norm(tx))) && n.clickable)) cancel = n
+            if (isNegativeId(id) || (tx != null && (Labels.hasLabel(l.cancel, Labels.norm(tx)) || Labels.hasLabel(Labels.CANCEL, Labels.norm(tx))) && n.clickable)) cancel = n
         }
         return cancel
     }

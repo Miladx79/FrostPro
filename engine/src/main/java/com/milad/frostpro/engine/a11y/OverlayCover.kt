@@ -108,6 +108,7 @@ class OverlayCover(private val service: AccessibilityService, private val onCanc
             }
         }
         col.addView(cancel, lp(top = 30f))
+        cancelView = cancel
         frame.addView(col, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
 
         val params = WindowManager.LayoutParams(
@@ -140,15 +141,90 @@ class OverlayCover(private val service: AccessibilityService, private val onCanc
 
     private var params: WindowManager.LayoutParams? = null
 
-    /** Main thread. While true, touches (FrostPro's own tap gestures) go through the cover to the page below. */
-    fun passThrough(on: Boolean) {
+    private var cancelView: View? = null
+    private val shields = ArrayList<View>()
+
+    private fun screenSize(): Pair<Int, Int> {
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            val b = wm.maximumWindowMetrics.bounds
+            return b.width() to b.height()
+        }
+        val p = android.graphics.Point()
+        @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(p)
+        return p.x to p.y
+    }
+
+    /**
+     * Main thread. 2.0.1: lets **one point** through for FrostPro's own tap gesture. Four opaque "shield" windows (same
+     * dark colour as the cover) cover the whole screen except a tiny square around ([x], [y]); the cover itself becomes
+     * invisible to input (window alpha 0 + not touchable) so it neither swallows nor obscures that tap. A finger of the
+     * user during the gesture lands on a shield, never on the page below (1.3.1–2.0.0 made the whole cover
+     * pass-through, so a tap meant for the cover's Cancel could reach the Settings sheet underneath). A tap on a shield
+     * where the cover's Cancel button is still cancels the run.
+     */
+    fun openHole(x: Int, y: Int, half: Int = 6) {
         val v = root ?: return
         val p = params ?: return
-        p.flags = if (on) p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        removeShields()
+        val (w, h) = screenSize()
+        val hole = android.graphics.Rect(x - half, y - half, x + half, y + half)
+        val cancelRect = cancelView?.let { c ->
+            val loc = IntArray(2); c.getLocationOnScreen(loc)
+            android.graphics.Rect(loc[0], loc[1], loc[0] + c.width, loc[1] + c.height)
+        }
+        val rects = listOf(
+            android.graphics.Rect(0, 0, w, hole.top), android.graphics.Rect(0, hole.bottom, w, h),
+            android.graphics.Rect(0, hole.top, hole.left, hole.bottom), android.graphics.Rect(hole.right, hole.top, w, hole.bottom),
+        )
+        for (r in rects) {
+            if (r.isEmpty) continue
+            val shield = View(service).apply {
+                setBackgroundColor(Color.parseColor("#F40C1630"))
+                @Suppress("ClickableViewAccessibility")
+                setOnTouchListener { _, e ->
+                    if (e.actionMasked == android.view.MotionEvent.ACTION_UP && cancelRect?.contains(e.rawX.toInt(), e.rawY.toInt()) == true) {
+                        cancelView?.performClick()
+                    }
+                    true // swallow every touch
+                }
+            }
+            val sp = WindowManager.LayoutParams(
+                r.width(), r.height(), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT,
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                this.x = r.left; this.y = r.top
+                if (android.os.Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                if (android.os.Build.VERSION.SDK_INT >= 30) setFitInsetsTypes(0)
+            }
+            if (runCatching { wm.addView(shield, sp) }.isSuccess) shields += shield
+        }
+        p.flags = p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        p.alpha = 0f
         runCatching { wm.updateViewLayout(v, p) }
     }
 
+    /** Main thread. Undoes [openHole]: the cover is visible and touchable again first, then the shields go. */
+    fun closeHole() {
+        val v = root
+        val p = params
+        if (v != null && p != null) {
+            p.flags = p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+            p.alpha = 1f
+            runCatching { wm.updateViewLayout(v, p) }
+        }
+        removeShields()
+    }
+
+    private fun removeShields() {
+        for (s in shields) runCatching { wm.removeView(s) }
+        shields.clear()
+    }
+
     fun dismiss() {
+        removeShields()
         spinner?.cancel()
         val v = root ?: return
         root = null

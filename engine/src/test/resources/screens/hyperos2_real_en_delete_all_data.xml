@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 2.0.1: reconstructed from the user's HyperOS OS2.0 (Xiaomi 22101320G, Android 14) accessibility dumps / screenshots, 2026-12-19 -->
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]" window-id="3">
+    <node index="0" text="" resource-id="com.miui.securitycenter:id/dialog_root_view" class="android.widget.FrameLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]">
+      <node index="0" text="" resource-id="com.miui.securitycenter:id/dialog_dim_bg" class="android.view.View" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[0,0][1080,2400]" />
+      <node index="0" text="" resource-id="com.miui.securitycenter:id/parentPanel" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[33,1620][1047,2236]">
+        <node index="0" text="" resource-id="com.miui.securitycenter:id/topPanel" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[33,1686][1047,1797]">
+          <node index="0" text="Delete all data?" resource-id="com.miui.securitycenter:id/alertTitle" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[132,1686][948,1753]" />
+        </node>
+        <node index="0" text="" resource-id="com.miui.securitycenter:id/contentPanel" class="android.view.ViewGroup" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[33,1797][1047,2010]">
+          <node index="0" text="All app data, including files, settings, accounts, databases, and cache will be permanently deleted." resource-id="com.miui.securitycenter:id/message" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[110,1797][970,1966]" />
+        </node>
+        <node index="0" text="" resource-id="com.miui.securitycenter:id/buttonPanel" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[33,2032][1047,2170]">
+          <node index="0" text="Cancel" resource-id="android:id/button2" class="android.widget.Button" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[99,2032][523,2170]" />
+          <node index="0" text="OK" resource-id="android:id/button1" class="android.widget.Button" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[556,2032][981,2170]" />
+        </node>
+      </node>
+    </node>
+  </node>
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]" window-id="1">
+    <node index="0" text="App info" resource-id="com.miui.securitycenter:id/action_bar_title_expand" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[71,259][399,376]" />
+    <node index="0" text="Instagram" resource-id="com.miui.securitycenter:id/app_manager_details_applabel" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[308,502][538,569]" />
+    <node index="0" text="" resource-id="com.miui.securitycenter:id/split_action_bar" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,2094][1080,2270]">
+      <node index="0" text="" resource-id="" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[22,2094][347,2270]" content-desc="Force stop">
+        <node index="0" text="Force stop" resource-id="com.miui.securitycenter:id/action_menu_item_child_text" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[113,2180][255,2215]" />
+      </node>
+      <node index="0" text="" resource-id="" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[377,2094][702,2270]" content-desc="Uninstall">
+        <node index="0" text="Uninstall" resource-id="com.miui.securitycenter:id/action_menu_item_child_text" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[482,2180][597,2215]" />
+      </node>
+      <node index="0" text="" resource-id="" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[732,2094][1057,2270]" content-desc="Clear data">
+        <node index="0" text="Clear data" resource-id="com.miui.securitycenter:id/action_menu_item_child_text" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[827,2180][962,2215]" />
+      </node>
+    </node>
+  </node>
+</hierarchy>

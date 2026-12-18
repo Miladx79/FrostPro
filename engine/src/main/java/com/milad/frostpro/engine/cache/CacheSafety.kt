@@ -98,12 +98,18 @@ object CacheSafety {
         "Limpar cache", "Svuota la cache", "Svuota cache", "清除缓存", "清除暫存", "清除快取", "キャッシュを削除", "キャッシュをクリア",
         "캐시 지우기", "캐시 삭제", "Hapus cache", "Bersihkan cache", "कैश साफ़ करें", "कैशे मिटाएं", "Xóa bộ nhớ đệm", "ล้างแคช",
         "ล้างหน่วยความจำแคช", "Wyczyść pamięć podręczną",
+        // 2.0.1: MIUI / HyperOS SecurityCenter fa (values-fa-rIR app_manager_clear_cache / storage_app_detail_clear_cache,
+        // github.com/Dissociable/MIUI-XML-12-PERSIAN; SD Maid SE HyperOsLabels fa fallback «پاک‌سازی حافظه پنهان»)
+        "پاک‌سازی حافظه پنهان", "پاکسازی حافظهٔ پنهان", "پاک‌سازی حافظهٔ پنهان", "پاک کردن حافظه‌ی پنهان", "پاک‌سازی کش", "پاک‌کردن حافظه پنهان",
     )
     val BUILTIN_CACHE_TITLE = listOf(
         "Clear cache?", "حافظه پنهان پاک شود؟", "حافظهٔ پنهان پاک شود؟", "پاک کردن حافظه پنهان؟", "مسح الذاكرة المؤقتة؟", "Очистить кэш?",
         "Очистити кеш?", "Önbellek temizlensin mi?", "Cache löschen?", "¿Borrar caché?", "Vider le cache?", "Limpar cache?",
         "Svuotare la cache?", "确定清除应用缓存？", "確定清除應用暫存？", "キャッシュをクリアしますか？", "캐시를 지우시겠습니까?", "Hapus cache?",
         "Xóa bộ nhớ đệm?", "ล้างแคช?", "Wyczyścić pamięć podręczną?",
+        // 2.0.1: MIUI / HyperOS SecurityCenter fa: app_manager_dlg_clear_cache_title, storage_app_detail_clear_cache_title
+        "حافظه پنهان پاک شود؟", "حافظهٔ پنهان پاک شود؟", "حافظه پنهان برنامه پاک‌سازی شود؟", "حافظه پنهان پاک‌سازی شود؟",
+        "پاک‌سازی حافظه پنهان؟", "کش پاک شود؟", "حافظه پنهان برنامه پاک شود؟",
     )
     /** Never a target, never confirmed. */
     val BUILTIN_CLEAR_DATA = listOf(
@@ -113,6 +119,9 @@ object CacheSafety {
         "حذف داده‌های برنامه؟", "پاک‌سازی داده‌ها", "پاک کردن تمام داده‌ها",
         "پاک کردن اطلاعات", "پاک کردن همه اطلاعات", "پاک کردن تمام اطلاعات", "پاک کردن همهٔ داده‌ها", "حذف داده‌ها", "حذف همه داده‌ها",
         "پاک کردن داده‌های کاربر", "پاک کردن فضا",
+        // 2.0.1: MIUI / HyperOS SecurityCenter fa (app_manager_clear_all_data, app_manager_clear_dlg_title,
+        // app_manager_clear_data_dlg_title, app_manager_menu_clear_data)
+        "پاک‌سازی همه داده‌ها", "پاک‌سازی همهٔ داده‌ها", "پاک‌سازی داده‌ها", "همه داده‌ها حذف شوند؟", "همهٔ داده‌ها حذف شوند؟", "حذف همه داده‌ها؟",
         "مسح البيانات", "مسح جميع البيانات", "Очистить", "Очистить данные", "Очистить хранилище", "Стереть данные", "Очистити дані",
         "Verileri temizle", "Daten löschen", "Speicher leeren", "Borrar datos", "Limpiar datos", "Effacer les données", "Limpar dados",
         "Elimina dati", "Cancella dati", "清除数据", "清除資料", "清除全部数据", "データを削除", "データをクリア", "데이터 지우기", "데이터 삭제",
@@ -210,6 +219,18 @@ object CacheSafety {
         if (Labels.hasLabel(l.clearData, n)) return false
         if (n.startsWith("clear") || n.startsWith("پاک") || n.startsWith("delete") || n.startsWith("حذف")) return false
         return Labels.hasLabel(l.storageEntry, n)
+    }
+
+    /**
+     * 2.0.1: is this dialog *title* exactly cache wording? A known cache title ("Clear cache?", «حافظه پنهان پاک شود؟»)
+     * or clear-cache label, or a short text that names the cache — and never anything that mentions data, storage or
+     * "all". The HyperOS flow confirms only a dialog whose title passes this.
+     */
+    fun isCacheTitle(text: CharSequence?, l: CacheLabels): Boolean {
+        if (text.isNullOrBlank()) return false
+        val n = Labels.norm(text)
+        if (n.length > 60 || isDataDanger(text, l) || mentionsAll(n) || Labels.hasLabel(l.clearData, n)) return false
+        return Labels.hasLabel(l.cacheTitle, n) || Labels.hasLabel(l.clearCache, n) || has(n, CACHE_WORDS)
     }
 
     enum class Dialog { SAFE, UNSAFE, UNKNOWN }
