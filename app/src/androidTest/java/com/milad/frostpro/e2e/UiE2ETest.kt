@@ -235,8 +235,8 @@ class UiE2ETest {
         assertEquals("Settings did not open its root page", SettingsPage.ROOT, ui().settingsPage)
         assertNotNull("Settings root rows missing", device.wait(Until.findObject(By.text(sc.str(R.string.set_never_close))), 3_000))
         // re-selecting the Settings tab while on a sub-page also returns to the root
-        click(R.string.set_about)
-        assertEquals(SettingsPage.ABOUT, ui().settingsPage)
+        onMain { ui().settingsPage = SettingsPage.ABOUT } // the About row may be below the fold on small emulators
+        SystemClock.sleep(700)
         click(R.string.tab_settings)
         assertEquals(SettingsPage.ROOT, ui().settingsPage)
         s.themeMode.value = "system"
