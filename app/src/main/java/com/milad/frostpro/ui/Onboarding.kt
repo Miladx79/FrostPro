@@ -199,7 +199,7 @@ private fun content(p: WizardPage): PageContent = when (p) {
 
 /**
  * 2.0.1: the Accessibility page on Android 13+ as two numbered steps. Step 1 "Allow restricted settings" (FrostPro's App
- * info; HyperOS: Advanced settings switch, stock Android: ⋮ menu) ticks itself when Android reports it allowed; step 2
+ * info → ⋮ menu at the top right, on HyperOS / MIUI and stock Android alike — 2.0.2) ticks itself when Android reports it allowed; step 2
  * "Turn on Accessibility". The user asked for step 1 to be explicit: sideloaded apps cannot be switched on before it.
  */
 @Composable
@@ -288,8 +288,9 @@ private fun localDigits(n: Int): String {
 }
 
 /**
- * A small drawn picture of where the switch is: HyperOS / MIUI App info → "Advanced settings" card with the
- * "Allow restricted settings" switch (from the user's screenshot); stock Android → App info's ⋮ menu.
+ * A small drawn picture of where the option is. 2.0.2 (user's HyperOS OS2.0 phone): on HyperOS / MIUI too it is in App
+ * info's ⋮ menu (top-right corner; mirrored in right-to-left layouts), not under "Advanced settings" — same place as
+ * stock Android. ① the ⋮ button, ② the "Allow restricted settings" menu item.
  */
 @Composable
 private fun RestrictedMock(xiaomi: Boolean) {
@@ -301,42 +302,40 @@ private fun RestrictedMock(xiaomi: Boolean) {
             Text(stringResource(if (xiaomi) R.string.ob_rs_mock_where_xiaomi else R.string.ob_rs_mock_where_stock),
                 style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
             Spacer(Modifier.height(Space.s))
-            if (xiaomi) {
-                Text(stringResource(R.string.ob_rs_mock_advanced), style = MaterialTheme.typography.labelMedium, color = cs.primary)
-                Spacer(Modifier.height(Space.xs))
-                Surface(shape = RoundedCornerShape(12.dp), color = cs.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Ico(R.drawable.ms_arrow_back, tint = cs.onSurfaceVariant, size = 18.dp)
+                Spacer(Modifier.width(Space.s))
+                Text(stringResource(R.string.ob_rs_mock_appinfo), style = MaterialTheme.typography.bodyMedium, color = cs.onSurface, modifier = Modifier.weight(1f))
+                MockBadge(1)
+                Spacer(Modifier.width(Space.xs))
+                Box(Modifier.size(30.dp).clip(CircleShape).background(cs.primaryContainer), contentAlignment = Alignment.Center) {
+                    Text("⋮", style = MaterialTheme.typography.titleMedium, color = cs.onPrimaryContainer)
+                }
+            }
+            Spacer(Modifier.height(Space.s))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                MockBadge(2)
+                Spacer(Modifier.width(Space.xs))
+                Surface(shape = RoundedCornerShape(10.dp), color = cs.surfaceContainerHigh, shadowElevation = 2.dp) {
                     Column(Modifier.padding(horizontal = Space.m, vertical = Space.s)) {
-                        Text(stringResource(R.string.ob_rs_mock_defaults), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                        Spacer(Modifier.height(Space.s))
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(cs.primaryContainer).padding(horizontal = Space.s, vertical = Space.xs),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.ob_rs_title), style = MaterialTheme.typography.bodyMedium, color = cs.onPrimaryContainer, modifier = Modifier.weight(1f))
-                            MockSwitch()
-                        }
-                    }
-                }
-            } else {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Ico(R.drawable.ms_arrow_back, tint = cs.onSurfaceVariant, size = 18.dp)
-                    Spacer(Modifier.width(Space.s))
-                    Text(stringResource(R.string.ob_rs_mock_appinfo), style = MaterialTheme.typography.bodyMedium, color = cs.onSurface, modifier = Modifier.weight(1f))
-                    Box(Modifier.size(28.dp).clip(CircleShape).background(cs.primaryContainer), contentAlignment = Alignment.Center) {
-                        Text("⋮", style = MaterialTheme.typography.titleMedium, color = cs.onPrimaryContainer)
-                    }
-                }
-                Spacer(Modifier.height(Space.s))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Surface(shape = RoundedCornerShape(10.dp), color = cs.surfaceContainerHigh, shadowElevation = 2.dp) {
-                        Column(Modifier.padding(horizontal = Space.m, vertical = Space.s)) {
+                        if (!xiaomi) {
                             Text(stringResource(R.string.ob_rs_mock_uninstall_updates), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                             Spacer(Modifier.height(Space.xs))
-                            Text(stringResource(R.string.ob_rs_title), style = MaterialTheme.typography.bodyMedium, color = cs.onPrimaryContainer,
-                                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(cs.primaryContainer).padding(horizontal = Space.s, vertical = Space.xs))
                         }
+                        Text(stringResource(R.string.ob_rs_title), style = MaterialTheme.typography.bodyMedium, color = cs.onPrimaryContainer,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(cs.primaryContainer).padding(horizontal = Space.s, vertical = Space.xs))
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MockBadge(n: Int) {
+    val cs = MaterialTheme.colorScheme
+    Box(Modifier.size(20.dp).clip(CircleShape).background(cs.primary), contentAlignment = Alignment.Center) {
+        Text(localDigits(n), style = MaterialTheme.typography.labelSmall, color = cs.onPrimary)
     }
 }
 

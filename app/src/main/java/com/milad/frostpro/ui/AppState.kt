@@ -75,6 +75,11 @@ class AppState(val app: FrostApp, private val activity: Activity?) {
     fun onResume() {
         refreshPerms()
         refreshRunning()
+        // 2.0.2: right after FrostPro starts Android may still be connecting the service: look again after the grace time
+        if (com.milad.frostpro.engine.a11y.FrostAccessibilityService.isConnecting(app)) scope.launch {
+            kotlinx.coroutines.delay(com.milad.frostpro.engine.a11y.FrostAccessibilityService.BIND_GRACE_MS + 300)
+            withContext(Dispatchers.Main) { refreshPerms() }
+        }
     }
 
     fun refreshPerms() {

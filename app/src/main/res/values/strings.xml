@@ -28,7 +28,7 @@
     <string name="home_keep_cd">Never close %1$s</string>
     <string name="home_ram">%1$s free of %2$s</string>
     <string name="fix_a11y_off">Turn on FrostPro in Accessibility to close apps</string>
-    <string name="fix_a11y_stuck">Android stopped FrostPro\'s service — turn it off and on again</string>
+    <string name="fix_a11y_stuck">Android stopped FrostPro\'s service (Xiaomi does this when FrostPro is swiped away). Tap Fix, turn FrostPro off, then on again</string>
     <string name="fix_xiaomi">Allow pop-up windows in the background so FrostPro can open App info</string>
     <string name="fix_usage_cache">Allow Usage access to see how much cache each app has</string>
 
@@ -136,14 +136,14 @@
     <!-- 2.0.1: Android 13+ restricted settings as step 1 of the Accessibility page -->
     <string name="ob_a11y_steps_text">Two quick steps. FrostPro presses Force stop in each app\'s App info for you; Android allows that only through Accessibility.</string>
     <string name="ob_rs_title">Allow restricted settings</string>
-    <string name="ob_rs_text_xiaomi">Android locks Accessibility for apps installed from a file. Open FrostPro\'s App info, scroll to the bottom and, under Advanced settings, turn on “Allow restricted settings”.</string>
-    <string name="ob_rs_text_stock">Android locks Accessibility for apps installed from a file. Open FrostPro\'s App info, tap ⋮ (three dots) at the top and choose “Allow restricted settings”. Not in the menu? Tap Open Accessibility once, then come back.</string>
+    <string name="ob_rs_text_xiaomi">Android locks Accessibility for apps installed from a file. Open FrostPro\'s App info, tap ⋮ (three dots) at the top right and choose “Allow restricted settings”.</string>
+    <string name="ob_rs_text_stock">Android locks Accessibility for apps installed from a file. Open FrostPro\'s App info, tap ⋮ (three dots) at the top right and choose “Allow restricted settings”. Not in the menu? Tap Open Accessibility once, then come back.</string>
     <string name="ob_rs_done">Allowed</string>
     <string name="ob_rs_unknown">Do this first if FrostPro\'s switch in Accessibility is greyed out.</string>
     <string name="ob_rs_open">Open App info</string>
     <string name="ob_rs_main_action">Step 1: Open App info</string>
-    <string name="ob_rs_mock_where_xiaomi">App info · at the bottom</string>
-    <string name="ob_rs_mock_where_stock">App info · top bar</string>
+    <string name="ob_rs_mock_where_xiaomi">App info · ⋮ at the top right</string>
+    <string name="ob_rs_mock_where_stock">App info · ⋮ at the top right</string>
     <string name="ob_rs_mock_advanced">Advanced settings</string>
     <string name="ob_rs_mock_defaults">Clear defaults</string>
     <string name="ob_rs_mock_appinfo">App info</string>
@@ -179,7 +179,7 @@
     <string name="notif_auto_text">Running apps close after the screen turns off (right after unlock)</string>
     <string name="notif_auto_done">Closed after screen off</string>
     <string name="a11y_stuck_title">FrostPro\'s service is not running</string>
-    <string name="a11y_stuck_text">Android stopped it. Open Accessibility, turn FrostPro off and on again.</string>
+    <string name="a11y_stuck_text">Accessibility is still on, but Android stopped FrostPro\'s service (HyperOS / MIUI do this when FrostPro is swiped away from Recents). Open Accessibility, turn FrostPro off, then on again.</string>
 
     <!-- engine reasons / cache results (translated by prefix) -->
     <string name="progress_of">%1$s of %2$s</string>

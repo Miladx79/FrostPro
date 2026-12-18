@@ -41,8 +41,14 @@ object LogExport {
             appendLine("Locale: system ${android.content.res.Resources.getSystem().configuration.locales.toLanguageTags()} · app ${com.milad.frostpro.ui.AppLocale.get().toLanguageTag()}")
             val enabled = FrostAccessibilityService.isEnabled(context)
             val bound = FrostAccessibilityService.instance != null
+            val age = FrostAccessibilityService.processAgeMs() / 1000
             appendLine("Accessibility: ${if (enabled) "enabled" else "off"}, service ${if (bound) "running" else "not running"}" +
-                (if (enabled && !bound) "  <-- enabled but not bound" else ""))
+                when {
+                    !enabled || bound -> ""
+                    FrostAccessibilityService.isConnecting(context) -> "  (FrostPro started ${age} s ago, Android is still connecting it)"
+                    else -> "  <-- enabled but not bound for ${age} s since FrostPro started: Android stopped the service" +
+                        " (HyperOS/MIUI do this on a Recents swipe = 'SwipeUpClean'). Fix: Accessibility → FrostPro off, then on"
+                })
             if (OemCompat.isXiaomi) appendLine("MIUI background pop-ups: ${runCatching { OemCompat.miuiBackgroundStart(context) }.getOrNull()}")
             appendLine("Usage access: ${Perms.usage(context)} · notifications: ${Perms.notifications(context)}")
             appendLine("Settings: never close ${st.exceptions.value.size}, close system apps ${st.stopSystemApps.value}, keep VPN ${st.keepVpn.value}, " +

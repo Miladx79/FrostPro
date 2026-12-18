@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 2.0.2: the user's HyperOS OS2.0 log 2026-12-19 01:28:33 (Xiaomi 22101320G, Android 14, en-US): "Clear cache?" dialog FrostPro missed after its sheet press; ids from the NodeDump (prefix of button ids assumed: com.miui.securitycenter = MIUIX built into the app) -->
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]" window-id="632">
+    <node index="0" text="" resource-id="" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]">
+      <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]">
+        <node index="0" text="" resource-id="com.miui.securitycenter:id/action_bar_root" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]">
+          <node index="0" text="" resource-id="com.miui.securitycenter:id/content" class="android.widget.FrameLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]">
+            <node index="0" text="" resource-id="com.miui.securitycenter:id/dialog_root_view" class="android.widget.FrameLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]">
+              <node index="0" text="" resource-id="com.miui.securitycenter:id/dialog_dim_bg" class="android.view.View" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[0,0][1080,2400]">
+              </node>
+              <node index="0" text="" resource-id="com.miui.securitycenter:id/parentPanel" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[33,1834][1047,2237]">
+                <node index="0" text="" resource-id="com.miui.securitycenter:id/topPanel" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[33,1900][1047,2011]">
+                  <node index="0" text="Clear cache?" resource-id="com.miui.securitycenter:id/alertTitle" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[132,1900][948,1967]">
+                  </node>
+                </node>
+                <node index="0" text="" resource-id="" class="android.widget.ScrollView" package="com.miui.securitycenter" clickable="false" enabled="true" visible-to-user="false" bounds="[33,2011][1047,2011]">
+                  <node index="0" text="" resource-id="com.miui.securitycenter:id/contentPanel" class="android.view.ViewGroup" package="com.miui.securitycenter" clickable="false" enabled="true" visible-to-user="false" bounds="[33,2011][1047,2011]">
+                  </node>
+                </node>
+                <node index="0" text="" resource-id="com.miui.securitycenter:id/buttonPanel" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[33,2033][1047,2171]">
+                  <node index="0" text="Cancel" resource-id="com.miui.securitycenter:id/button2" class="android.widget.Button" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[99,2033][523,2171]">
+                  </node>
+                  <node index="0" text="OK" resource-id="com.miui.securitycenter:id/button1" class="android.widget.Button" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[556,2033][981,2171]">
+                  </node>
+                </node>
+              </node>
+            </node>
+          </node>
+        </node>
+      </node>
+    </node>
+  </node>
+</hierarchy>

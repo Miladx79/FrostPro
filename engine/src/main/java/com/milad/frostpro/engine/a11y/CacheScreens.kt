@@ -130,6 +130,8 @@ object CacheScreens {
                 val tx = n.text ?: n.desc ?: return@walk
                 if (!n.visible) return@walk
                 if (CacheSafety.isDataDanger(tx, l) || CacheSafety.mentionsAll(Labels.norm(tx))) dangers += n.box
+                // 2.0.2: a dialog title is never a row ("Clear cache?" of the next dialog in the same window)
+                if (n.viewId.orEmpty().endsWith("id/alertTitle")) return@walk
                 rows += tx to n.enabled
                 nodes += n to w.root
             }
@@ -209,7 +211,19 @@ object CacheScreens {
         /** 2.0.1: the dialog's title (alertTitle) is exactly cache wording ("Clear cache?", «حافظه پنهان پاک شود؟»). */
         val cacheTitle: Boolean = false,
         val title: String? = null,
-    )
+        /** 2.0.2: has a button that could confirm (button1 / a non-cancel button). */
+        val canConfirm: Boolean = false,
+        /** 2.0.2: title + button texts, to see that the same dialog stayed on screen between two scans. */
+        val signature: String = "",
+        /** 2.0.2: [positive] is visible to the user (not still sliding in from below the screen). */
+        val positiveVisible: Boolean = false,
+        val titleId: Int = -1,
+    ) {
+        /** 2.0.2: a real data / "all" confirmation (never the sheet, never a cache-titled dialog). */
+        val isDataConfirm get() = action == CacheSafety.DialogAction.CANCEL && !cacheRow && !cacheTitle && canConfirm
+        /** 2.0.2: the HyperOS "Clear cache?" confirmation: its title is exactly cache wording. */
+        val isCacheConfirm get() = cacheTitle && !cacheRow
+    }
 
     /**
      * 2.0.1: the AlertDialog positive / negative button ids of the framework and of MIUI / MIUIX dialogs. Only these
@@ -250,8 +264,13 @@ object CacheScreens {
      * The first dialog-like window (one holding android:id/button1, an alert title or a MIUIX action sheet). Its texts
      * and non-cancel buttons decide ([CacheSafety.dialogAction]); the positive button is offered only for CONFIRM.
      */
-    fun dialog(windows: List<UiWindow>, l: CacheLabels): Dialog? {
+    fun dialog(windows: List<UiWindow>, l: CacheLabels): Dialog? = dialogs(windows, l, first = true).firstOrNull()
+
+    /** 2.0.2: every dialog / sheet on screen (a sheet fading out and the next dialog can be up at the same time). */
+    fun dialogs(windows: List<UiWindow>, l: CacheLabels, first: Boolean = false): List<Dialog> {
+        val out = ArrayList<Dialog>()
         for (w in windows) for (scope in dialogContainers(w.root).ifEmpty { listOf(w.root) }) {
+            if (first && out.isNotEmpty()) return out
             var positive: UiNode? = null
             var isDialog = false
             var cacheRow = false
@@ -265,7 +284,7 @@ object CacheScreens {
                 val tx = n.text ?: return@walk
                 if (id.endsWith("id/alertTitle") && title == null) title = tx
                 // an exact "Clear cache" row (HyperOS 2 draws the sheet's rows as RadioButtons): the sheet itself
-                if (CacheSafety.isClearCacheTarget(tx, l)) cacheRow = true
+                if (CacheSafety.isClearCacheTarget(tx, l) && !id.endsWith("id/alertTitle")) cacheRow = true
                 if (isPositiveId(id) || isNegativeId(id) || DIALOG_BUTTON_PREFIXES.any { id == it + "button3" } ||
                     n.className?.toString()?.endsWith("Button") == true) { buttons += n; return@walk }
                 texts += tx
@@ -278,15 +297,28 @@ object CacheScreens {
             val action = CacheSafety.dialogAction(texts, judged, l)
             val shown = texts.map { it.toString() } + buttons.mapNotNull { it.text?.toString() }
             val titleOk = title?.let { CacheSafety.isCacheTitle(it, l) } == true
-            if (action != CacheSafety.DialogAction.CONFIRM) return Dialog(action, null, cacheRow, shown, titleOk, title?.toString())
+            // 2.0.2: a dialog that can confirm something (a button1 or any non-cancel button) — the HyperOS sheet fading
+            // out (title "Clear data", only Cancel) cannot, a real "Delete all data?" dialog can.
+            val canConfirm = positive != null || judged.isNotEmpty()
+            val sig = (listOfNotNull(title?.toString()) + buttons.mapNotNull { it.text?.toString() }).joinToString("|")
+            if (action != CacheSafety.DialogAction.CONFIRM) {
+                out += Dialog(action, null, cacheRow, shown, titleOk, title?.toString(), canConfirm, sig, titleId = titleIdOf(scope))
+                continue
+            }
             // 2.0.1: the positive button only by its id (button1) or by an exact confirm word — never by its position
             // (RTL swaps Cancel / OK on screen; ids and words do not move).
             val pos = positive?.takeIf { it.enabled && (it.text == null || CacheSafety.isConfirmButton(it.text, l)) }
                 ?: buttons.firstOrNull { it.enabled && !isNegativeId(it.viewId) && CacheSafety.isConfirmButton(it.text, l) }
-            return Dialog(action, pos?.let { Target(it, it.box) }, cacheRow, shown, titleOk, title?.toString())
+                // 2.0.2: HyperOS's own MIUIX dialogs carry the app's id ("com.miui.securitycenter:id/button1"): taken only
+                // inside a dialog panel whose title is exactly cache wording, and only with an exact confirm word.
+                ?: if (titleOk) buttons.firstOrNull { it.enabled && it.viewId.orEmpty().endsWith(":id/button1") && CacheSafety.isConfirmButton(it.text, l) } else null
+            out += Dialog(action, pos?.let { Target(it, it.box) }, cacheRow, shown, titleOk, title?.toString(), canConfirm, sig,
+                positiveVisible = pos?.visible == true, titleId = titleIdOf(scope))
         }
-        return null
+        return out
     }
+
+    private fun titleIdOf(scope: UiNode): Int = scope.windowId
 
     /** The Cancel button of a sheet / dialog (pressed to leave without confirming), or null → BACK. */
     fun cancelButton(windows: List<UiWindow>, l: CacheLabels): UiNode? {
