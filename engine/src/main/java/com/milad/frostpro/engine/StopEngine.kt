@@ -113,7 +113,10 @@ class StopEngine private constructor(private val context: Context) {
             includeSystem = settings.stopSystemApps.value,
             exceptions = settings.exceptions.value,
             protected = protectedSet,
-            foreground = FrostAccessibilityService.foreground.value?.takeIf { it != context.packageName } ?: usage?.lastResumed,
+            // The app on screen is kept — unless that is FrostPro itself (then the app the user came from is closable too).
+            foreground = FrostAccessibilityService.foreground.value.let { fg ->
+                when { fg == context.packageName -> null; fg != null -> fg; else -> usage?.lastResumed }
+            },
             busy = usage?.foregroundServices.orEmpty(),
             running = null,
             usedSince = null,
