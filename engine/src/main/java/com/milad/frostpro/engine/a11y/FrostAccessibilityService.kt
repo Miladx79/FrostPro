@@ -287,6 +287,7 @@ class FrostAccessibilityService : AccessibilityService() {
         var prevNames: Set<String> = emptySet()
         fastMisses = 0
         fastProven = false
+        firstOfRun = true
         // Chrome / WebView last: stopping them first can make the Settings page flicker on some ROMs.
         val ordered = pkgs.sortedBy { if (it.contains("chrome") || it.contains("webview")) 1 else 0 }
         // 2.0: names / icon of the next app are read in the background while the current one is being stopped
@@ -460,9 +461,12 @@ class FrostAccessibilityService : AccessibilityService() {
         if (!openDetails(pkg, alternate = attempt > 0)) return RunControl.CANNOT_OPEN
         sp.mark("open")
         // 1) Did a Settings window appear at all? If not, the ROM blocked the launch (Xiaomi background pop-ups).
-        val appeared = waitFor(t.launch, t.poll) {
+        // The first app of a run may have to start Settings' process (cold start: > 2.6 s on slow phones / emulators).
+        val launchWait = if (firstOfRun) maxOf(t.launch, 5_000L) else t.launch
+        firstOfRun = false
+        val appeared = waitFor(launchWait, t.poll) {
             if (lastSettingsWindowAt > t0 || lastSettingsEventAt > t0) SystemClock.uptimeMillis() else null
-        }
+        } ?: if (activePackage() in watched) SystemClock.uptimeMillis() else null // events can arrive late: ask the screen
         sp.mark("appeared")
         if (RunControl.cancelled) return RunControl.CANCELLED
         if (appeared == null) return if (inspector.isStopped(pkg)) { RunControl.note(pkg, RunControl.ALREADY_STOPPED); null } else RunControl.LAUNCH_BLOCKED
@@ -555,13 +559,9 @@ class FrostAccessibilityService : AccessibilityService() {
             // 2.0: Android sets the stopped flag while Settings handles the OK. Read it (PackageManager only, no window
             // queries) for a moment; if it is not visible yet the app is checked again after the batch (resolvePending)
             // instead of watching this page — no waiting for the dialog to animate away.
-            if (cheapWait(350) { inspector.isStopped(pkg) }) { sp.mark("verified"); return null }
-            val dialog = findConfirm(labels, target)
-            if (dialog != null) {
-                // The OK may not have landed: press it once more.
-                runCatching { dialog.node.performAction(AccessibilityNodeInfo.ACTION_CLICK) }
-                if (cheapWait(600) { inspector.isStopped(pkg) }) { sp.mark("verified2"); return null }
-            }
+            // (Android 14/15 emulators: the flag shows up 0.1–0.5 s after the OK; the batch does not wait for it — an
+            // OK that did not land is found by resolvePending, which opens the app again with the full verification.)
+            if (cheapWait(150) { inspector.isStopped(pkg) }) { sp.mark("verified"); return null }
             sp.mark("pending")
             return PENDING
         }
@@ -688,6 +688,7 @@ class FrostAccessibilityService : AccessibilityService() {
 
     @Volatile private var fastMisses = 0
     @Volatile private var fastProven = false
+    @Volatile private var firstOfRun = false
 
     /**
      * 2.0: the force-stop button found with view-id queries (AOSP View App info: button3; HyperOS Security app: the

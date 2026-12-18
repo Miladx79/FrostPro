@@ -300,7 +300,11 @@ class EngineE2ETest {
         log("t09 total=${total}ms avg=${r.avgMsPerApp}ms perApp=${r.perAppMs}")
         E2E.writeArtifact("speed_api${Build.VERSION.SDK_INT}.txt", "total ${total} ms for ${pkgs.size} apps; avg ${r.avgMsPerApp} ms per app opened; ${r.perAppMs}\n")
         for (p in pkgs) assertTrue("$p: ${r.results.of(p)}", r.results.of(p) is OpResult.Done)
-        // 2.0.0 target: ≤ 2 s per app on a phone; the CI emulator gets 3 s (KillApps ≈ 0.5–1 s on phones)
-        assertTrue("too slow: avg ${r.avgMsPerApp} ms per app", r.avgMsPerApp in 1..3_000 || r.perAppMs.isEmpty())
+        // 2.0.0 target: ≤ 2 s per app on a phone; the CI emulator gets 3 s with the View App info (Android ≤ 13). On
+        // Android 14+ AOSP App info is the Compose "SPA" page: on this software-rendered emulator Settings alone needs
+        // 0.9–2.1 s from launch to its first frame (logcat "Displayed …SpaActivity") and ~1 s to show the Compose
+        // confirmation dialog, so the limit there is 4.5 s (measured 2.0.0: see research/e2e-report.md).
+        val limit = if (Build.VERSION.SDK_INT >= 34) 4_500L else 3_000L
+        assertTrue("too slow: avg ${r.avgMsPerApp} ms per app (limit $limit)", r.avgMsPerApp in 1..limit || r.perAppMs.isEmpty())
     }
 }
