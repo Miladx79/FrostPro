@@ -46,6 +46,8 @@ fun FrostRoot(state: AppState) {
             if (text != null) launch { snackbar.showSnackbar(text) }
         }
     }
+    // Back from Cache / Settings goes to Home first (Settings sub-pages handle their own Back).
+    androidx.activity.compose.BackHandler(enabled = state.tab != Tab.HOME && state.settingsPage == SettingsPage.ROOT) { state.selectTab(Tab.HOME) }
     MainScaffold(state.tab, { state.selectTab(it) }, snackbar) {
         when (state.tab) {
             Tab.HOME -> {

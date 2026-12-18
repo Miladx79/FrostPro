@@ -29,6 +29,11 @@ class MainActivity : AppCompatActivity() {
         com.milad.frostpro.ui.AppLocale.set(resources.configuration)
         val app = FrostApp.from(this)
         state = AppState(app, this)
+        // A language change recreates the activity: come back to the same tab / Settings page.
+        savedInstanceState?.let { b ->
+            com.milad.frostpro.ui.Tab.entries.firstOrNull { it.name == b.getString("tab") }?.let { state.selectTab(it) }
+            com.milad.frostpro.ui.SettingsPage.entries.firstOrNull { it.name == b.getString("page") }?.let { state.settingsPage = it }
+        }
         setContent {
             val s = app.data.settings
             val mode by s.themeMode.flow.collectAsStateWithLifecycle()
@@ -60,6 +65,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPause() { super.onPause(); visible = false }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString("tab", state.tab.name)
+        outState.putString("page", state.settingsPage.name)
+    }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
 
