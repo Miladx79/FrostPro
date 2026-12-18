@@ -133,7 +133,31 @@ class FrostAccessibilityService : AccessibilityService() {
         }
 
         /** On in Settings but not bound (killed by the ROM / crashed): the user has to switch it off and on. */
-        fun isEnabledButNotRunning(context: Context): Boolean = instance == null && isEnabled(context)
+        /**
+         * Switched on in Android's settings but not bound to this process. 2.0.2: not during the first
+         * [BIND_GRACE_MS] of the process (Android binds the service a moment after FrostPro starts), so the check does
+         * not cry wolf right after launch. HyperOS / MIUI unbind it when FrostPro is swiped away from Recents
+         * ("SwipeUpClean" force stop) and do not bind it again until it is turned off and on.
+         */
+        fun isEnabledButNotRunning(context: Context): Boolean =
+            instance == null && isEnabled(context) && processAgeMs() >= BIND_GRACE_MS
+
+        /** 2.0.2: still within the grace time after process start in which the service normally binds. */
+        fun isConnecting(context: Context): Boolean = instance == null && isEnabled(context) && processAgeMs() < BIND_GRACE_MS
+
+        /**
+         * 2.0.2: what Android itself reports — AccessibilityManager lists only services the system has bound
+         * (AOSP: getEnabledAccessibilityServiceList reads the user's bound services). null = could not be read.
+         */
+        fun systemBound(context: Context): Boolean? = runCatching {
+            val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+            val me = component(context)
+            am.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                .any { it.resolveInfo?.serviceInfo?.let { si -> ComponentName(si.packageName, si.name) } == me }
+        }.getOrNull()
+
+        fun processAgeMs(): Long = android.os.SystemClock.uptimeMillis() - android.os.Process.getStartUptimeMillis()
+        const val BIND_GRACE_MS = 4_000L
 
         /** 1.3.0: the last apps that came to the front, newest first (no System UI / keyboard). */
         private val recent = java.util.concurrent.CopyOnWriteArrayList<String>()
@@ -955,9 +979,20 @@ class FrostAccessibilityService : AccessibilityService() {
      * shields everywhere else, the cover itself invisible to input so it neither takes nor obscures the tap); 1.3.1–2.0.0
      * made the whole cover pass-through, so a finger of the user could reach the page below.
      */
-    private suspend fun tapAt(x: Int, y: Int): Boolean {
+    private suspend fun tapAt(x: Int, y: Int): Boolean = tapAtResult(x, y) == TapResult.DONE
+
+    private enum class TapResult { DONE, TOUCH_CANCELLED, FAILED }
+
+    /**
+     * 2.0.2: [tapAt] that says why it failed. A real touch on the screen while a gesture is injected makes Android cancel
+     * the injected gesture (onCancelled) — FrostPro then checks the screen again and only repeats the tap when nothing
+     * reacted. Before the tap it waits (≤ 1.5 s) until no finger of the user is on the cover, so the hole is never opened
+     * under a finger.
+     */
+    private suspend fun tapAtResult(x: Int, y: Int): TapResult {
         val c = cover
         if (c != null) {
+            waitFor(1_500, 50) { if (!c.fingerDown) true else null }
             withContext(Dispatchers.Main) { c.openHole(x, y) }
             // window flags apply after the next layout pass: give it a few frames before the gesture
             delay(140)
@@ -966,14 +1001,15 @@ class FrostAccessibilityService : AccessibilityService() {
         try {
             val path = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
             val g = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 60)).build()
-            val done = CompletableDeferred<Boolean>()
+            val done = CompletableDeferred<TapResult>()
             val sent = runCatching {
                 dispatchGesture(g, object : GestureResultCallback() {
-                    override fun onCompleted(gestureDescription: GestureDescription?) { done.complete(true) }
-                    override fun onCancelled(gestureDescription: GestureDescription?) { done.complete(false) }
+                    override fun onCompleted(gestureDescription: GestureDescription?) { done.complete(TapResult.DONE) }
+                    override fun onCancelled(gestureDescription: GestureDescription?) { done.complete(TapResult.TOUCH_CANCELLED) }
                 }, null)
             }.getOrDefault(false)
-            return sent && (withTimeoutOrNull(1_000) { done.await() } ?: false)
+            if (!sent) return TapResult.FAILED
+            return withTimeoutOrNull(1_000) { done.await() } ?: TapResult.FAILED
         } finally {
             if (c != null) withContext(NonCancellable + Dispatchers.Main) { c.closeHole() }
         }
@@ -997,6 +1033,27 @@ class FrostAccessibilityService : AccessibilityService() {
         } finally {
             e2eWhileOpen = null
             cover = null
+            withContext(NonCancellable + Dispatchers.Main) { c.dismiss() }
+        }
+    }
+
+    /**
+     * 2.0.2 (E2E only): shows the cover, gives [tap] the centre of its Cancel button, then [hold]; returns whether the
+     * cover had cancelled after the short tap and after the hold. A tap must not cancel, a ~1 s hold must.
+     */
+    suspend fun e2eCoverCancel(tap: (Int, Int) -> Unit, hold: (Int, Int) -> Unit): Pair<Boolean, Boolean> = withContext(worker) {
+        var cancels = 0
+        val c = withContext(Dispatchers.Main) { OverlayCover(this@FrostAccessibilityService) { cancels++ }.also { it.show() } }
+        try {
+            delay(600)
+            val (x, y) = withContext(Dispatchers.Main) { c.cancelCenter() } ?: return@withContext false to false
+            tap(x, y)
+            delay(1_500)
+            val afterTap = c.cancelled || cancels > 0
+            hold(x, y)
+            delay(500)
+            afterTap to (c.cancelled && cancels == 1)
+        } finally {
             withContext(NonCancellable + Dispatchers.Main) { c.dismiss() }
         }
     }
@@ -1094,9 +1151,10 @@ class FrostAccessibilityService : AccessibilityService() {
                 }
                 cacheNote.remove(pkg)
                 currentPkg = pkg
+                rowPressedFor = null
                 val r = Watchdog.retrying(
                     tries = 2, timeoutMs = t.attempt + 6_000, isCancelled = cancelledNow,
-                    noRetry = { it == RunControl.CANCELLED || it == CacheText.SAFETY_ABORT || it == CacheText.DIALOG_UNKNOWN },
+                    noRetry = { it == RunControl.CANCELLED || it == CacheText.SAFETY_ABORT || it == CacheText.DIALOG_UNKNOWN || rowPressedFor == pkg },
                 ) { attempt -> clearCacheOnce(pkg, names, otherNames, labels, t, attempt) }
                 out[pkg] = when {
                     r == RunControl.CANCELLED -> CacheResult.Skipped(pkg, CacheText.CANCELLED)
@@ -1231,12 +1289,13 @@ class FrostAccessibilityService : AccessibilityService() {
         var sawRows = false
         var manageSpace = false
         val pressedAt = SystemClock.uptimeMillis()
-        val trace = StringBuilder("sheet")
         val first = waitFor(t.confirm + 1_500, t.poll) {
             // 1.3.1: "Clear data" of an app with its own storage screen (android:manageSpaceActivity) can open that
             // app instead of a sheet. Leave it at once, press nothing there.
             val top = activePackage()
             if (top == pkg && SystemClock.uptimeMillis() - pressedAt > 300) { manageSpace = true; return@waitFor SheetWait.NoCache }
+            // 2.0.2: HyperOS can go straight to "Clear cache?" (title exactly cache wording): the session confirms it
+            if (CacheScreens.dialogs(uiWindows(), l).any { it.isCacheConfirm }) return@waitFor SheetWait.CacheDialog
             when (val d = CacheScreens.sheet(uiWindows(), opener.windowId, l)) {
                 is CacheScreens.SheetScan.Pick -> SheetWait.Row(d)
                 CacheScreens.SheetScan.ManageSpace -> { manageSpace = true; SheetWait.NoCache }
@@ -1257,84 +1316,85 @@ class FrostAccessibilityService : AccessibilityService() {
             return if (first == SheetWait.NoCache) { markNothing(); null }
             else CacheText.OPTION_NOT_FOUND + if (sawRows) " · the sheet showed no Clear cache row" else " · no sheet appeared after Clear data"
         }
-        // Let the sheet settle: the row's bounds unchanged for SETTLE_MS (SD Maid SE waits the same way, 500 ms debounce).
-        val settleStart = SystemClock.uptimeMillis()
-        var lastBox: Box? = null
-        var sameSince = 0L
-        waitFor(2_500, 60) {
-            val pick = CacheScreens.sheet(uiWindows(), opener.windowId, l) as? CacheScreens.SheetScan.Pick ?: return@waitFor true
-            val b = pick.row.box
-            val now = SystemClock.uptimeMillis()
-            if (b != lastBox) { lastBox = b; sameSince = now; null } else if (now - sameSince >= SETTLE_MS) true else null
-        }
-        trace.append(" · settled ").append(SystemClock.uptimeMillis() - settleStart).append(" ms")
-        if (RunControl.cancelled) { backOut(l); return RunControl.CANCELLED }
-
-        var reacted = false
-        for (method in SheetPress.entries) {
-            val pick = CacheScreens.sheet(uiWindows(), opener.windowId, l) as? CacheScreens.SheetScan.Pick
-            if (pick == null) { reacted = true; trace.append(" · sheet gone"); break }
-            val row = (pick.row as? A11yNode)?.raw
-            val sent = when (method) {
-                SheetPress.CLICK_ROW -> row != null && runCatching { row.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)
-                SheetPress.CLICK_ANCESTOR -> (pick.ancestor as? A11yNode)?.raw?.let { a -> runCatching { a.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false) } ?: false
-                SheetPress.GESTURE -> {
-                    // fresh bounds of the exact row, checked against every data-labelled node of the sheet
-                    val pt = CacheScreens.safeTapPoint(pick.row.box, pick.dangers)
-                    if (pt == null) { trace.append(" · gesture refused (row overlaps a data row)"); false }
-                    else if (!insideWindow(pick.row.windowId, Rect(pt.first, pt.second, pt.first + 1, pt.second + 1))) false
-                    else tapAt(pt.first, pt.second) || tapAt(pt.first, pt.second) // a finger of the user cancels a gesture: once more
+        // 2.0.2: one state machine for sheet → "Clear cache?" → OK ([SheetSession], unit-tested with the real dumps)
+        val session = SheetSession(l, opener.windowId, t.confirm, SystemClock.uptimeMillis())
+        val guardUntil = SystemClock.uptimeMillis() + SESSION_CAP_MS
+        try {
+            while (true) {
+                if (RunControl.cancelled) { backOut(l); return RunControl.CANCELLED }
+                if (session.rowPresses > 0) rowPressedFor = pkg
+                if (SystemClock.uptimeMillis() > guardUntil) {
+                    // never expected (every phase of the session has its own time limit): leave, press nothing more
+                    dumpScreen(CacheText.DIALOG_UNKNOWN + " · session cap (${session.trace})", pkg); backOut(l)
+                    return CacheText.DIALOG_UNKNOWN
+                }
+                when (val st = session.next(uiWindows(), SystemClock.uptimeMillis())) {
+                    SheetSession.Step.Wait -> withTimeoutOrNull(40) { nudges.first() }
+                    is SheetSession.Step.PressRow -> {
+                        var touchCancelled = false
+                        val sent = when (st.method) {
+                            SheetSession.Method.CLICK_ROW -> (st.row as? A11yNode)?.raw?.let { r -> runCatching { r.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false) } ?: false
+                            SheetSession.Method.CLICK_ANCESTOR -> (st.ancestor as? A11yNode)?.raw?.let { a -> runCatching { a.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false) } ?: false
+                            SheetSession.Method.GESTURE -> {
+                                val pt = st.point
+                                if (pt == null || !insideWindow(st.row.windowId, Rect(pt.first, pt.second, pt.first + 1, pt.second + 1))) false
+                                else when (tapAtResult(pt.first, pt.second)) {
+                                    TapResult.DONE -> true
+                                    TapResult.TOUCH_CANCELLED -> { touchCancelled = true; false }
+                                    TapResult.FAILED -> false
+                                }
+                            }
+                        }
+                        session.rowPressed(st.method, sent, touchCancelled, SystemClock.uptimeMillis())
+                    }
+                    is SheetSession.Step.PressOk -> {
+                        // by ACTION_CLICK on the button found by id / exact word; never a position
+                        val raw = (st.button as? A11yNode)?.raw
+                        val sent = raw != null && runCatching { raw.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)
+                        session.okPressed(sent, SystemClock.uptimeMillis())
+                    }
+                    is SheetSession.Step.Finish -> {
+                        lastCacheTrace = session.trace.toString()
+                        return when (st.result) {
+                            SheetSession.Result.CONFIRMED -> null
+                            SheetSession.Result.NO_DIALOG -> null // nothing more pressed; the size check decides
+                            SheetSession.Result.ROW_DID_NOT_RESPOND -> {
+                                dumpScreen("sheet row did not react (${session.trace})", pkg); backOut(l)
+                                CacheText.OPTION_NOT_FOUND + " · the Clear cache row did not respond"
+                            }
+                            SheetSession.Result.SAFETY_ABORT -> {
+                                dumpScreen(CacheText.SAFETY_ABORT + " (${session.trace})", pkg); backOut(l)
+                                CacheText.SAFETY_ABORT
+                            }
+                            SheetSession.Result.DIALOG_UNKNOWN -> {
+                                dumpScreen(CacheText.DIALOG_UNKNOWN + " (${session.trace})", pkg); if (st.backOut) backOut(l)
+                                CacheText.DIALOG_UNKNOWN
+                            }
+                        }
+                    }
                 }
             }
-            trace.append(" · ").append(method.name.lowercase()).append(if (sent) " sent" else " n/a")
-            if (!sent) continue
-            when (awaitSheetReaction(opener.windowId, l, if (method == SheetPress.GESTURE) 1_800 else 1_200)) {
-                SheetReaction.REACTED -> { reacted = true; trace.append(" → reacted"); break }
-                SheetReaction.DATA_DIALOG -> {
-                    // never expected (only the cache row is pressed), but a data dialog is always cancelled at once
-                    dumpScreen(CacheText.SAFETY_ABORT + " · data dialog after the cache row ($trace)", pkg)
-                    backOut(l)
-                    return CacheText.SAFETY_ABORT
-                }
-                SheetReaction.NONE -> trace.append(" → no reaction")
-            }
-            if (RunControl.cancelled) { backOut(l); return RunControl.CANCELLED }
+        } finally {
+            lastCacheTrace = session.trace.toString()
         }
-        lastCacheTrace = trace.toString()
-        if (!reacted) {
-            dumpScreen("sheet row did not react ($trace)", pkg)
-            backOut(l)
-            return CacheText.OPTION_NOT_FOUND + " · the Clear cache row did not respond"
-        }
-        return confirmCache(l, t, required = true, sheet = true)
     }
 
-    private enum class SheetPress { CLICK_ROW, CLICK_ANCESTOR, GESTURE }
-    private val SETTLE_MS = 400L
-    private enum class SheetReaction { REACTED, DATA_DIALOG, NONE }
+    /**
+     * 2.0.2: the app whose "Clear cache" row was pressed in this attempt. A retry of the same app (a timeout) then never
+     * presses the row a second time — on the user's phone 2.0.1 pressed every app's row twice.
+     */
+    @Volatile private var rowPressedFor: String? = null
+    private val SESSION_CAP_MS = 20_000L
+
     private sealed interface SheetWait {
         class Row(val pick: CacheScreens.SheetScan.Pick) : SheetWait
         data object NoCache : SheetWait
+        data object CacheDialog : SheetWait
     }
 
     /** The last clear-cache sheet trace (which press worked), shown in screen dumps. */
     @Volatile var lastCacheTrace: String = ""
         private set
-
-    /**
-     * After a press on the sheet's cache row: did the sheet react? REACTED = the sheet is gone or a dialog that is not
-     * the sheet is up (the "Clear cache?" confirmation); DATA_DIALOG = a dialog with data / "all" wording appeared.
-     */
-    private suspend fun awaitSheetReaction(openerWindowId: Int, l: CacheLabels, timeoutMs: Long): SheetReaction =
-        waitFor(timeoutMs, 40) {
-            val d = CacheScreens.dialog(uiWindows(), l)
-            when {
-                d != null && !d.cacheRow && d.action == CacheSafety.DialogAction.CANCEL -> SheetReaction.DATA_DIALOG
-                d != null && !d.cacheRow -> SheetReaction.REACTED
-                CacheScreens.sheet(uiWindows(), openerWindowId, l) !is CacheScreens.SheetScan.Pick -> SheetReaction.REACTED
-                else -> null
-            }
-        } ?: SheetReaction.NONE
 
     @Volatile private var currentPkg: String? = null
     private fun markNothing() { currentPkg?.let { cacheNote[it] = CacheText.NOTHING } }

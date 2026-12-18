@@ -162,11 +162,17 @@ object CacheSafety {
      */
     fun isClearCacheTarget(text: CharSequence?, l: CacheLabels): Boolean {
         if (text.isNullOrBlank()) return false
+        // 2.0.2: a question is a dialog title ("Clear cache?"), never a button / row. [Labels.norm] drops the "?", so
+        // without this HyperOS's "Clear cache?" title looked like the sheet's "Clear cache" row (real log 2026-12-19).
+        if (isQuestion(text)) return false
         val n = Labels.norm(text)
         if (n.length > 48) return false
         if (isDataDanger(text, l) || mentionsAll(n)) return false
         return Labels.hasLabel(l.clearCache, n)
     }
+
+    /** 2.0.2: does the text end with a question mark (Latin, Persian / Arabic, full-width)? */
+    fun isQuestion(text: CharSequence): Boolean = text.toString().trim().trimEnd('\u200F', '\u200E').let { it.endsWith('?') || it.endsWith('؟') || it.endsWith('？') }
 
     /** Words meaning "all" (a dialog / row that says "all" is never confirmed: "Clear all data", "Delete all app data?"). */
     // 1.2.1: was Regex("(?U)\\b(all|…)\\b"). Android's regex engine (ICU) rejects the (?U) flag: CacheSafety failed to

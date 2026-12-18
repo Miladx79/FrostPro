@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 2.0.2: HyperOS OS2.0 "Clear data" sheet in its own window (id as in the 2026-12-19 log), rows are unclickable TextViews (as SD Maid SE notes for current HyperOS; the log showed click_row n/a) -->
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]" window-id="632">
+    <node index="0" text="" resource-id="com.miui.securitycenter:id/dialog_root_view" class="android.widget.FrameLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]">
+      <node index="0" text="" resource-id="com.miui.securitycenter:id/dialog_dim_bg" class="android.view.View" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[0,0][1080,2400]" />
+      <node index="0" text="" resource-id="com.miui.securitycenter:id/parentPanel" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[33,1482][1047,2237]">
+        <node index="0" text="" resource-id="com.miui.securitycenter:id/topPanel" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[33,1548][1047,1659]">
+          <node index="0" text="Clear data" resource-id="com.miui.securitycenter:id/alertTitle" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[132,1548][948,1615]" />
+        </node>
+        <node index="0" text="" resource-id="com.miui.securitycenter:id/contentPanel" class="android.view.ViewGroup" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[33,1659][1047,2011]">
+          <node index="0" text="" resource-id="com.miui.securitycenter:id/select_dialog_listview" class="android.widget.ListView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[33,1659][1047,1967]">
+            <node index="0" text="Clear all data" resource-id="android:id/text1" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[33,1659][1047,1813]" />
+            <node index="0" text="Clear cache" resource-id="android:id/text1" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[33,1813][1047,1967]" />
+          </node>
+        </node>
+        <node index="0" text="" resource-id="com.miui.securitycenter:id/buttonPanel" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[33,2033][1047,2171]">
+          <node index="0" text="Cancel" resource-id="com.miui.securitycenter:id/button3" class="android.widget.Button" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[99,2033][981,2171]" />
+        </node>
+      </node>
+    </node>
+  </node>
+</hierarchy>

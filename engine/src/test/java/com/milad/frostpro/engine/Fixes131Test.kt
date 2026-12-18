@@ -27,8 +27,10 @@ class Fixes131Test {
 
     @Test fun persianSpellingsNormaliseToTheSameLabel() {
         val forms = listOf("پاک کردن حافظه پنهان", "پاک${zw}کردن حافظهٔ پنهان", "پاك كردن حافظه\u0654 پنهان", "پاک  کردن\u00A0حافظۀ پنهان",
-            "\u200Fپاک کردن حافظه پنهان؟", "پاککردن حافظه پنهان")
+            "\u200Fپاک کردن حافظه پنهان", "پاککردن حافظه پنهان")
         for (f in forms) assertTrue("cache label not recognised: '$f'", CacheSafety.isClearCacheTarget(f, l))
+        // 2.0.2: a question is a dialog title, never a row / button to press
+        assertFalse(CacheSafety.isClearCacheTarget("\u200Fپاک کردن حافظه پنهان؟", l))
         assertEquals(Labels.norm("داده ها"), Labels.norm("داده${zw}ها"))
         assertEquals(Labels.norm("همه"), Labels.norm("همهٔ"))
     }
@@ -106,7 +108,7 @@ class Fixes131Test {
         val ws = XmlScreens.load("hyperos2_fa_clear_data_sheet.xml")
         val dump = NodeDump.format("clear-cache option not found", pkg, ws, listOf("com.android.systemui/3"))
         assertTrue(dump, dump.contains("reason: clear-cache option not found"))
-        assertTrue(dump, dump.contains("RadioButton #text1 \"پاك كردن حافظهٔ پنهان\""))
+        assertTrue(dump, dump.contains("RadioButton #android:text1 \"پاك كردن حافظهٔ پنهان\""))
         assertTrue(dump, dump.contains("pkg=com.miui.securitycenter"))
         assertTrue(dump, dump.contains("other windows: com.android.systemui/3"))
         assertFalse("digits must be masked: $dump", dump.contains("12.6") || dump.contains("Version 1.0"))

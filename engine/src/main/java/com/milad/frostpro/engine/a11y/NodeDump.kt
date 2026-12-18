@@ -34,7 +34,12 @@ object NodeDump {
                 count++
                 sb.append("  ".repeat(depth.coerceAtMost(12)))
                 sb.append(n.className?.toString()?.substringAfterLast('.') ?: "?")
-                n.viewId?.substringAfter(":id/")?.takeIf { it.isNotBlank() }?.let { sb.append(" #").append(it) }
+                n.viewId?.let { id ->
+                    val name = id.substringAfter(":id/").takeIf { it.isNotBlank() } ?: return@let
+                    // 2.0.2: framework / MIUIX ids keep their prefix (android:button1 vs the app's own button1)
+                    val pre = id.substringBefore(":id/", "")
+                    sb.append(" #").append(if (pre == "android" || pre == "miuix" || pre == "miui") "$pre:" else "").append(name)
+                }
                 n.text?.let { sb.append(" \"").append(safe(it)).append('"') }
                 n.desc?.let { sb.append(" desc=\"").append(safe(it)).append('"') }
                 val flags = buildString { if (n.clickable) append('c'); if (!n.enabled) append('d'); if (!n.visible) append('h'); if (n.scrollable) append('s') }

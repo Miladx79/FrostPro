@@ -348,12 +348,30 @@ class EngineE2ETest {
         sh("am force-stop $IDLE")
     }
 
-    private fun injectTap(x: Float, y: Float) {
+    /**
+     * 2.0.2: a hand on the covering screen never stops the run: a short tap on the cover's Cancel does nothing, only a
+     * deliberate ~1 s hold cancels.
+     */
+    @Test fun t11_coverCancelNeedsAHold() = runBlocking<Unit> {
+        val svc = FrostAccessibilityService.instance!!
+        val (afterTap, afterHold) = svc.e2eCoverCancel(
+            tap = { x, y -> injectTap(x.toFloat(), y.toFloat()) },
+            hold = { x, y -> injectTap(x.toFloat(), y.toFloat(), holdMs = 1_400) },
+        )
+        log("t11 afterTap=$afterTap afterHold=$afterHold")
+        assertFalse("a short tap on Cancel must not stop the run", afterTap)
+        assertTrue("holding Cancel for 1 s stops the run", afterHold)
+        home()
+    }
+
+    private fun injectTap(x: Float, y: Float, holdMs: Long = 40) {
         val ua = E2E.ua
         val t = SystemClock.uptimeMillis()
         val down = android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, x, y, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }
-        val up = android.view.MotionEvent.obtain(t, t + 40, android.view.MotionEvent.ACTION_UP, x, y, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }
-        ua.injectInputEvent(down, true); ua.injectInputEvent(up, true)
+        val up = android.view.MotionEvent.obtain(t, t + holdMs, android.view.MotionEvent.ACTION_UP, x, y, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }
+        ua.injectInputEvent(down, true)
+        if (holdMs > 100) SystemClock.sleep(holdMs)
+        ua.injectInputEvent(up, true)
         down.recycle(); up.recycle()
     }
 }

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 2.0.2: a frame of the sheet going away (title "Clear data", rows already gone, only Cancel) — the frame 2.0.1 took for a data dialog (inferred from the 01:28:43 log entry) -->
+<hierarchy rotation="0">
+  <node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]" window-id="632">
+    <node index="0" text="" resource-id="com.miui.securitycenter:id/dialog_root_view" class="android.widget.FrameLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[0,0][1080,2400]">
+      <node index="0" text="" resource-id="com.miui.securitycenter:id/dialog_dim_bg" class="android.view.View" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[0,0][1080,2400]" />
+      <node index="0" text="" resource-id="com.miui.securitycenter:id/parentPanel" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[33,1482][1047,2237]">
+        <node index="0" text="" resource-id="com.miui.securitycenter:id/topPanel" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[33,1548][1047,1659]">
+          <node index="0" text="Clear data" resource-id="com.miui.securitycenter:id/alertTitle" class="android.widget.TextView" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[132,1548][948,1615]" />
+        </node>
+        <node index="0" text="" resource-id="com.miui.securitycenter:id/buttonPanel" class="android.widget.LinearLayout" package="com.miui.securitycenter" clickable="false" enabled="true" bounds="[33,2033][1047,2171]">
+          <node index="0" text="Cancel" resource-id="com.miui.securitycenter:id/button3" class="android.widget.Button" package="com.miui.securitycenter" clickable="true" enabled="true" bounds="[99,2033][981,2171]" />
+        </node>
+      </node>
+    </node>
+  </node>
+</hierarchy>
