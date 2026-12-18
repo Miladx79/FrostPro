@@ -103,7 +103,7 @@ class Fixes202Test {
             when (val st = s.next(screen(t, rowAt, okAt), t)) {
                 SheetSession.Step.Wait -> {}
                 is SheetSession.Step.PressRow -> {
-                    assertEquals("only the exact cache row is ever pressed", "Clear cache", st.row.text.toString())
+                    assertTrue("only the exact cache row is ever pressed: ${st.row.text}", CacheSafety.isClearCacheTarget(st.row.text, l))
                     val (sent, touch) = rowOutcome(st.method, rows.size)
                     rows += st.method to t
                     if (sent) rowAt = t
