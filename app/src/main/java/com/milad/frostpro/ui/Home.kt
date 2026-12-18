@@ -66,7 +66,7 @@ fun HomeScreen(ui: HomeUi, onStop: () -> Unit, onKeep: (String) -> Unit, onFix: 
         item { PageTitle(stringResource(R.string.app_name)) }
         item { HomeFixBanner(ui.perms, onFix) }
         item {
-            Column(Modifier.fillMaxWidth().padding(top = Space.l, bottom = Space.xl), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().padding(top = Space.m, bottom = Space.s), horizontalAlignment = Alignment.CenterHorizontally) {
                 StopButton(count = closable.size, loading = ui.items == null, progress = ui.progress, busy = ui.busy, onClick = onStop)
                 Spacer(Modifier.height(Space.xl))
                 if (ui.result != null && !ui.busy) ResultChip(ui.result) else RamLine(ui.ramAvail, ui.ramTotal)
@@ -125,11 +125,11 @@ fun StopButton(count: Int, loading: Boolean, progress: Progress?, busy: Boolean,
     )
     Box(Modifier.size(232.dp), contentAlignment = Alignment.Center) {
         // soft halo
-        Box(Modifier.size(232.dp).clip(CircleShape).background(cs.primaryContainer.copy(alpha = 0.45f)))
-        Box(Modifier.size(204.dp).clip(CircleShape).background(cs.primaryContainer.copy(alpha = 0.7f)))
+        Box(Modifier.size(232.dp).clip(CircleShape).background(cs.primary.copy(alpha = 0.07f)))
+        Box(Modifier.size(204.dp).clip(CircleShape).background(cs.primary.copy(alpha = 0.12f)))
         if (busy) CircularProgressIndicator(
             progress = { frac }, modifier = Modifier.size(204.dp), strokeWidth = 6.dp, color = cs.primary,
-            trackColor = cs.primaryContainer, strokeCap = StrokeCap.Round,
+            trackColor = cs.primary.copy(alpha = 0.12f), strokeCap = StrokeCap.Round,
         )
         Box(
             Modifier.size(176.dp).shadow(10.dp, CircleShape, ambientColor = cs.primary, spotColor = cs.primary)
@@ -142,10 +142,9 @@ fun StopButton(count: Int, loading: Boolean, progress: Progress?, busy: Boolean,
                 when {
                     busy -> {
                         val i = ((progress?.index ?: 0) + 1).coerceAtMost((progress?.total ?: 1).coerceAtLeast(1))
-                        Text(
-                            if (progress != null && progress.total > 0) "${AppLocale.num(i)}/${AppLocale.num(progress.total)}" else "…",
-                            style = MaterialTheme.typography.headlineLarge, color = cs.onPrimary,
-                        )
+                        Text(AppLocale.num(if (progress != null && progress.total > 0) i else 0), style = MaterialTheme.typography.displaySmall, color = cs.onPrimary)
+                        if (progress != null && progress.total > 0) Text(stringResource(R.string.home_of_total, AppLocale.num(progress.total)),
+                            style = MaterialTheme.typography.bodyMedium, color = cs.onPrimary.copy(alpha = 0.85f))
                     }
                     loading -> CircularProgressIndicator(Modifier.size(36.dp), color = cs.onPrimary, strokeWidth = 3.dp)
                     else -> Text(AppLocale.num(count), style = MaterialTheme.typography.displayMedium, color = cs.onPrimary)

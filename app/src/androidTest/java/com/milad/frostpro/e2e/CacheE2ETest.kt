@@ -41,8 +41,6 @@ class CacheE2ETest {
 
     @Before fun setUp() {
         E2E.prepare()
-        s.preferredBackend.value = "accessibility"
-        s.rootEnabled.value = false
         s.cacheExclusions.value = emptySet()
         s.cacheList.value = emptySet()
         s.cacheMinMb.value = 1
@@ -91,19 +89,26 @@ class CacheE2ETest {
         assertTrue("History rows for the clean: $rows", rows.size >= 2 && rows.all { it.ok && it.message.startsWith(CacheText.FREED) })
     }
 
-    @Test fun t03_cacheListLimitsTheAutomaticClean() = runBlocking<Unit> {
+    /**
+     * 2.0: one choice per app (ticked / unticked). A 1.x "Cache list" turns into "every other app unticked" at the
+     * next scan, and the automatic clean then cleans only the ticked apps.
+     */
+    @Test fun t03_untickedAppsAreNotCleaned() = runBlocking<Unit> {
         s.cacheA11yTrialOk.value = true
         fill(CACHE, 6); fill(other, 5)
-        s.cacheList.value = setOf(CACHE)
+        s.cacheExclusions.value = emptySet()
+        s.cacheList.value = setOf(CACHE) // legacy 1.x list
+        engine.cache.rescan()
+        assertTrue("legacy Cache list not migrated", s.cacheList.value.isEmpty() && other in s.cacheExclusions.value && CACHE !in s.cacheExclusions.value)
         val r = engine.cache.clean(null, Source.USER)
         log("t03 $r")
-        val touched = r.results.map { it.pkg }
-        assertEquals("only the Cache list may be cleaned: $touched", listOf(CACHE), touched.filter { it != ctx.packageName })
+        val touched = r.results.map { it.pkg }.filter { it.startsWith(E2E.DUMMY) }
+        assertEquals("only ticked apps may be cleaned: $touched", listOf(CACHE), touched)
         assertTrue(cacheBytes(CACHE) < 1_000_000)
-        assertTrue("an app outside the list lost its cache", cacheBytes(other) >= 4_000_000)
-        assertSentinels(CACHE, "Cache-list clean")
-        assertSentinels(other, "Cache-list clean (not listed)")
-        s.cacheList.value = emptySet()
+        assertTrue("an unticked app lost its cache", cacheBytes(other) >= 4_000_000)
+        assertSentinels(CACHE, "automatic clean")
+        assertSentinels(other, "automatic clean (unticked)")
+        s.cacheExclusions.value = emptySet()
     }
 
     @Test fun t04_runningAppKeepsItsDataToo() = runBlocking<Unit> {

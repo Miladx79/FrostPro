@@ -37,6 +37,11 @@ data class PermSnapshot(
 
 /** The whole app's UI state (one instance per activity). Plain fields, Compose-observable. */
 class AppState(val app: FrostApp, private val activity: Activity?) {
+    init { if (activity != null) current = java.lang.ref.WeakReference(this) }
+    companion object {
+        /** The activity's state (emulator tests drive tabs and pages through it). */
+        @Volatile var current: java.lang.ref.WeakReference<AppState>? = null
+    }
     private val context: Context get() = activity ?: app
     private val scope get() = app.scope
 

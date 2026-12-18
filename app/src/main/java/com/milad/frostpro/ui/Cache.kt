@@ -67,7 +67,7 @@ fun CacheScreen(
         item { PageTitle(stringResource(R.string.cache_title)) }
         if (!ui.perms.a11y) item { FixBanner(stringResource(R.string.fix_a11y_off), stringResource(R.string.fix), onFixA11y) }
         if (!ui.perms.usage) item { FixBanner(stringResource(R.string.fix_usage_cache), stringResource(R.string.fix), onFixUsage) }
-        item {
+        if (ui.sizesKnown) item {
             Surface(
                 Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s),
                 shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.primaryContainer,

@@ -24,6 +24,7 @@
     <string name="home_kept_label">Left running</string>
     <string name="home_kept_busy">Working in the background (music, navigation, call) — kept</string>
     <string name="home_kept_vpn">Your connected VPN — kept</string>
+    <string name="home_of_total">of %1$s</string>
     <string name="home_ram">%1$s free of %2$s</string>
     <string name="fix_a11y_off">Turn on FrostPro in Accessibility to close apps</string>
     <string name="fix_a11y_stuck">Android stopped FrostPro\'s service — turn it off and on again</string>
@@ -69,7 +70,7 @@
     <string name="cache_trial_notif">Test run done on one app. Open FrostPro to check it and continue.</string>
 
     <!-- Settings -->
-    <string name="set_group_appearance">Appearance</string>
+    <string name="set_group_appearance">Display</string>
     <string name="set_group_stopping">Closing apps</string>
     <string name="set_group_cache">Cache</string>
     <string name="set_group_about">FrostPro</string>
@@ -180,7 +181,7 @@
     <string name="reason_blocked">The phone blocked opening App info (allow FrostPro\'s pop-ups in the background)</string>
     <string name="reason_timeout">Timed out</string>
     <string name="reason_cancelled">Cancelled</string>
-    <string name="reason_no_backend">FrostPro's accessibility service is off</string>
+    <string name="reason_no_backend">FrostPro\'s accessibility service is off</string>
     <string name="reason_a11y_off">Accessibility service is off</string>
     <string name="reason_a11y_not_running">Accessibility is on but its service isn\'t running — turn FrostPro off and on in Accessibility settings</string>
     <string name="reason_skipped_busy">Skipped: running a foreground service (music, navigation, call…)</string>
@@ -205,7 +206,7 @@
     <string name="cache_result_freed">%1$s freed</string>
     <string name="cache_result_failed">%1$d failed</string>
     <string name="cache_result_nothing">Caches were already clean</string>
-    <string name="cache_result_self_only">Only FrostPro's own cache was cleared — turn on FrostPro in Accessibility for other apps</string>
+    <string name="cache_result_self_only">Only FrostPro\'s own cache was cleared — turn on FrostPro in Accessibility for other apps</string>
     <string name="cache_result_screen_off">Turn the screen on and unlock to clear caches with Accessibility</string>
     <string name="cache_result_cancelled">cancelled</string>
     <string name="history_cache_apps">%1$d apps</string>
@@ -218,7 +219,7 @@
     <string name="reason_cache_option">“Clear cache” option not found</string>
     <string name="reason_cache_storage">App\'s storage page not found</string>
     <string name="reason_cache_dialog">Unrecognised confirmation — not pressed</string>
-    <string name="reason_cache_backend">Needs FrostPro's accessibility service</string>
+    <string name="reason_cache_backend">Needs FrostPro\'s accessibility service</string>
     <string name="reason_cache_screen">Needs the screen on and unlocked (Accessibility)</string>
     <string name="reason_cache_refused">Android refused to clear the cache</string>
     <string name="reason_not_installed">Not installed</string>

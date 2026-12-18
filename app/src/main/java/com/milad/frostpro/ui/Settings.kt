@@ -71,7 +71,7 @@ fun SettingsTab(state: AppState) {
         SettingsPage.ROOT -> SettingsRoot(state.app.data.settings, open = { state.settingsPage = it }, onSetup = { state.onboarding = true },
             onAutoChanged = { Automation.sync(state.app) }, onListChanged = { state.refreshRunning() })
         SettingsPage.APPEARANCE -> AppearancePage(state.app.data.settings) { state.settingsPage = SettingsPage.ROOT }
-        SettingsPage.NEVER_CLOSE -> NeverClosePage(state) { state.settingsPage = SettingsPage.ROOT }
+        SettingsPage.NEVER_CLOSE -> NeverClosePage(state, null) { state.settingsPage = SettingsPage.ROOT }
         SettingsPage.ABOUT -> AboutPage { state.settingsPage = SettingsPage.ROOT }
     }
 }
@@ -208,14 +208,14 @@ fun currentLanguage(): String = AppCompatDelegate.getApplicationLocales().takeIf
 
 /** The "Never close" list: apps «بستن همه» always leaves alone. */
 @Composable
-fun NeverClosePage(state: AppState, onBack: () -> Unit) {
+fun NeverClosePage(state: AppState, preset: List<Pair<String, String>>? = null, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val s = state.app.data.settings
     val never by s.exceptions.flow.collectAsStateWithLifecycle()
     val showSystem by s.stopSystemApps.flow.collectAsStateWithLifecycle()
-    var apps by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    var apps by remember { mutableStateOf(preset) }
     var query by remember { mutableStateOf("") }
-    LaunchedEffect(showSystem) {
+    if (preset == null) LaunchedEffect(showSystem) {
         apps = withContext(Dispatchers.IO) { launchableApps(ctx, includeSystem = true).map { it to AppIcons.label(ctx, it) } }
     }
     val q = query.trim().lowercase()

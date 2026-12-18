@@ -59,14 +59,17 @@ fun Ico(res: Int, modifier: Modifier = Modifier, tint: Color = MaterialTheme.col
 
 /** An app icon (cached bitmap; a soft placeholder while loading). */
 @Composable
-fun AppIcon(pkg: String, size: Dp = 40.dp, modifier: Modifier = Modifier) {
+fun AppIcon(pkg: String, size: Dp = 40.dp, modifier: Modifier = Modifier, label: String? = null) {
     val px = with(LocalDensity.current) { size.roundToPx() }
     val ctx = LocalContext.current
     var bmp by remember(pkg, px) { mutableStateOf<Bitmap?>(AppIcons.cached(pkg, px)) }
     if (bmp == null) LaunchedEffect(pkg, px) { bmp = AppIcons.load(ctx, pkg, px) }
     val b = bmp
     if (b != null) Image(b.asImageBitmap(), contentDescription = null, modifier = modifier.size(size))
-    else Box(modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh))
+    else Box(modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+        val ch = label?.trim()?.firstOrNull()?.uppercase()
+        if (ch != null) Text(ch, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+    }
 }
 
 /** Page title (large, start-aligned). */
@@ -140,14 +143,16 @@ fun FixBanner(text: String, action: String, onFix: () -> Unit, modifier: Modifie
     Surface(
         modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s),
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
         Row(Modifier.padding(start = Space.l, end = Space.xs, top = Space.xs, bottom = Space.xs), verticalAlignment = Alignment.CenterVertically) {
-            Ico(com.milad.frostpro.R.drawable.ms_warning, tint = MaterialTheme.colorScheme.onErrorContainer, size = 20.dp)
+            Ico(com.milad.frostpro.R.drawable.ms_info, tint = MaterialTheme.colorScheme.primary, size = 22.dp)
             Spacer(Modifier.width(Space.m))
             Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(vertical = Space.s))
-            TextButton(onClick = onFix) { Text(action, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.labelLarge) }
+            androidx.compose.material3.FilledTonalButton(onClick = onFix, modifier = Modifier.padding(end = Space.s),
+                colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary)) { Text(action, style = MaterialTheme.typography.labelLarge) }
         }
     }
 }
@@ -170,7 +175,7 @@ fun AppRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) { leading(); Spacer(Modifier.width(Space.s)) }
-        Box(Modifier.then(if (dim) Modifier.background(Color.Transparent) else Modifier)) { AppIcon(pkg, 40.dp) }
+        AppIcon(pkg, 40.dp, label = label)
         Spacer(Modifier.width(Space.l))
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,

@@ -46,29 +46,35 @@ fun FrostRoot(state: AppState) {
             if (text != null) launch { snackbar.showSnackbar(text) }
         }
     }
+    MainScaffold(state.tab, { state.selectTab(it) }, snackbar) {
+        when (state.tab) {
+            Tab.HOME -> {
+                val never by state.app.data.settings.exceptions.flow.collectAsStateWithLifecycle()
+                HomeScreen(
+                    HomeUi(state.running, state.perms, state.ramAvail, state.ramTotal, state.lastStop?.let { Summaries.stop(ctx, it) },
+                        progress?.takeIf { it.verb == com.milad.frostpro.engine.Progress.Verb.STOP }, progress != null && engine.busy, never.size),
+                    onStop = { state.stopAll() },
+                    onKeep = { state.neverClose(it, true) },
+                    onFix = { fixFirst(state) },
+                    onOpenNeverClose = { state.selectTab(Tab.SETTINGS); state.settingsPage = SettingsPage.NEVER_CLOSE },
+                )
+            }
+            Tab.CACHE -> CacheTabHost(state, progress)
+            Tab.SETTINGS -> SettingsTab(state)
+        }
+    }
+}
+
+/** The frame of every main screen: content above the three-tab bottom bar. */
+@Composable
+fun MainScaffold(tab: Tab, onSelect: (Tab) -> Unit, snackbar: SnackbarHostState = remember { SnackbarHostState() }, content: @Composable () -> Unit) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = { BottomBar(state.tab) { state.selectTab(it) } },
+        bottomBar = { BottomBar(tab, onSelect) },
         contentWindowInsets = WindowInsets(0),
         containerColor = MaterialTheme.colorScheme.background,
     ) { pad ->
-        Box(Modifier.fillMaxSize().padding(pad).statusBarsPadding()) {
-            when (state.tab) {
-                Tab.HOME -> {
-                    val never by state.app.data.settings.exceptions.flow.collectAsStateWithLifecycle()
-                    HomeScreen(
-                        HomeUi(state.running, state.perms, state.ramAvail, state.ramTotal, state.lastStop?.let { Summaries.stop(ctx, it) },
-                            progress?.takeIf { it.verb == com.milad.frostpro.engine.Progress.Verb.STOP }, progress != null && engine.busy, never.size),
-                        onStop = { state.stopAll() },
-                        onKeep = { state.neverClose(it, true) },
-                        onFix = { fixFirst(state) },
-                        onOpenNeverClose = { state.selectTab(Tab.SETTINGS); state.settingsPage = SettingsPage.NEVER_CLOSE },
-                    )
-                }
-                Tab.CACHE -> CacheTabHost(state, progress)
-                Tab.SETTINGS -> SettingsTab(state)
-            }
-        }
+        Box(Modifier.fillMaxSize().padding(pad).statusBarsPadding()) { content() }
     }
 }
 

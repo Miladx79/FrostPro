@@ -23,6 +23,7 @@
     <string name="home_kept_label">باز می‌مانند</string>
     <string name="home_kept_busy">در پس‌زمینه کار می‌کند (موسیقی، مسیریابی، تماس) — باز می‌ماند</string>
     <string name="home_kept_vpn">VPN وصل شما — باز می‌ماند</string>
+    <string name="home_of_total">از %1$s</string>
     <string name="home_ram">%1$s آزاد از %2$s</string>
     <string name="fix_a11y_off">برای بستن برنامه‌ها، فراست‌پرو را در دسترس‌پذیری روشن کنید</string>
     <string name="fix_a11y_stuck">اندروید سرویس فراست‌پرو را متوقف کرده — آن را خاموش و دوباره روشن کنید</string>
@@ -65,7 +66,7 @@
     <string name="cache_trial_stop">توقف</string>
     <string name="cache_trial_notif">اجرای آزمایشی روی یک برنامه انجام شد. فراست‌پرو را باز کنید تا بررسی کنید و ادامه دهید.</string>
 
-    <string name="set_group_appearance">ظاهر</string>
+    <string name="set_group_appearance">نمایش</string>
     <string name="set_group_stopping">بستن برنامه‌ها</string>
     <string name="set_group_cache">کش</string>
     <string name="set_group_about">فراست‌پرو</string>
