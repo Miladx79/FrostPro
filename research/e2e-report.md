@@ -1,5 +1,15 @@
 # FrostPro emulator E2E report
 
+## 2.0.1 (2026-12-19) — cover hole test
+
+New `EngineE2ETest.t10_coverLetsOnlyFrostProsTapThrough` (24 tests per API now): the `idle` dummy shows two buttons
+(`--ez shield true`; FROST-TOP has `filterTouchesWhenObscured`, like a security app). With FrostPro's cover up, a
+UiAutomation "user" tap on FROST-BOTTOM is swallowed; FrostPro then taps FROST-TOP through the cover's one-point hole while
+another "user" tap on FROST-BOTTOM hits a shield; finally the same tap without the cover reaches the page.
+Run 50390078798 (`3177847`): **24/24 on API 30, 34 and 35**, `t10 clicks=[top]` on all three. t09 avg per app: API 30
+2150 ms, API 34 3697 ms, API 35 3421 ms. The HyperOS sheet flow itself has no emulator (fixture tests from the user's
+dumps: `Fixes201Test`).
+
 ## 2.0.0 (2026-12-18) — Stop all engine speed
 
 Classes now: EngineE2ETest (10: t00–t09), CacheE2ETest (4), UiE2ETest (7: u01–u07), BulkE2ETest (1),

@@ -97,7 +97,7 @@ The main button follows the step ("Step 1: Open App info" / "Step 2: Open Access
   like a security app): a "user" tap with the cover up and a "user" tap beside the hole are both swallowed, FrostPro's
   gesture through the hole clicks FROST-TOP once; without the cover the same tap works.
 - Screenshots: `ob_rs_xiaomi`, `ob_rs_stock`, `ob_rs_allowed`, `ob_rs_all_done` (fa + en, light + dark) reviewed.
-- CI results: see the section below.
+- CI results: see "CI and release" below.
 
 ## Not verified on a real device
 - Which of the three presses HyperOS 2 takes (the log export now says); the "Clear cache?" title wording on the user's
@@ -105,3 +105,27 @@ The main button follows the step ("Step 1: Open App info" / "Step 2: Open Access
 - The shield windows on HyperOS (accessibility overlays; emulator-tested only), the app-op read on HyperOS 2 and whether
   HyperOS's toggle sets the same op.
 - No HyperOS emulator exists; the sheet flow is covered by fixture tests built from the user's dumps.
+
+## CI and release
+- Branch `fix-2.0.1` @ `3177847`: Build 50390072564 ✅, Screenshots 50390075535 ✅ (ob_rs_* reviewed fa + en, light +
+  dark), **E2E 50390078798 ✅ — 24/24 on API 30, 34 and 35** (72/72; new t10 passed on all three: logcat
+  `t10 clicks=[top]`, i.e. the two "user" taps under the cover / beside the hole never reached the page, FrostPro's
+  gesture through the hole reached an obscured-touch-filtering button). Data-sentinel tests CacheE2ETest t01–t04 and
+  UiE2ETest u03 pass on every API. t09 avg per app: API 30 2150 ms, API 34 3697 ms, API 35 3421 ms.
+- `main` merge `ca042ab` (no-ff): Build 50392925508 ✅, Screenshots 50392925464 ✅, E2E 50392925571 ✅ 24/24 on API 30, 34 and 35.
+- Tag `v2.0.1` → `ca042ab`, tag Build 50392928499 ✅ attached the assets. Release (published, latest, not draft):
+  https://github.com/Miladx79/FrostPro/releases/tag/v2.0.1 — Persian + English notes.
+- `FrostPro-v2.0.1.apk` 2,454,087 B: apksigner v2 + v3, one signer, cert SHA-256
+  `ee812bcf77f244613ef706a249304efe33fb2336aaeaa502b964bcaae700cfd7`; aapt2 `com.milad.frostpro` 2.0.1 (code 9).
+  `FrostPro-v2.0.1-debug.apk` 14,448,249 B. `SHA256SUMS.txt` verified. Installs over 2.0.0 in place.
+
+## What the user should test (HyperOS, Persian and English)
+1. Cache tab → Clear cache (test run on one app). Expected: sheet → «پاک‌سازی حافظه پنهان» pressed → «حافظه پنهان پاک شود؟» →
+   «تأیید» → size drops. Then Settings → About → Send log: the line "Clear cache: last HyperOS sheet: …" says which press
+   worked (click_row / click_ancestor / gesture).
+2. During a clean, touching the blue screen must never open anything underneath; its Cancel still cancels.
+3. Fresh install from the APK on Android 13+: setup → Accessibility page shows step 1 "Allow restricted settings" first;
+   after turning the switch on in App info and coming back, step 1 shows ✓ (if it does not tick, the app-op is not readable
+   on HyperOS — tell us; the step still works as a guide).
+4. Check `com.ludashi.dualspack` (Dual Space plugin) still has its data: in the 2.0.0 run a "Delete all data?" dialog
+   appeared for it (most likely a touch through the cover during FrostPro's tap) and was cancelled by FrostPro.
