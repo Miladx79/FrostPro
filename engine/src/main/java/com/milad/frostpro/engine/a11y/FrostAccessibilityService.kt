@@ -1026,6 +1026,27 @@ class FrostAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * 2.0.2 (E2E only): shows the cover, gives [tap] the centre of its Cancel button, then [hold]; returns whether the
+     * cover had cancelled after the short tap and after the hold. A tap must not cancel, a ~1 s hold must.
+     */
+    suspend fun e2eCoverCancel(tap: (Int, Int) -> Unit, hold: (Int, Int) -> Unit): Pair<Boolean, Boolean> = withContext(worker) {
+        var cancels = 0
+        val c = withContext(Dispatchers.Main) { OverlayCover(this@FrostAccessibilityService) { cancels++ }.also { it.show() } }
+        try {
+            delay(600)
+            val (x, y) = withContext(Dispatchers.Main) { c.cancelCenter() } ?: return@withContext false to false
+            tap(x, y)
+            delay(1_500)
+            val afterTap = c.cancelled || cancels > 0
+            hold(x, y)
+            delay(500)
+            afterTap to (c.cancelled && cancels == 1)
+        } finally {
+            withContext(NonCancellable + Dispatchers.Main) { c.dismiss() }
+        }
+    }
+
     /** Polls [check] until it returns non-null, waking early on accessibility events (no fixed sleeps). */
     private suspend fun <T : Any> waitFor(timeoutMs: Long, pollMs: Long, check: () -> T?): T? {
         val deadline = SystemClock.uptimeMillis() + timeoutMs
@@ -1119,9 +1140,10 @@ class FrostAccessibilityService : AccessibilityService() {
                 }
                 cacheNote.remove(pkg)
                 currentPkg = pkg
+                rowPressedFor = null
                 val r = Watchdog.retrying(
                     tries = 2, timeoutMs = t.attempt + 6_000, isCancelled = cancelledNow,
-                    noRetry = { it == RunControl.CANCELLED || it == CacheText.SAFETY_ABORT || it == CacheText.DIALOG_UNKNOWN },
+                    noRetry = { it == RunControl.CANCELLED || it == CacheText.SAFETY_ABORT || it == CacheText.DIALOG_UNKNOWN || rowPressedFor == pkg },
                 ) { attempt -> clearCacheOnce(pkg, names, otherNames, labels, t, attempt) }
                 out[pkg] = when {
                     r == RunControl.CANCELLED -> CacheResult.Skipped(pkg, CacheText.CANCELLED)
@@ -1285,9 +1307,16 @@ class FrostAccessibilityService : AccessibilityService() {
         }
         // 2.0.2: one state machine for sheet → "Clear cache?" → OK ([SheetSession], unit-tested with the real dumps)
         val session = SheetSession(l, opener.windowId, t.confirm, SystemClock.uptimeMillis())
+        val guardUntil = SystemClock.uptimeMillis() + SESSION_CAP_MS
         try {
             while (true) {
                 if (RunControl.cancelled) { backOut(l); return RunControl.CANCELLED }
+                if (session.rowPresses > 0) rowPressedFor = pkg
+                if (SystemClock.uptimeMillis() > guardUntil) {
+                    // never expected (every phase of the session has its own time limit): leave, press nothing more
+                    dumpScreen(CacheText.DIALOG_UNKNOWN + " · session cap (${session.trace})", pkg); backOut(l)
+                    return CacheText.DIALOG_UNKNOWN
+                }
                 when (val st = session.next(uiWindows(), SystemClock.uptimeMillis())) {
                     SheetSession.Step.Wait -> withTimeoutOrNull(40) { nudges.first() }
                     is SheetSession.Step.PressRow -> {
@@ -1338,6 +1367,13 @@ class FrostAccessibilityService : AccessibilityService() {
             lastCacheTrace = session.trace.toString()
         }
     }
+
+    /**
+     * 2.0.2: the app whose "Clear cache" row was pressed in this attempt. A retry of the same app (a timeout) then never
+     * presses the row a second time — on the user's phone 2.0.1 pressed every app's row twice.
+     */
+    @Volatile private var rowPressedFor: String? = null
+    private val SESSION_CAP_MS = 20_000L
 
     private sealed interface SheetWait {
         class Row(val pick: CacheScreens.SheetScan.Pick) : SheetWait

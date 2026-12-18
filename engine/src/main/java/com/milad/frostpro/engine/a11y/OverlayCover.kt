@@ -116,37 +116,36 @@ class OverlayCover(private val service: AccessibilityService, private val onCanc
             background = android.graphics.drawable.LayerDrawable(arrayOf(base, clip))
             isClickable = true
             var holdAnim: ValueAnimator? = null
+            // 2.0.2: the hold is timed by a Handler, not by the animator (with "animator duration scale" off in
+            // developer options an animation ends at once, which would turn a tap into a cancel); the fill is only a
+            // picture of the hold.
+            val fire = Runnable {
+                if (cancelled) return@Runnable
+                cancelled = true
+                onCancel()
+                text = ctx.getString(R.string.a11y_overlay_cancelling)
+                alpha = 0.7f
+                clip.level = 10_000
+            }
+            fun release() { removeCallbacks(fire); holdAnim?.cancel(); if (!cancelled) clip.level = 0 }
             @Suppress("ClickableViewAccessibility")
             setOnTouchListener { v, e ->
                 noteTouch(e, onCancelButton = true)
                 if (cancelled) return@setOnTouchListener true
                 when (e.actionMasked) {
                     android.view.MotionEvent.ACTION_DOWN -> {
-                        holdAnim?.cancel()
+                        release()
+                        postDelayed(fire, HOLD_MS)
                         holdAnim = ValueAnimator.ofInt(0, 10_000).apply {
                             duration = HOLD_MS; interpolator = LinearInterpolator()
                             addUpdateListener { clip.level = it.animatedValue as Int }
-                            addListener(object : android.animation.AnimatorListenerAdapter() {
-                                private var aborted = false
-                                override fun onAnimationCancel(animation: android.animation.Animator) { aborted = true }
-                                override fun onAnimationEnd(animation: android.animation.Animator) {
-                                    if (aborted || cancelled) return
-                                    cancelled = true
-                                    onCancel()
-                                    (v as TextView).text = ctx.getString(R.string.a11y_overlay_cancelling)
-                                    v.alpha = 0.7f
-                                }
-                            })
                             start()
                         }
                     }
-                    android.view.MotionEvent.ACTION_MOVE -> {
-                        // sliding off the button lets go
-                        if (e.x < 0 || e.y < 0 || e.x > v.width || e.y > v.height) { holdAnim?.cancel(); clip.level = 0 }
-                    }
-                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
-                        if (!cancelled) { holdAnim?.cancel(); clip.level = 0 }
-                    }
+                    // a second finger, or sliding off the button, lets go
+                    android.view.MotionEvent.ACTION_POINTER_DOWN -> release()
+                    android.view.MotionEvent.ACTION_MOVE -> if (e.x < 0 || e.y < 0 || e.x > v.width || e.y > v.height) release()
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> release()
                 }
                 true
             }
@@ -207,6 +206,12 @@ class OverlayCover(private val service: AccessibilityService, private val onCanc
     }
 
     private var cancelView: View? = null
+
+    /** 2.0.2 (E2E): the cover's Cancel button centre on screen, or null. Main thread. */
+    fun cancelCenter(): Pair<Int, Int>? = cancelView?.takeIf { it.isAttachedToWindow }?.let { c ->
+        val loc = IntArray(2); c.getLocationOnScreen(loc)
+        (loc[0] + c.width / 2) to (loc[1] + c.height / 2)
+    }
     private val shields = ArrayList<View>()
 
     private fun screenSize(): Pair<Int, Int> {

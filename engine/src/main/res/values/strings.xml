@@ -11,5 +11,5 @@
     <string name="a11y_overlay_cancelling">Stopping after this app…</string>
     <string name="a11y_overlay_count_text">%1$s of %2$s</string>
     <string name="a11y_overlay_cancel_hold">Hold to cancel</string>
-    <string name="a11y_overlay_hint_hold">Touches are ignored. Hold Cancel for 1 second to stop.</string>
+    <string name="a11y_overlay_hint_hold">Touches are ignored. To stop, hold Cancel for 1 second or tap Cancel in the notification.</string>
 </resources>

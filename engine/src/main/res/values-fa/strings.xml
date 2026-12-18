@@ -11,5 +11,5 @@
     <string name="a11y_overlay_cancelling">پس از این برنامه متوقف می‌شود…</string>
     <string name="a11y_overlay_count_text">%1$s از %2$s</string>
     <string name="a11y_overlay_cancel_hold">برای لغو نگه دارید</string>
-    <string name="a11y_overlay_hint_hold">لمس صفحه نادیده گرفته می‌شود. برای توقف، دکمهٔ لغو را ۱ ثانیه نگه دارید.</string>
+    <string name="a11y_overlay_hint_hold">لمس صفحه نادیده گرفته می‌شود. برای توقف، دکمهٔ لغو را ۱ ثانیه نگه دارید یا «لغو» را در اعلان بزنید.</string>
 </resources>
