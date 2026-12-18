@@ -285,6 +285,7 @@ class FrostAccessibilityService : AccessibilityService() {
         var blocked = false
         var prevNames: Set<String> = emptySet()
         fastMisses = 0
+        fastProven = false
         // Chrome / WebView last: stopping them first can make the Settings page flicker on some ROMs.
         val ordered = pkgs.sortedBy { if (it.contains("chrome") || it.contains("webview")) 1 else 0 }
         // 2.0: names / icon of the next app are read in the background while the current one is being stopped
@@ -478,7 +479,7 @@ class FrostAccessibilityService : AccessibilityService() {
             // 2.0 fast path: the button by its view id (one query per id, answered by Settings itself) and the app's
             // name by a text query; the full walk over every node only when that does not settle it (Compose pages).
             val fast = if (fastMisses < 2) fastScan(names, pkg, labels) else null
-            if (fast != null) { sp.fastHits++; sp.scans++; sp.scanMs += SystemClock.uptimeMillis() - sc0; last = fast; return@waitFor fast }
+            if (fast != null) { fastProven = true; sp.fastHits++; sp.scans++; sp.scanMs += SystemClock.uptimeMillis() - sc0; last = fast; return@waitFor fast }
             val s = scan(names, otherNames, pkg, labels)
             sp.scans++; sp.scanMs += SystemClock.uptimeMillis() - sc0
             if (s == null) return@waitFor null
@@ -488,8 +489,11 @@ class FrostAccessibilityService : AccessibilityService() {
             if (s.stale) { greyedSince = 0L; return@waitFor null }
             if (s.identity && identitySince == 0L) { identitySince = now; sp.mark("page") }
             val trusted = s.find != null && (s.identity || (++seenUnnamed >= 3 && since >= 650))
-            // The fast path did not find a button the full walk found (e.g. a Compose page): stop trying it this run.
-            if (trusted && s.find is Find.Button && fastMisses < 2) fastMisses++
+            // The full walk found a button: does the fast path see it too now (it may have run before the page loaded)?
+            // If not (e.g. a Compose page without view ids), stop trying it for the rest of the run.
+            if (trusted && s.find is Find.Button && !fastProven && fastMisses < 2) {
+                if (fastScan(names, pkg, labels) != null) fastProven = true else fastMisses++
+            }
             // Scrolling waits for this app's page to be on screen (or 1.5 s for pages without the name): 1.3–2.0 counted
             // from the first Settings event, so on Android 14 the trampoline activities (deep-link homepage) made it
             // scroll a page that was still loading, and then scroll back up.
@@ -530,7 +534,10 @@ class FrostAccessibilityService : AccessibilityService() {
         val target = scan.find as? Find.Button ?: return RunControl.BUTTON_NOT_FOUND + " · " + describeScreen(scan)
         if (!press(target)) return RunControl.CLICK_REFUSED
         sp.mark("pressed")
-        val confirm = waitFor(t.confirm, t.poll) { findConfirm(labels, target) }
+        val pressedT = SystemClock.uptimeMillis()
+        // The page's own window is walked node by node only after a moment (MIUIX dialogs drawn inside it); before
+        // that only the dialog windows and the positive button's view id are checked — the page walk is the slow part.
+        val confirm = waitFor(t.confirm, t.poll) { findConfirm(labels, target, deep = SystemClock.uptimeMillis() - pressedT >= 450) }
         sp.mark("dialog")
         if (confirm == null) {
             val now = buttonState(names, otherNames, pkg, labels)
@@ -661,6 +668,7 @@ class FrostAccessibilityService : AccessibilityService() {
     }
 
     @Volatile private var fastMisses = 0
+    @Volatile private var fastProven = false
 
     /**
      * 2.0: the force-stop button found with view-id queries (AOSP View App info: button3; HyperOS Security app: the
@@ -834,7 +842,7 @@ class FrostAccessibilityService : AccessibilityService() {
      * dialog's title and press the page button again instead of the dialog's OK, then report success without
      * checking. Now: never a node overlapping the page button in its window, never a Cancel / danger button.
      */
-    private fun findConfirm(labels: Labels, page: Find.Button): Find.Button? {
+    private fun findConfirm(labels: Labels, page: Find.Button, deep: Boolean = true): Find.Button? {
         // The dialog's own window first (small); the page's window (dialogs drawn inside it) last.
         for (root in roots(appOnly = true).sortedBy { if (it.windowId == page.windowId) 1 else 0 }) {
             val sameWindow = root.windowId == page.windowId
@@ -848,6 +856,7 @@ class FrostAccessibilityService : AccessibilityService() {
             runCatching { root.findAccessibilityNodeInfosByViewId("android:id/button1") }.getOrNull()
                 ?.firstOrNull { ok(it) }?.let { return Find.Button(it, it.windowId, Rect().also(it::getBoundsInScreen)) }
             // 2) a confirm-worded button in another window, or in a window that also shows the dialog title
+            if (sameWindow && !deep) continue
             var hasTitle = false
             val cands = ArrayList<AccessibilityNodeInfo>()
             forEachNode(root, limit = 1500) { n ->
