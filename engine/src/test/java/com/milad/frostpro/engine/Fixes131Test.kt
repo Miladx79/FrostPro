@@ -187,17 +187,6 @@ class Fixes131Test {
 
     // ---- messengers ---------------------------------------------------------------------------------------------
 
-    @Test fun messengerSuggestions() {
-        val installed = listOf("org.telegram.messenger", "org.telegram.plus", "com.whatsapp", "ir.eitaa.messenger", "com.spotify.music",
-            "xyz.nextalone.nagram", "org.thunderdog.challegram")
-        val s = Messengers.suggest(installed, exceptions = setOf("com.whatsapp"))
-        assertTrue("org.telegram.messenger" in s)
-        assertTrue("org.telegram.plus" in s)
-        assertTrue("ir.eitaa.messenger" in s)
-        assertTrue("xyz.nextalone.nagram" in s)
-        assertFalse("already an exception", "com.whatsapp" in s)
-        assertFalse("com.spotify.music" in s)
-    }
 
     // ---- exit reasons -------------------------------------------------------------------------------------------
 

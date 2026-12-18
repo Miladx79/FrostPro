@@ -77,8 +77,8 @@ class StopEngine private constructor(private val context: Context) {
     }
 
     /**
-     * What "Stop all" closes right now: user apps that are running (not in Android's stopped state and, with Usage
-     * access, used in the last 12 hours), minus the "never close" list, the phone's essentials (launcher, keyboard,
+     * What "Stop all" closes right now: apps that may be running (not in Android's stopped state; system apps only with
+     * "Close system apps too"), minus the "never close" list, the phone's essentials (launcher, keyboard,
      * dialer, SMS, Play services / Store, push, SecurityCenter…), the app on screen, apps busy in the background
      * (music, navigation, calls) and the app whose VPN is connected ("Keep my VPN running").
      */
@@ -110,18 +110,26 @@ class StopEngine private constructor(private val context: Context) {
         val protectedSet = apps.asSequence().map { it.pkg }.filter { guard.isProtected(it) }.toHashSet()
         val policy = BoostTargets.Policy(
             self = context.packageName,
-            includeSystem = false,
+            includeSystem = settings.stopSystemApps.value,
             exceptions = settings.exceptions.value,
             protected = protectedSet,
             foreground = FrostAccessibilityService.foreground.value?.takeIf { it != context.packageName } ?: usage?.lastResumed,
             busy = usage?.foregroundServices.orEmpty(),
             running = null,
-            usedSince = if (usage != null) now - RECENT_HOURS * 3600_000L else null,
+            usedSince = null,
             vpn = if (vpnUp) vpnApps else emptySet(),
             idle = idleNow(apps.map { it.pkg }),
             keepVpn = keep,
+            active = activeSinceBoot(now),
         )
         BoostTargets.selectDetailed(apps, policy)
+    }
+
+    /** Packages with a sign of life since the phone booted: any Usage-access event, or seen on screen by accessibility. */
+    private fun activeSinceBoot(now: Long): Set<String> {
+        val boot = now - android.os.SystemClock.elapsedRealtime()
+        val events = UsageFacts.lastEvents(context, boot, now)?.keys.orEmpty()
+        return events + FrostAccessibilityService.seenSinceStart()
     }
 
     /** The app(s) whose VPN looks connected right now; empty when no VPN is seen. */
@@ -217,7 +225,7 @@ class StopEngine private constructor(private val context: Context) {
         data.history.add(history.sortedBy { it.time })
         _progress.value = null
         val after = if (results.any { it is OpResult.Done }) { delay(900); availMem() } else before
-        val report = Report(results, before, after, System.currentTimeMillis() - t0)
+        val report = Report(results, before, after, System.currentTimeMillis() - t0, RunControl.tookAll())
         if (report.done.isNotEmpty()) data.history.countRun(if (source == Source.AUTO) "auto" else "boost", report.freedBytes / 1024)
         _lastReport.value = report
         _changes.value++
@@ -286,8 +294,6 @@ class StopEngine private constructor(private val context: Context) {
 
     companion object {
         const val SCREEN_LOCKED = "screen locked"
-        /** Without an exact process list: apps used in the last N hours count as running. */
-        const val RECENT_HOURS = 12
 
         @Volatile private var instance: StopEngine? = null
         fun get(context: Context): StopEngine =

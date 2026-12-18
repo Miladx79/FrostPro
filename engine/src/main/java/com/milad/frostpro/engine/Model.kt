@@ -29,7 +29,11 @@ data class Report(
     val availBefore: Long = -1,
     val availAfter: Long = -1,
     val durationMs: Long = 0,
+    /** 2.0: ms per app that App info was opened for (the accessibility round trip). */
+    val perAppMs: Map<String, Long> = emptyMap(),
 ) {
+    /** Average ms per app that was really driven through App info; 0 when none. */
+    val avgMsPerApp: Long get() = if (perAppMs.isEmpty()) 0 else perAppMs.values.sum() / perAppMs.size
     val done get() = results.filterIsInstance<OpResult.Done>()
     val failed get() = results.filterIsInstance<OpResult.Failed>()
     val skipped get() = results.filterIsInstance<OpResult.Skipped>()
@@ -60,13 +64,17 @@ object RunControl {
     private val flag = java.util.concurrent.atomic.AtomicBoolean(false)
     val cancelled: Boolean get() = flag.get()
     fun cancel() = flag.set(true)
-    internal fun reset() { flag.set(false); stamps.clear(); notes.clear() }
+    internal fun reset() { flag.set(false); stamps.clear(); notes.clear(); took.clear() }
 
     /** When each app of the running batch was finished (ms), so History shows a real time per app (1.0.2). */
     private val stamps = java.util.concurrent.ConcurrentHashMap<String, Long>()
     /** A remark on an app that succeeded with a caveat (e.g. "restarted right away"), shown in History. */
     private val notes = java.util.concurrent.ConcurrentHashMap<String, String>()
     fun stamp(pkg: String) { stamps[pkg] = System.currentTimeMillis() }
+    /** 2.0: how long each app of the running batch took (ms), for the speed numbers in the log. */
+    private val took = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    fun took(pkg: String, ms: Long) { took[pkg] = ms }
+    fun tookAll(): Map<String, Long> = HashMap(took)
     fun stampOf(pkg: String): Long? = stamps[pkg]
     fun note(pkg: String, text: String) { notes[pkg] = text }
     fun noteOf(pkg: String): String? = notes[pkg]

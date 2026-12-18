@@ -3,8 +3,8 @@ package com.milad.frostpro.engine
 /**
  * Which apps one-tap Boost stops. Pure logic (unit-tested): the engine gathers the facts, this decides.
  *
- * Default = user-installed apps that are actually running (exact process list with Shizuku/root; otherwise "not in
- * the stopped state and used recently", from Usage access), minus everything the user or the phone needs right now.
+ * Default = user-installed apps that may be running (not in Android's stopped state; optionally launchable system apps
+ * too), minus everything the user or the phone needs right now.
  */
 object BoostTargets {
 
@@ -46,6 +46,11 @@ object BoostTargets {
          * Boost target, whatever "skip busy apps" says (1.3.0 stopped v2rayNG's connected VPN on the user's phone).
          */
         val keepVpn: Set<String> = emptySet(),
+        /**
+         * 2.0: packages with a sign of life since the phone booted (any Usage-access event, or seen on screen by the
+         * accessibility service). Used to order the list (likely-running first) and to admit services-only user apps.
+         */
+        val active: Set<String> = emptySet(),
     )
 
     /** What Boost will stop, plus the running apps it leaves alone because they are busy (shown to the user). */
@@ -54,7 +59,7 @@ object BoostTargets {
     /** Packages that are never a Boost target, whatever the settings. */
     val NEVER = setOf(
         "android", "com.android.systemui", "com.android.settings", "com.android.phone", "com.android.server.telecom",
-        "moe.shizuku.privileged.api", "com.rosan.dhizuku", "com.topjohnwu.magisk",
+        "moe.shizuku.privileged.api", "com.topjohnwu.magisk",
         // 1.3.1: stopping these breaks downloads / updates / every app's push notifications until they restart.
         // Boost leaves them alone (the Freeze list may still hold them on purpose).
         "com.android.vending", "com.google.android.gms", "com.google.android.gsf", "com.xiaomi.xmsf", "com.miui.securitycenter",
@@ -74,11 +79,18 @@ object BoostTargets {
                 val exact = p.running
                 if (exact != null) c.pkg in exact
                 else {
-                    // A VPN app with a live foreground service is running even when it was not opened recently.
-                    !c.stopped && (c.launchable || c.pkg in p.vpn) &&
+                    // 2.0: FLAG_STOPPED is the one per-app fact Android gives every app: clear = the app may have a
+                    // process (started by the user, a push message, a boot receiver…). A system app also needs a
+                    // launcher icon or a live foreground service (system services without an icon are never touched).
+                    // A user app without an icon counts when it shows a sign of life (events / foreground service / VPN).
+                    !c.stopped &&
+                        (if (c.system) c.launchable || c.pkg in p.busy
+                         else c.launchable || c.pkg in p.vpn || c.pkg in p.busy || c.pkg in p.active) &&
                         (p.usedSince == null || (c.lastUsed ?: 0L) >= p.usedSince || (c.pkg in p.vpn && c.pkg in p.busy))
                 }
             }
+            // likely running first: a sign of life since boot, then most recently used
+            .sortedWith(compareByDescending<Candidate> { it.pkg in p.active }.thenByDescending { it.lastUsed ?: 0L })
             .map { it.pkg }
             .distinct()
             .toList()

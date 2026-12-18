@@ -44,6 +44,8 @@ class FrostSettings(context: Context) {
     // ---- stopping ---------------------------------------------------------------------------------------------
     /** Apps "Stop all" never closes (the user's whitelist; 1.x "Exceptions" are kept as is). */
     val exceptions = set("exceptions")
+    /** "Stop all" also closes pre-installed (system) apps that have a launcher icon (essentials are never closed). */
+    val stopSystemApps = bool("boostIncludeSystem", false)
     /** "Stop all" never stops the app whose VPN is connected. */
     val keepVpn = bool("keepVpn", true)
     /** Close the apps automatically after the screen turns off (Android lets it run at the next unlock). */

@@ -2,30 +2,26 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- See every installed app (an app freezer has to list them). -->
+    <!--
+      FrostPro 2 asks only for what "Stop all" and "Clear cache" need (see research/redesign-2.0.md):
+       - QUERY_ALL_PACKAGES: list the installed apps and open App info for each (Android 11+ hides other apps otherwise).
+       - PACKAGE_USAGE_STATS: Usage access (user-granted, optional): which apps ran, foreground services, cache sizes.
+       - POST_NOTIFICATIONS / FOREGROUND_SERVICE(_SPECIAL_USE): progress with Cancel while a run drives Settings.
+       - RECEIVE_BOOT_COMPLETED: only to keep "close after the screen turns off" alive after a reboot.
+       - INTERNET: only Settings → About → Check for updates (GitHub releases API).
+      The accessibility service (engine module) and ACCESS_NETWORK_STATE (VPN check) come from the engine manifest.
+    -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
-        tools:ignore="ProtectedPermissions" />
-    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
-    <uses-permission android:name="android.permission.VIBRATE" />
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-    <!-- 1.3.0 accessibility self-heal: never granted at install. The user grants it once with
-         `adb shell pm grant com.milad.frostpro android.permission.WRITE_SECURE_SETTINGS` (or FrostPro does it through
-         Shizuku); FrostPro then only adds / re-adds its OWN entry in enabled_accessibility_services. -->
-    <uses-permission
-        android:name="android.permission.WRITE_SECURE_SETTINGS"
-        tools:ignore="ProtectedPermissions" />
-    <!-- Used only for the GitHub release check of Miladx79/FrostPro (Settings → Updates). -->
     <uses-permission android:name="android.permission.INTERNET" />
-
 
     <application
         android:name=".FrostApp"
@@ -54,7 +50,7 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
-        <!-- Invisible trampoline for launcher shortcuts, the widget and notification actions. -->
+        <!-- Invisible trampoline for the launcher shortcut «بستن همه» (and 1.x pinned shortcuts). -->
         <activity
             android:name=".core.ActionActivity"
             android:excludeFromRecents="true"
@@ -63,112 +59,36 @@
             android:taskAffinity=""
             android:theme="@style/Theme.FrostPro.Translucent" />
 
-        <!-- Automation: screen-off / background timers. specialUse: keeps auto-freeze triggers alive while enabled. -->
-        <service
-            android:name=".core.AutomationService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Listens for screen off / unlock to freeze the apps the user put on the auto-freeze list" />
-        </service>
-
-        <!-- One-shot jobs (Boost, Freeze list, schedules, notification / tile / widget / API actions) with progress and
-             Cancel. specialUse: a user-started batch that drives Settings through the accessibility service. -->
+        <!-- A user-started run ("Stop all" / "Clear cache") that drives Settings, with progress and Cancel. -->
         <service
             android:name=".core.WorkService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Runs a user-started batch of app force-stops (Boost / Freeze list) or app cache clears and shows its progress with a Cancel button" />
+                android:value="Runs a user-started batch of app force-stops or app cache clears and shows its progress with a Cancel button" />
+        </service>
+
+        <!-- Only while "close apps after the screen turns off" is on: listens for screen off / unlock. -->
+        <service
+            android:name=".core.AutomationService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Listens for screen off and unlock to close the running apps the user chose to close automatically" />
         </service>
 
         <service
-            android:name=".tiles.BoostTileService"
+            android:name=".core.StopAllTileService"
             android:exported="true"
-            android:icon="@drawable/ic_tile_boost"
-            android:label="@string/tile_boost"
+            android:icon="@drawable/ic_tile_stop"
+            android:label="@string/tile_stop_all"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
-        <service
-            android:name=".tiles.FreezeListTileService"
-            android:exported="true"
-            android:icon="@drawable/ic_tile_freeze"
-            android:label="@string/tile_freeze_list"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-        <service
-            android:name=".tiles.CacheTileService"
-            android:exported="true"
-            android:icon="@drawable/ic_tile_cache"
-            android:label="@string/tile_cache"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-        <service
-            android:name=".tiles.FreezeLockTileService"
-            android:exported="true"
-            android:icon="@drawable/ic_tile_freeze_lock"
-            android:label="@string/tile_freeze_lock"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-        <service
-            android:name=".tiles.BoostLockTileService"
-            android:exported="true"
-            android:icon="@drawable/ic_tile_boost_lock"
-            android:label="@string/tile_boost_lock"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-        <service
-            android:name=".tiles.CloseAppTileService"
-            android:exported="true"
-            android:icon="@drawable/ic_tile_close"
-            android:label="@string/tile_close_app"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-        <service
-            android:name=".tiles.AutoFreezeTileService"
-            android:exported="true"
-            android:icon="@drawable/ic_tile_auto"
-            android:label="@string/tile_auto"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <meta-data
-                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
-                android:value="true" />
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
-
-        <receiver
-            android:name=".widget.FrostWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/frost_widget_info" />
-        </receiver>
 
         <receiver
             android:name=".core.SystemReceiver"
@@ -176,49 +96,8 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
-        <receiver
-            android:name=".core.PackageReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.PACKAGE_ADDED" />
-                <action android:name="android.intent.action.PACKAGE_REMOVED" />
-                <data android:scheme="package" />
-            </intent-filter>
-        </receiver>
-        <receiver
-            android:name=".core.ScheduleReceiver"
-            android:exported="false" />
-        <receiver
-            android:name=".core.NotificationActionReceiver"
-            android:exported="false" />
-
-        <!-- Automation API for Tasker / MacroDroid; does nothing unless the user enables it in Settings. -->
-        <receiver
-            android:name=".core.ApiReceiver"
-            android:exported="true"
-            tools:ignore="ExportedReceiver">
-            <intent-filter>
-                <action android:name="com.milad.frostpro.action.FREEZE" />
-                <action android:name="com.milad.frostpro.action.UNFREEZE" />
-                <action android:name="com.milad.frostpro.action.TOGGLE" />
-                <action android:name="com.milad.frostpro.action.BOOST" />
-                <action android:name="com.milad.frostpro.action.FREEZE_LIST" />
-                <action android:name="com.milad.frostpro.action.FREEZE_GROUP" />
-                <action android:name="com.milad.frostpro.action.UNFREEZE_GROUP" />
-                <action android:name="com.milad.frostpro.action.UNFREEZE_ALL" />
-            </intent-filter>
-        </receiver>
-
-        <provider
-            android:name="rikka.shizuku.ShizukuProvider"
-            android:authorities="${applicationId}.shizuku"
-            android:enabled="true"
-            android:exported="true"
-            android:multiprocess="false"
-            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -239,17 +118,5 @@
                 android:name="autoStoreLocales"
                 android:value="true" />
         </service>
-
-        <!-- WorkManager is initialised on demand (FrostApp implements Configuration.Provider). -->
-        <provider
-            android:name="androidx.startup.InitializationProvider"
-            android:authorities="${applicationId}.androidx-startup"
-            android:exported="false"
-            tools:node="merge">
-            <meta-data
-                android:name="androidx.work.WorkManagerInitializer"
-                android:value="androidx.startup"
-                tools:node="remove" />
-        </provider>
     </application>
 </manifest>

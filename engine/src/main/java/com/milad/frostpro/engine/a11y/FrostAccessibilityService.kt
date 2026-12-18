@@ -122,7 +122,11 @@ class FrostAccessibilityService : AccessibilityService() {
         /** 1.3.0: the last apps that came to the front, newest first (no System UI / keyboard). */
         private val recent = java.util.concurrent.CopyOnWriteArrayList<String>()
         fun recentForeground(): List<String> = recent.toList()
+        /** 2.0: every app seen on screen since the service started (a sign it ran since boot). */
+        private val seen: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+        fun seenSinceStart(): Set<String> = seen.toSet()
         internal fun pushRecent(pkg: String) {
+            seen.add(pkg)
             recent.remove(pkg); recent.add(0, pkg)
             while (recent.size > 8) recent.removeAt(recent.size - 1)
         }
@@ -231,7 +235,7 @@ class FrostAccessibilityService : AccessibilityService() {
     private fun timing(speed: String) = when (speed) {
         "fast" -> Timing(2_200, 3_200, 1_500, 1_200, 60, 7_500)
         "careful" -> Timing(4_000, 6_500, 3_000, 2_500, 150, 14_000)
-        else -> Timing(3_000, 4_500, 2_000, 1_800, 90, 10_000)
+        else -> Timing(2_600, 4_000, 1_700, 1_500, 50, 9_000)
     }
 
     /**
@@ -290,6 +294,7 @@ class FrostAccessibilityService : AccessibilityService() {
                     tries = 2, timeoutMs = t.attempt, isCancelled = cancelledNow,
                     noRetry = { it == RunControl.CANCELLED },
                 ) { attempt -> stopOnce(pkg, names, otherNames, inspector, labels, t, attempt) }
+                val appT0 = SystemClock.uptimeMillis()
                 var r = attemptAll()
                 if (r == null && vpnBefore) {
                     // App info said it had no process: the VPN that is up cannot be this app's (1.2.0).
@@ -303,6 +308,7 @@ class FrostAccessibilityService : AccessibilityService() {
                     if (r == null) { r = v.failure; v.note?.let { RunControl.addNote(pkg, it) } }
                 }
                 if (r == RunControl.TIMEOUT && inspector.isStopped(pkg)) r = null
+                if (RunControl.noteOf(pkg) != RunControl.ALREADY_STOPPED || r != null) RunControl.took(pkg, SystemClock.uptimeMillis() - appT0)
                 // Not running any more (stopped now, or App info said there was nothing to stop): later runs may skip it.
                 if (r == null && RunControl.noteOf(pkg) != RunControl.UNVERIFIED) IdleMemo.markIdle(this@FrostAccessibilityService, pkg)
                 out[pkg] = r
@@ -376,7 +382,7 @@ class FrostAccessibilityService : AccessibilityService() {
             val now = SystemClock.uptimeMillis()
             val since = now - appeared
             if (s.stale) { greyedSince = 0L; return@waitFor null }
-            val trusted = s.find != null && (s.identity || (++seenUnnamed >= 3 && since >= 900))
+            val trusted = s.find != null && (s.identity || (++seenUnnamed >= 3 && since >= 650))
             when {
                 s.find == null -> {
                     greyedSince = 0L
@@ -897,7 +903,7 @@ class FrostAccessibilityService : AccessibilityService() {
             last = s
             val since = SystemClock.uptimeMillis() - appeared
             if (s.stale) return@waitFor null
-            val trusted = s.identity || (++seenUnnamed >= 3 && since >= 900)
+            val trusted = s.identity || (++seenUnnamed >= 3 && since >= 650)
             when {
                 !trusted -> null
                 s.actionable -> s

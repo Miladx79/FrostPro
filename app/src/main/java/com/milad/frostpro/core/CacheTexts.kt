@@ -5,7 +5,7 @@ import com.milad.frostpro.R
 import com.milad.frostpro.engine.cache.CacheBackend
 import com.milad.frostpro.engine.cache.CacheReport
 import com.milad.frostpro.engine.cache.CacheText
-import com.milad.frostpro.ui.common.AppLocale
+import com.milad.frostpro.ui.AppLocale
 
 /** Human text for clear-cache results (banner, notification, tile subtitle). */
 object CacheTexts {

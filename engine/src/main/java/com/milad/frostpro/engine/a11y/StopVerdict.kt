@@ -42,7 +42,7 @@ object StopVerdict {
     }
 
     /** How long a greyed button must stay greyed before it is believed (ms). */
-    const val GREY_STABLE_MS = 450L
+    const val GREY_STABLE_MS = 350L
 
     /**
      * The button was found on the App-info page.
