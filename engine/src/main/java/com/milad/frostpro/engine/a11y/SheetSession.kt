@@ -35,6 +35,12 @@ class SheetSession(
     private val openerWindowId: Int,
     private val confirmWaitMs: Long,
     private val start: Long,
+    /**
+     * 2.0.3: the press that made the sheet react on the previous app of this run ([workedMethod]); the session starts
+     * with it, so a phone whose row refuses ACTION_CLICK (the user's HyperOS: "click_row refused") does not pay a refused
+     * click and a second settle on every app. The gesture is still sent only to [CacheScreens.safeTapPoint].
+     */
+    private val startWith: Method? = null,
 ) {
     enum class Method { CLICK_ROW, CLICK_ANCESTOR, GESTURE }
 
@@ -86,6 +92,15 @@ class SheetSession(
     private var okRetries = 0
     private var noSheetSince = 0L
     private var pendingMethod: Method? = null
+    private var lastSent: Method? = null
+    /** 2.0.3: the row press that was followed by the cache dialog (null = none yet). */
+    var workedMethod: Method? = null
+        private set
+    /** 2.0.3: ms from the session start: row settled / row pressed / cache dialog seen / OK sent. */
+    var settledAt = -1L; private set
+    var pressedAt = -1L; private set
+    var dialogAt = -1L; private set
+    var okAt = -1L; private set
 
     private fun enter(p: Phase, now: Long) { phase = p; phaseAt = now }
 
@@ -112,7 +127,7 @@ class SheetSession(
 
         when (phase) {
             Phase.SETTLE -> {
-                if (cacheDialog != null) { trace.append(" · cache dialog up"); dialogSeen = true; enter(Phase.CONFIRM, now); return next(windows, now) }
+                if (cacheDialog != null) { trace.append(" · cache dialog up"); dialogSeen = true; markDialog(now); enter(Phase.CONFIRM, now); return next(windows, now) }
                 val pick = CacheScreens.sheet(windows, openerWindowId, l) as? CacheScreens.SheetScan.Pick
                 if (pick == null) {
                     if (rowPresses > 0 || dialogSeen) { enter(Phase.REACT, now); return Step.Wait }
@@ -124,7 +139,7 @@ class SheetSession(
                 if (b != lastRowBox || !pick.row.visible) { lastRowBox = b; rowSameSince = now }
                 val settled = now - rowSameSince >= SETTLE_MS || now - phaseAt >= SETTLE_CAP_MS
                 if (!settled) return Step.Wait
-                if (rowPresses == 0 && pendingMethod == null) trace.append(" · settled ").append(now - start).append(" ms")
+                if (rowPresses == 0 && pendingMethod == null && settledAt < 0) { settledAt = now - start; trace.append(" · settled ").append(now - start).append(" ms") }
                 val method = pendingMethod ?: nextMethod(pick) ?: return finish(Result.ROW_DID_NOT_RESPOND, true)
                 pendingMethod = null
                 val point = if (method == Method.GESTURE) CacheScreens.safeTapPoint(pick.row.box, pick.dangers) else null
@@ -134,10 +149,14 @@ class SheetSession(
                     return finish(Result.ROW_DID_NOT_RESPOND, true)
                 }
                 pressedSheetBox = pick.row.box
+                if (pressedAt < 0) pressedAt = now - start
                 return Step.PressRow(method, pick.row, if (method == Method.CLICK_ANCESTOR) pick.ancestor else null, point)
             }
             Phase.REACT -> {
-                if (cacheDialog != null) { trace.append(" → cache dialog"); dialogSeen = true; enter(Phase.CONFIRM, now); return next(windows, now) }
+                if (cacheDialog != null) {
+                    trace.append(" → cache dialog ").append(now - start).append(" ms")
+                    dialogSeen = true; workedMethod = lastSent; markDialog(now); enter(Phase.CONFIRM, now); return next(windows, now)
+                }
                 if (anyOther) dialogSeen = true
                 val pick = CacheScreens.sheet(windows, openerWindowId, l) as? CacheScreens.SheetScan.Pick
                 val sheetUnchanged = pick != null && pick.row.box == pressedSheetBox && !dialogSeen
@@ -174,7 +193,7 @@ class SheetSession(
                 return Step.PressOk(ok.node)
             }
             Phase.AFTER_OK -> {
-                if (cacheDialog == null || now - phaseAt > 1_500) return finish(Result.CONFIRMED, false)
+                if (cacheDialog == null || now - phaseAt > AFTER_OK_MS) return finish(Result.CONFIRMED, false)
                 return Step.Wait
             }
             Phase.DONE -> return Step.Finish(Result.NO_DIALOG, false)
@@ -184,7 +203,14 @@ class SheetSession(
     /** A dialog whose only title is the sheet's own data title and that cannot confirm (the sheet fading out). */
     private fun CacheScreens.Dialog.isDataTitleOnlySheet() = !canConfirm && !cacheTitle
 
+    private fun markDialog(now: Long) { if (dialogAt < 0) dialogAt = now - start }
+
     private fun nextMethod(pick: CacheScreens.SheetScan.Pick): Method? {
+        // 2.0.3: start with the press that worked on the previous app (only skips presses, never adds one)
+        if (startWith != null && methodIndex == 0 && rowPresses == 0) {
+            val i = Method.entries.indexOf(startWith)
+            if (i > 0) { trace.append(" · learned ").append(startWith.name.lowercase()); methodIndex = i }
+        }
         while (methodIndex < Method.entries.size) {
             val m = Method.entries[methodIndex]
             val ok = when (m) {
@@ -207,12 +233,13 @@ class SheetSession(
     fun rowPressed(method: Method, sent: Boolean, touchCancelled: Boolean, now: Long) {
         trace.append(" · ").append(method.name.lowercase()).append(
             when { sent -> " sent"; touchCancelled -> " cancelled by a touch"; else -> " refused" })
-        if (sent || method == Method.GESTURE) rowPresses++
+        if (sent || method == Method.GESTURE) { rowPresses++; lastSent = method }
         if (touchCancelled && method == Method.GESTURE && gestureRetries < 2) { gestureRetries++; pendingMethod = Method.GESTURE }
         else methodIndex = Method.entries.indexOf(method) + 1
         if (!sent && !touchCancelled && method != Method.GESTURE) {
-            // ACTION_CLICK refused: nothing happened, next way at once (after a fresh settled scan)
-            enter(Phase.SETTLE, now); lastRowBox = null
+            // ACTION_CLICK refused: nothing happened, next way at once. 2.0.3: the row was already settled — the next
+            // scan still checks that its bounds are unchanged (else it settles again), but does not wait a second time.
+            enter(Phase.SETTLE, now)
             return
         }
         reactUntil = now + if (method == Method.GESTURE) 1_800 else 1_200
@@ -222,18 +249,26 @@ class SheetSession(
     /** After a [Step.PressOk]: [sent] = ACTION_CLICK (or the gesture on the button itself) accepted. */
     fun okPressed(sent: Boolean, now: Long) {
         trace.append(" · ok ").append(if (sent) "sent" else "refused")
-        if (sent) { okPresses++; enter(Phase.AFTER_OK, now); return }
+        if (sent) { okPresses++; if (okAt < 0) okAt = now - start; enter(Phase.AFTER_OK, now); return }
         if (okRetries++ < 1) { okBox = null; return }
         enter(Phase.AFTER_OK, now)
     }
 
     companion object {
-        /** The row's bounds unchanged this long (SD Maid SE: 500 ms debounce for this sheet). */
-        const val SETTLE_MS = 400L
+        /**
+         * The row's bounds unchanged this long (SD Maid SE: 500 ms debounce for this sheet; FrostPro 2.0.2: 400 ms).
+         * 2.0.3: 200 ms — the scans are event-driven (every accessibility event + 40 ms), the sheet's slide-in moves the
+         * row every frame, so 200 ms without a move is well past the animation; the press itself is unchanged and the
+         * gesture point is still checked against every data row.
+         */
+        const val SETTLE_MS = 200L
         const val SETTLE_CAP_MS = 2_500L
         const val NO_SHEET_MS = 1_500L
         const val GONE_MS = 900L
-        const val OK_SETTLE_MS = 200L
+        /** 2.0.3: 120 ms (was 200): OK must also be visible (not `[h]`, not sliding) and enabled before this counts. */
+        const val OK_SETTLE_MS = 120L
+        /** 2.0.3: after OK, the next app starts as soon as the dialog is gone, at the latest after this (was 1.5 s). */
+        const val AFTER_OK_MS = 1_000L
         const val DATA_STABLE_MS = 250L
     }
 }

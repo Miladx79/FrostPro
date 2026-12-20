@@ -4,6 +4,10 @@ package com.milad.frostpro.engine.cache
 object CacheVerify {
     /** A cache this small counts as empty (apps keep a few KB of bookkeeping files). */
     const val EMPTY_BYTES = 64_000L
+    /** 2.0.3: caches below this are not worth opening App info for (each pass costs ~1.5–2 s). */
+    const val TINY_BYTES = 256_000L
+    /** 2.0.3: how long the batch check after a run keeps re-reading sizes that have not dropped yet. */
+    const val BATCH_MS = 10_000L
 
     sealed interface Verdict {
         data class Ok(val freed: Long, val note: String? = null) : Verdict
@@ -28,5 +32,17 @@ object CacheVerify {
             freed > 0 -> Verdict.Ok(freed, CacheText.REBUILT)
             else -> null
         }
+    }
+
+    /**
+     * 2.0.3: the final word for one app after the batch re-check. [minAfter] = the smallest size read since the press
+     * (StorageStats can lag, so the minimum over several reads counts, not the first one — SD Maid SE does the same),
+     * [confirmed] = the cache action was really pressed and confirmed on screen.
+     * @return null = cleaned (see [verdict] for the freed bytes) or the failure reason.
+     */
+    fun settle(before: Long?, minAfter: Long?, confirmed: Boolean): Pair<Verdict.Ok?, String?> {
+        val v = verdict(before, minAfter, final = true)
+        if (v is Verdict.Ok) return v to null
+        return null to if (confirmed) CacheText.NOT_FREED else CacheText.NOT_VERIFIED
     }
 }

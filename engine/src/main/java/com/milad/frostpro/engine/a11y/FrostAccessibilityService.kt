@@ -88,6 +88,17 @@ class FrostAccessibilityService : AccessibilityService() {
         val launchBlocked: StateFlow<Boolean> = _launchBlocked.asStateFlow()
         fun clearLaunchBlocked() { _launchBlocked.value = false }
 
+        /**
+         * 2.0.3: per-app clear-cache step timings of the last runs ("app <pkg> open=… appeared=… page=… … total=… -> result")
+         * and the batch size-check lines, for the log export. Process-wide; no app data, only package names and ms.
+         */
+        internal val cacheTimingLines = java.util.concurrent.ConcurrentLinkedDeque<String>()
+        internal const val TIMING_KEEP = 220
+        /** 2.0.3: one line about the last clear-cache run (apps, ms per app, batch check). */
+        @Volatile var cacheRunSummary: String = ""
+            internal set
+        fun cacheTimings(): List<String> = cacheTimingLines.toList()
+
         /** 1.3.0: packages that draw the notification shade / control center over the app (never "the app on screen"). */
         val SHADE_PACKAGES = setOf("miui.systemui.plugin", "com.miui.systemui", "com.oplus.systemui", "com.coloros.systemui")
 
@@ -650,7 +661,7 @@ class FrostAccessibilityService : AccessibilityService() {
      * Launch from the accessibility service's own context: a bound accessibility service is exempt from Android's
      * background-activity-start limits. [alternate] = second try; on Xiaomi go straight to the Security app's page.
      */
-    private fun openDetails(pkg: String, alternate: Boolean): Boolean {
+    private fun openDetails(pkg: String, alternate: Boolean, miuiFirst: Boolean = false): Boolean {
         val flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_HISTORY or
             Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or Intent.FLAG_ACTIVITY_NO_ANIMATION
         val candidates = buildList {
@@ -658,6 +669,8 @@ class FrostAccessibilityService : AccessibilityService() {
             // trampoline (DeepLinkHomepageActivity → App info again): one extra activity start per app. Settings skips
             // that for an explicit intent without an action; App info reads the package from the data either way. Only
             // the first try; the retry uses the documented action intent.
+            // 2.0.3 (clear cache): the Security app's App info by component, only when Android says it is exported
+            if (miuiFirst && OemCompat.isXiaomi) miuiDetails(pkg)?.let { add(it) }
             if (!alternate) directDetails?.let { add(Intent().setComponent(it).setData(Uri.fromParts("package", pkg, null))) }
             if (alternate && OemCompat.isXiaomi) {
                 add(Intent().setClassName("com.miui.securitycenter", "com.miui.appmanager.ApplicationsDetailsActivity")
@@ -670,6 +683,13 @@ class FrostAccessibilityService : AccessibilityService() {
         }
         return false
     }
+
+    private fun miuiDetails(pkg: String): Intent? = runCatching {
+        val i = Intent().setClassName("com.miui.securitycenter", "com.miui.appmanager.ApplicationsDetailsActivity")
+            .putExtra("package_name", pkg).putExtra("miui.intent.extra.PACKAGE_NAME", pkg)
+        val ai = packageManager.resolveActivity(i, 0)?.activityInfo
+        if (ai != null && ai.exported) i else null
+    }.getOrNull()
 
     private sealed interface Find {
         data object Disabled : Find
@@ -1114,21 +1134,30 @@ class FrostAccessibilityService : AccessibilityService() {
     ): Map<String, CacheResult> = withContext(worker) {
         val out = LinkedHashMap<String, CacheResult>()
         val labels = LabelSource.cache(this@FrostAccessibilityService)
+        val stopLabels = LabelSource.get(this@FrostAccessibilityService)
         val t = timing(speed)
         watched = SETTINGS_PACKAGES + resolveDetailsPackages()
         val startedFrom = _foreground.value
+        val runT0 = SystemClock.uptimeMillis()
         val cover = if (overlay) withContext(Dispatchers.Main) {
             runCatching { OverlayCover(this@FrostAccessibilityService) { RunControl.cancel() }.also { it.show() } }.getOrNull()
         } else null
         this@FrostAccessibilityService.cover = cover
         automationActive = true
+        firstOfRun = true
+        learnedSheetMethod = null
+        cacheConfirmed.clear()
         var blockedStreak = 0
         var blocked = false
         var prevNames: Set<String> = emptySet()
         var safetyAborts = 0
+        // 2.0.3: apps whose size did not drop right after the press: re-read together after the batch (StorageStats
+        // lags — SD Maid SE #2865 saw > 10 s), never per app (2.0.2 waited up to 3 s on each of them)
+        val pendingVerify = LinkedHashMap<String, Long?>()
+        val worked = ArrayList<Long>()
+        val cancelledNow = { isCancelled() || cover?.cancelled == true }
         try {
             for ((i, pkg) in pkgs.withIndex()) {
-                val cancelledNow = { isCancelled() || cover?.cancelled == true }
                 when {
                     cancelledNow() -> { out[pkg] = CacheResult.Skipped(pkg, CacheText.CANCELLED); continue }
                     // two apps where the screen offered to delete data: something on this phone is unexpected, stop
@@ -1136,6 +1165,10 @@ class FrostAccessibilityService : AccessibilityService() {
                     blocked -> { out[pkg] = CacheResult.Failed(pkg, RunControl.LAUNCH_BLOCKED); continue }
                     !ScreenState.usable(this@FrostAccessibilityService) -> { out[pkg] = CacheResult.Skipped(pkg, CacheText.SCREEN_OFF); continue }
                 }
+                val before = sizeOf(pkg)
+                // nothing (or almost nothing) to clear: never opened — no screen, no press (2.0.3: below 256 KB too)
+                if (before != null && before in 0..CacheVerify.EMPTY_BYTES) { out[pkg] = CacheResult.Cleaned(pkg, 0, CacheText.NOTHING); continue }
+                if (before != null && before < CacheVerify.TINY_BYTES) { out[pkg] = CacheResult.Skipped(pkg, CacheText.TINY); continue }
                 onEach(i, pkg)
                 val label = inspector.label(pkg)
                 val names = inspector.labelVariants(pkg) + label
@@ -1143,27 +1176,34 @@ class FrostAccessibilityService : AccessibilityService() {
                 prevNames = names
                 if (cover != null) {
                     val icon: Drawable? = runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull()
-                    withContext(Dispatchers.Main) { cover.update(i, pkgs.size, label, icon) }
-                }
-                val before = sizeOf(pkg)
-                if (before != null && before in 0..CacheVerify.EMPTY_BYTES) {
-                    out[pkg] = CacheResult.Cleaned(pkg, 0, CacheText.NOTHING); continue
+                    // fire and forget (2.0.3): the worker never waits for the main thread between two apps
+                    mainHandler.post { runCatching { cover.update(i, pkgs.size, label, icon) } }
                 }
                 cacheNote.remove(pkg)
                 currentPkg = pkg
                 rowPressedFor = null
+                val marks = CacheMarks(pkg)
+                curMarks = marks
                 val r = Watchdog.retrying(
                     tries = 2, timeoutMs = t.attempt + 6_000, isCancelled = cancelledNow,
                     noRetry = { it == RunControl.CANCELLED || it == CacheText.SAFETY_ABORT || it == CacheText.DIALOG_UNKNOWN || rowPressedFor == pkg },
-                ) { attempt -> clearCacheOnce(pkg, names, otherNames, labels, t, attempt) }
+                ) { attempt -> clearCacheOnce(pkg, names, otherNames, labels, stopLabels, inspector, t, attempt) }
                 out[pkg] = when {
                     r == RunControl.CANCELLED -> CacheResult.Skipped(pkg, CacheText.CANCELLED)
                     r != null -> CacheResult.Failed(pkg, r)
                     cacheNote[pkg] == CacheText.NOTHING -> CacheResult.Cleaned(pkg, 0, CacheText.NOTHING)
                     cacheNote[pkg] == CacheText.GREYED -> CacheResult.Skipped(pkg, CacheText.GREYED)
                     cacheNote[pkg] == CacheText.MANAGE_SPACE -> CacheResult.Skipped(pkg, CacheText.MANAGE_SPACE)
-                    else -> verifyCache(pkg, before, sizeOf)
+                    else -> {
+                        // one cheap read now; anything not clearly dropped yet is decided by the batch check below
+                        when (val v = CacheVerify.verdict(before, sizeOf(pkg), final = false)) {
+                            is CacheVerify.Verdict.Ok -> CacheResult.Cleaned(pkg, v.freed, v.note)
+                            else -> { pendingVerify[pkg] = before; CacheResult.Failed(pkg, CacheText.NOT_VERIFIED) }
+                        }
+                    }
                 }
+                val took = marks.done(out[pkg].let { x -> when (x) { is CacheResult.Cleaned -> "ok"; is CacheResult.Failed -> if (x.pkg in pendingVerify) "pending" else x.error.take(40); is CacheResult.Skipped -> x.reason.take(30); null -> "?" } })
+                worked += took
                 if (r == CacheText.SAFETY_ABORT) safetyAborts++
                 if (r == RunControl.LAUNCH_BLOCKED) {
                     if (++blockedStreak >= 2) { blocked = true; _launchBlocked.value = true }
@@ -1173,6 +1213,7 @@ class FrostAccessibilityService : AccessibilityService() {
                 }
             }
         } finally {
+            curMarks = null
             withContext(NonCancellable) {
                 runCatching { finishRun(finish, startedFrom) }
                 automationActive = false
@@ -1180,24 +1221,82 @@ class FrostAccessibilityService : AccessibilityService() {
                 if (cover != null) withContext(Dispatchers.Main) { cover.dismiss() }
             }
         }
+        val loopMs = SystemClock.uptimeMillis() - runT0
+        val v0 = SystemClock.uptimeMillis()
+        if (pendingVerify.isNotEmpty()) batchVerify(pendingVerify, sizeOf, out, cancelledNow)
+        val verifyMs = SystemClock.uptimeMillis() - v0
+        val avg = if (worked.isEmpty()) 0 else worked.sum() / worked.size
+        val steps = CacheMarks.averages(cacheTimingLines.toList().takeLast(worked.size))
+        cacheRunSummary = "run ${pkgs.size} apps, opened ${worked.size}, ${loopMs} ms (avg ${avg} ms per app opened)" +
+            "; batch size check ${pendingVerify.size} apps in ${verifyMs} ms" + (if (steps.isNotBlank()) "; avg step marks: $steps" else "")
+        speedLog("cache " + cacheRunSummary)
         out
+    }
+
+    /**
+     * 2.0.3: the size check after the batch. Re-reads every app whose cache had not clearly dropped right after its press,
+     * every 700 ms for up to [CacheVerify.BATCH_MS] in total (one shared budget, ends as soon as all dropped), keeping
+     * each app's **smallest** reading. A confirmed press that still shows the old size is reported as such
+     * ([CacheText.NOT_FREED]), never as "cleared".
+     */
+    private suspend fun batchVerify(pending: Map<String, Long?>, sizeOf: (String) -> Long?, out: MutableMap<String, CacheResult>, cancelled: () -> Boolean) {
+        val mins = HashMap<String, Long>()
+        val done = HashSet<String>()
+        val t0 = SystemClock.uptimeMillis()
+        while (true) {
+            for ((p, b) in pending) {
+                if (p in done) continue
+                val a = sizeOf(p) ?: continue
+                val m = minOf(mins[p] ?: a, a); mins[p] = m
+                if (CacheVerify.verdict(b, m, final = false) is CacheVerify.Verdict.Ok) done += p
+            }
+            if (done.size == pending.size || SystemClock.uptimeMillis() - t0 >= CacheVerify.BATCH_MS || cancelled()) break
+            delay(700)
+        }
+        for ((p, b) in pending) {
+            val (ok, why) = CacheVerify.settle(b, mins[p], confirmed = p in cacheConfirmed)
+            out[p] = if (ok != null) CacheResult.Cleaned(p, ok.freed, ok.note) else CacheResult.Failed(p, why ?: CacheText.NOT_VERIFIED)
+            cacheTimingLines.add("verify $p before=${b ?: -1} min=${mins[p] ?: -1} confirmed=${p in cacheConfirmed} -> ${if (ok != null) "ok" else why}")
+        }
+        while (cacheTimingLines.size > TIMING_KEEP) cacheTimingLines.removeFirst()
     }
 
     /** Remarks of the current clear (e.g. "no cache to clear"), per package. */
     private val cacheNote = java.util.concurrent.ConcurrentHashMap<String, String>()
 
-    /** Re-reads the size until it dropped (≤ 3 s). */
-    private suspend fun verifyCache(pkg: String, before: Long?, sizeOf: (String) -> Long?): CacheResult {
-        val deadline = SystemClock.uptimeMillis() + 3_000
-        while (true) {
-            val final = SystemClock.uptimeMillis() >= deadline
-            when (val v = CacheVerify.verdict(before, sizeOf(pkg), final)) {
-                is CacheVerify.Verdict.Ok -> return CacheResult.Cleaned(pkg, v.freed, v.note)
-                null -> return CacheResult.Failed(pkg, CacheText.NOT_VERIFIED)
-                CacheVerify.Verdict.NotYet -> delay(300)
+    /** 2.0.3: apps whose cache action was pressed **and** confirmed on screen in this run. */
+    private val cacheConfirmed = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /** 2.0.3: the sheet press that worked on the previous app of this run (see [SheetSession] startWith). */
+    @Volatile private var learnedSheetMethod: SheetSession.Method? = null
+
+    /** 2.0.3: per-step timing of one app (log export: "Clear cache timings"). */
+    private class CacheMarks(val pkg: String) {
+        val t0 = SystemClock.uptimeMillis()
+        private val marks = ArrayList<Pair<String, Long>>()
+        fun mark(name: String) { marks += name to (SystemClock.uptimeMillis() - t0) }
+        fun done(result: String): Long {
+            val total = SystemClock.uptimeMillis() - t0
+            cacheTimingLines.add("app $pkg " + marks.joinToString(" ") { "${it.first}=${it.second}" } + " total=$total -> $result")
+            while (cacheTimingLines.size > TIMING_KEEP) cacheTimingLines.removeFirst()
+            return total
+        }
+        companion object {
+            /** Average of each mark over [lines] (the "app …" lines), e.g. "open=40 appeared=310 page=520 …". */
+            fun averages(lines: List<String>): String {
+                val sums = LinkedHashMap<String, Pair<Long, Int>>()
+                for (l in lines) if (l.startsWith("app ")) for (tok in l.split(' ')) {
+                    val k = tok.substringBefore('=', ""); val v = tok.substringAfter('=', "").toLongOrNull() ?: continue
+                    if (k.isEmpty()) continue
+                    val (s, n) = sums[k] ?: (0L to 0); sums[k] = (s + v) to (n + 1)
+                }
+                return sums.entries.joinToString(" ") { "${it.key}=${it.value.first / it.value.second}(${it.value.second})" }
             }
         }
     }
+
+    @Volatile private var curMarks: CacheMarks? = null
+    private fun mark(name: String) { curMarks?.mark(name) }
 
     /** Settings-like windows as [UiWindow]s for the pure screen readers ([CacheScreens]). */
     private fun uiWindows(): List<UiWindow> = roots().map { UiWindow(A11yNode(it), it.packageName?.toString()) }
@@ -1209,38 +1308,62 @@ class FrostAccessibilityService : AccessibilityService() {
         CacheScreens.page(uiWindows(), names, otherNames, pkg, l)
 
     /** One try for one app: open App info, find the cache action, press it, confirm only a cache dialog. */
-    private suspend fun clearCacheOnce(pkg: String, names: Set<String>, otherNames: Set<String>, l: CacheLabels, t: Timing, attempt: Int): String? {
+    private suspend fun clearCacheOnce(
+        pkg: String, names: Set<String>, otherNames: Set<String>, l: CacheLabels, stopLabels: Labels, inspector: AppInspector, t: Timing, attempt: Int,
+    ): String? {
         if (attempt > 0 && android.os.Build.VERSION.SDK_INT >= 31) runCatching { performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE) }
         val t0 = SystemClock.uptimeMillis()
-        if (!openDetails(pkg, alternate = attempt > 0)) return RunControl.CANNOT_OPEN
-        val appeared = waitFor(t.launch, t.poll) {
+        // 2.0.3: on HyperOS / MIUI the first try opens the Security app's App info directly (the page with "Clear data"),
+        // skipping Settings' trampoline activity; the retry uses the documented intent.
+        if (!openDetails(pkg, alternate = attempt > 0, miuiFirst = attempt == 0)) return RunControl.CANNOT_OPEN
+        mark("open")
+        val launchWait = if (firstOfRun) maxOf(t.launch, 5_000L) else t.launch
+        firstOfRun = false
+        val appeared = waitFor(launchWait, t.poll) {
             if (lastSettingsWindowAt > t0 || lastSettingsEventAt > t0) SystemClock.uptimeMillis() else null
-        }
+        } ?: if (activePackage() in watched) SystemClock.uptimeMillis() else null
+        mark("appeared")
         if (RunControl.cancelled) return RunControl.CANCELLED
         if (appeared == null) return RunControl.LAUNCH_BLOCKED
-        var seenUnnamed = 0
-        var scrolls = 0
         var last: CacheScreens.Page? = null
-        val page = waitFor(t.page + 1_500, t.poll) {
-            val s = cachePage(names, otherNames, pkg, l) ?: return@waitFor null
-            last = s
-            val since = SystemClock.uptimeMillis() - appeared
-            if (s.stale) return@waitFor null
-            val trusted = s.identity || (++seenUnnamed >= 3 && since >= 650)
-            when {
-                !trusted -> null
-                s.actionable -> s
-                else -> {
-                    if (!s.busy && scrolls < 3 && since > 600L * (scrolls + 1)) { if (scrollForward()) scrolls++ else scrolls = 3 }
-                    null
+        suspend fun findPage(): CacheScreens.Page? {
+            var seenUnnamed = 0
+            var scrolls = 0
+            val from = SystemClock.uptimeMillis()
+            return waitFor(t.page + 1_500, t.poll) {
+                val s = cachePage(names, otherNames, pkg, l) ?: return@waitFor null
+                last = s
+                val since = SystemClock.uptimeMillis() - from
+                if (s.stale) return@waitFor null
+                val trusted = s.identity || (++seenUnnamed >= 3 && since >= 650)
+                when {
+                    !trusted -> null
+                    CacheScreens.acceptable(s, since) -> s
+                    s.actionable -> null // HyperOS: the Storage row is there but the "Clear data" menu not yet (2.0.3)
+                    else -> {
+                        if (!s.busy && scrolls < 3 && since > 600L * (scrolls + 1)) { if (scrollForward()) scrolls++ else scrolls = 3 }
+                        null
+                    }
                 }
             }
         }
+        var page = findPage()
         if (RunControl.cancelled) return RunControl.CANCELLED
+        if (page != null) mark("page")
+        // 2.0.3: a running app can write its cache again right after the clear: force-stop it first, on the same page.
+        // Only when Android does not already list it as stopped AND the page's own Force-stop button is enabled (a greyed
+        // button = no process: nothing to do, no wait). Same safe press + confirm as FrostPro's force stop.
+        if (page != null && !inspector.isStopped(pkg) && stopBeforeClear(pkg, stopLabels, inspector)) {
+            mark("stopped")
+            page = findPage() ?: page
+        }
         val p = page ?: return (CacheText.STORAGE_NOT_FOUND + " · " + describeCache(last)).also { dumpScreen(CacheText.STORAGE_NOT_FOUND, pkg) }
         val r = when {
             // an exact "Clear cache" button on the page is always preferred over HyperOS's "Clear data" menu
-            p.direct != null -> { if (!press(p.direct.toFind(), parentFallback = false)) RunControl.CLICK_REFUSED else optionalConfirm(l, t) }
+            p.direct != null -> {
+                if (!press(p.direct.toFind(), parentFallback = false)) RunControl.CLICK_REFUSED
+                else { mark("pressed"); optionalConfirm(l, t).also { if (it == null) cacheConfirmed.add(pkg) } }
+            }
             p.opener != null -> sheetFlow(pkg, p.opener.toFind(), l, t)
             p.manageSpaceOnly -> { cacheNote[pkg] = CacheText.MANAGE_SPACE; null }
             p.directDisabled -> { cacheNote[pkg] = CacheText.NOTHING; null }
@@ -1249,8 +1372,27 @@ class FrostAccessibilityService : AccessibilityService() {
             p.storage != null -> storageFlow(pkg, p.storage.toFind(), l, t)
             else -> CacheText.STORAGE_NOT_FOUND
         }
+        mark("done")
         if (r != null && r != RunControl.CANCELLED && lastDumpAt < t0) dumpScreen(r, pkg)
         return r
+    }
+
+    /**
+     * 2.0.3: force-stops the app from its App-info page before its cache is cleared. Reads the page's Force-stop
+     * button once (by id on AOSP / HyperOS, [fastScan]); enabled → press, confirm only the real "Force stop?" dialog
+     * ([findConfirm]: never a Cancel / data button, never the page button itself), wait ≤ 0.8 s for Android's stopped
+     * flag. Best effort: a failure here never stops the clear. true = it was stopped now.
+     */
+    private suspend fun stopBeforeClear(pkg: String, labels: Labels, inspector: AppInspector): Boolean {
+        val names = setOf(inspector.label(pkg))
+        val btn = (fastScan(names + inspector.labelVariants(pkg), pkg, labels)?.find as? Find.Button) ?: return false
+        if (!press(btn)) return false
+        val c = waitFor(1_500, 40) { findConfirm(labels, btn, deep = true) } ?: return inspector.isStopped(pkg)
+        if (!press(c)) return false
+        cheapWait(800) { inspector.isStopped(pkg) }
+        // let the dialog go before the cache page is read again
+        waitFor(700, 40) { if (findConfirm(labels, btn, deep = false) == null) true else null }
+        return true
     }
 
     /**
@@ -1285,6 +1427,7 @@ class FrostAccessibilityService : AccessibilityService() {
      */
     private suspend fun sheetFlow(pkg: String, opener: Find.Button, l: CacheLabels, t: Timing): String? {
         if (!press(opener, parentFallback = false)) return RunControl.CLICK_REFUSED
+        mark("opener")
         var allDataSeenAt = 0L
         var sawRows = false
         var manageSpace = false
@@ -1317,7 +1460,8 @@ class FrostAccessibilityService : AccessibilityService() {
             else CacheText.OPTION_NOT_FOUND + if (sawRows) " · the sheet showed no Clear cache row" else " · no sheet appeared after Clear data"
         }
         // 2.0.2: one state machine for sheet → "Clear cache?" → OK ([SheetSession], unit-tested with the real dumps)
-        val session = SheetSession(l, opener.windowId, t.confirm, SystemClock.uptimeMillis())
+        mark("sheet")
+        val session = SheetSession(l, opener.windowId, t.confirm, SystemClock.uptimeMillis(), startWith = learnedSheetMethod)
         val guardUntil = SystemClock.uptimeMillis() + SESSION_CAP_MS
         try {
             while (true) {
@@ -1355,8 +1499,15 @@ class FrostAccessibilityService : AccessibilityService() {
                     }
                     is SheetSession.Step.Finish -> {
                         lastCacheTrace = session.trace.toString()
+                        curMarks?.let { m ->
+                            if (session.settledAt >= 0) m.mark("settled+${session.settledAt}")
+                            if (session.pressedAt >= 0) m.mark("row+${session.pressedAt}")
+                            if (session.dialogAt >= 0) m.mark("dialog+${session.dialogAt}")
+                            if (session.okAt >= 0) m.mark("ok+${session.okAt}")
+                        }
+                        session.workedMethod?.let { learnedSheetMethod = it }
                         return when (st.result) {
-                            SheetSession.Result.CONFIRMED -> null
+                            SheetSession.Result.CONFIRMED -> { cacheConfirmed.add(pkg); null }
                             SheetSession.Result.NO_DIALOG -> null // nothing more pressed; the size check decides
                             SheetSession.Result.ROW_DID_NOT_RESPOND -> {
                                 dumpScreen("sheet row did not react (${session.trace})", pkg); backOut(l)
@@ -1401,13 +1552,17 @@ class FrostAccessibilityService : AccessibilityService() {
 
     /** AOSP and most skins: open the app's storage page and press its "Clear cache" button. */
     private suspend fun storageFlow(pkg: String, entry: Find.Button, l: CacheLabels, t: Timing): String? {
+        storageOpener = null
         if (!press(entry)) return RunControl.CLICK_REFUSED
+        mark("storage")
         var disabledSince = 0L
         val openedAt = SystemClock.uptimeMillis()
         var scrolls = 0
         val btn = waitFor(t.page, t.poll) {
             when (val b = CacheScreens.storageButton(uiWindows(), l)) {
                 is CacheScreens.StorageScan.Found -> b.target.toFind()
+                // 2.0.3: HyperOS's storage page: only its "Clear data" menu → the same sheet flow as on App info
+                is CacheScreens.StorageScan.Opener -> { storageOpener = b.target.toFind(); NO_CACHE_MARK }
                 CacheScreens.StorageScan.Disabled -> {
                     // AOSP greys "Clear cache" when there is none (re-checked: the size is computed asynchronously).
                     if (disabledSince == 0L) disabledSince = SystemClock.uptimeMillis()
@@ -1421,11 +1576,15 @@ class FrostAccessibilityService : AccessibilityService() {
             }
         }
         if (RunControl.cancelled) return RunControl.CANCELLED
+        storageOpener?.let { o -> storageOpener = null; return sheetFlow(pkg, o, l, t) }
         if (btn === NO_CACHE_MARK) { cacheNote[pkg] = CacheText.NOTHING; return null }
         val b = btn ?: return (CacheText.OPTION_NOT_FOUND + " · " + describeCache(null)).also { dumpScreen(CacheText.OPTION_NOT_FOUND + " (storage page)", pkg) }
         if (!press(b, parentFallback = false)) return RunControl.CLICK_REFUSED
-        return optionalConfirm(l, t)
+        mark("pressed")
+        return optionalConfirm(l, t).also { if (it == null) cacheConfirmed.add(pkg) }
     }
+
+    @Volatile private var storageOpener: Find.Button? = null
 
     /** After a direct "Clear cache" press some skins ask "Clear cache?": confirm it (only if it is a cache dialog). */
     private suspend fun optionalConfirm(l: CacheLabels, t: Timing): String? = confirmCache(l, t, required = false, sheet = false)
