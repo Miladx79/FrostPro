@@ -11,6 +11,8 @@ Branch fix-2.0.3 from main (v2.0.2 98a52d2/1afb590). Log: files/uploads/FrostPro
   CacheScreens.acceptable (HyperOS waits for Clear data menu 1.2 s), StorageScan.Opener (HyperOS storage page → sheet),
   service: TINY skip <256 KB, force-stop first (page button enabled only), batch verify 10 s (min of reads), cacheConfirmed,
   NOT_FREED text, CacheMarks per-step timings + run summary, miui App info direct on attempt 0. engine compiles.
-## Next
+## Next (updated)
 - CacheCleaner post-run re-query + late re-check (LATE), unfreed tracking/auto-untick setting, UI per-app result + card,
   LogExport timings, strings fa/en, tests (fixtures from 2.0.3 dumps), version 11, CI, release.
+- 35407f2 pushed: Build 50689958937 ✅, Screenshots 50689960880 ✅ (cache_results reviewed; card text shortened after), E2E 50689962666 running.
+- Then: wait E2E → merge main (no-ff) → main CI → tag v2.0.3 → verify APKs → release notes (research/release-notes-2.0.3.md) → build-report.
