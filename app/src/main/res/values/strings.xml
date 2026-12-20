@@ -260,4 +260,16 @@
     <string name="reason_sheet_no_row">the menu had no Clear cache option</string>
     <string name="reason_sheet_row_stuck">the Clear cache option did not respond</string>
     <string name="reason_run_interrupted">The run was interrupted: Android closed FrostPro before it finished</string>
+    <string name="cache_row_cleared">Cleared · %1$s freed</string>
+    <string name="cache_unfreed_text">Clear cache was confirmed, but Android still reports the same size. DualSpace and other app cloners keep their apps\' files where the system can\'t clear them — clean those inside the app. FrostPro checks again a minute later.</string>
+    <string name="cache_unfreed_untick">Untick them</string>
+    <string name="reason_cache_not_freed">Clear cache was confirmed, but Android still reports the same cache size</string>
+    <string name="reason_cache_late">Cleared (Android updated the size later)</string>
+    <string name="reason_cache_tiny">Cache under 256 KB — skipped to save time</string>
+    <string name="set_cache_auto_untick">Untick apps Android can\'t clear</string>
+    <string name="set_cache_auto_untick_sum">When Clear cache was confirmed but the cache stayed, two runs in a row</string>
+    <plurals name="cache_unfreed_title">
+        <item quantity="one">This app kept its cache</item>
+        <item quantity="other">These %1$s apps kept their cache</item>
+    </plurals>
 </resources>

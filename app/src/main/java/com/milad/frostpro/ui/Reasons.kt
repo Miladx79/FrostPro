@@ -47,6 +47,10 @@ object Reasons {
         RunControl.VPN_RECONNECTED to R.string.reason_vpn_reconnected,
         // 1.2.0 clear cache
         CacheText.NOTHING to R.string.reason_cache_nothing,
+        // 2.0.3
+        CacheText.NOT_FREED to R.string.reason_cache_not_freed,
+        CacheText.LATE to R.string.reason_cache_late,
+        CacheText.TINY to R.string.reason_cache_tiny,
         CacheText.UNVERIFIED to R.string.reason_cache_unverified,
         CacheText.REBUILT to R.string.reason_cache_rebuilt,
         CacheText.NOT_VERIFIED to R.string.reason_cache_not_verified,

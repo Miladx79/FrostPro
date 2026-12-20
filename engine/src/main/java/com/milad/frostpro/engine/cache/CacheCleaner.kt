@@ -13,6 +13,7 @@ import com.milad.frostpro.engine.TargetFilter
 import com.milad.frostpro.engine.a11y.FrostAccessibilityService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -141,17 +142,88 @@ class CacheCleaner internal constructor(private val context: Context, private va
         engine.setProgress(null)
         trialRemaining.forEach { results += CacheResult.Skipped(it, CacheText.TRIAL_WAIT) }
         val report = CacheReport(results, backend, System.currentTimeMillis() - t0, selfFreed, trialRemaining, trial)
+        val seq = ++runSeq
         record(report, source)
-        // Keep the list in step without another full scan: subtract what was freed.
-        val freedBy = report.cleaned.associate { it.pkg to it.freedBytes }
-        _scan.value = scan.copy(items = scan.items.map { item ->
-            val f = freedBy[item.pkg] ?: return@map item
-            if (f < 0 || item.cacheBytes < 0) item else item.copy(cacheBytes = (item.cacheBytes - f).coerceAtLeast(0))
-        })
+        // 2.0.3: the list shows what Android reports now for every app that was worked on (2.0.2 subtracted the freed
+        // bytes, so apps whose check failed kept their old size — the "5.8 GB still there" screenshot), and again later.
+        val worked = report.results.filter { it !is CacheResult.Skipped }.map { it.pkg }.toSet()
+        requery(worked)
+        trackUnfreed(report, worked)
         _lastReport.value = report
         engine.notifyChanged()
+        lateCheck(report, sizes, seq)
         return report
     }
+
+    private val bg = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    private var lateJob: kotlinx.coroutines.Job? = null
+
+    /** Re-reads the cache size of [pkgs] and puts it into the scan (no full rescan). */
+    private fun requery(pkgs: Collection<String>) {
+        if (pkgs.isEmpty()) return
+        val now = pkgs.associateWith { CacheStats.cacheOf(context, it) }
+        _scan.value = _scan.value?.let { sc -> sc.copy(items = sc.items.map { item -> now[item.pkg]?.let { item.copy(cacheBytes = it) } ?: item }) }
+    }
+
+    /**
+     * 2.0.3: Android's StorageStats can report the old size for a while after a clear (SD Maid SE #2865: > 10 s on
+     * Pixels). 20 s and 60 s after the run the apps that did not show a drop are read again: a drop now turns the result
+     * into "cleared (Android updated the size later)" (and a History row), the list is refreshed either way.
+     */
+    private fun lateCheck(report: CacheReport, before: Map<String, Long>, seq: Int) {
+        val open = report.results.filter { (it is CacheResult.Failed && (it.error == CacheText.NOT_FREED || it.error == CacheText.NOT_VERIFIED)) ||
+            (it is CacheResult.Cleaned && it.note == CacheText.REBUILT) }.map { it.pkg }
+        lateJob?.cancel()
+        if (open.isEmpty()) return
+        lateJob = bg.launch {
+            for (wait in listOf(20_000L, 40_000L)) {
+                delay(wait)
+                val cur = _lastReport.value ?: return@launch
+                if (seq != runSeq) return@launch // a newer run replaced it
+                requery(open)
+                val upgraded = HashMap<String, Long>()
+                for (p in open) {
+                    val b = before[p] ?: continue
+                    val r = cur.results.firstOrNull { it.pkg == p } ?: continue
+                    if (r is CacheResult.Cleaned && r.note != CacheText.REBUILT) continue
+                    val a = CacheStats.cacheOf(context, p) ?: continue
+                    val v = CacheVerify.verdict(b, a, final = false)
+                    if (v is CacheVerify.Verdict.Ok && v.note == null) upgraded[p] = v.freed
+                }
+                if (upgraded.isEmpty()) continue
+                val next = cur.copy(results = cur.results.map { r -> upgraded[r.pkg]?.let { CacheResult.Cleaned(r.pkg, it, CacheText.LATE) } ?: r })
+                _lastReport.value = next
+                settings.cacheUnfreed.value = settings.cacheUnfreed.value - upgraded.keys
+                val t = System.currentTimeMillis()
+                engine.data.history.add(upgraded.map { (p, f) ->
+                    HistoryEntry(t, KIND, p, engine.inspector.label(p), cur.backend.key, METHOD, true, CacheText.freed(f) + " · " + CacheText.LATE)
+                })
+                settings.cacheLastFreed.value = next.freedBytes
+                settings.cacheTotalFreed.value = settings.cacheTotalFreed.value + upgraded.values.sum()
+                engine.notifyChanged()
+            }
+        }
+    }
+
+    @Volatile private var runSeq = 0
+
+    /**
+     * 2.0.3: apps whose Clear cache was confirmed but Android kept reporting the same size. With "untick apps Android
+     * can't clear" on, an app that ends like this in two runs in a row is unticked (it stays listed, the user can tick it
+     * again). Without the setting nothing is unticked automatically; the Cache tab offers it.
+     */
+    private fun trackUnfreed(report: CacheReport, worked: Set<String>) {
+        val now = report.failed.filter { it.error == CacheText.NOT_FREED }.map { it.pkg }.toSet()
+        val before = settings.cacheUnfreed.value
+        if (settings.cacheAutoUntick.value) {
+            val twice = now.filter { it in before }
+            if (twice.isNotEmpty()) settings.cacheExclusions.value = settings.cacheExclusions.value + twice
+        }
+        settings.cacheUnfreed.value = (before - worked) + now
+    }
+
+    /** 2.0.3: the user tapped "Untick them" for apps whose cache Android could not clear. */
+    fun untick(pkgs: Collection<String>) { settings.cacheExclusions.value = settings.cacheExclusions.value + pkgs }
 
     /** Never driven through App info by Accessibility: the apps that host App info / the screen itself. */
     private fun trialFacts(pkgs: List<String>, sizes: Map<String, Long>): Map<String, CacheSelection.TrialFacts> {

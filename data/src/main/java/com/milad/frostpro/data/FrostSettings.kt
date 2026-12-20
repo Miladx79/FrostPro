@@ -66,6 +66,13 @@ class FrostSettings(context: Context) {
     val cacheList = set("cacheList")
     /** The user checked the first Accessibility clean (one app, a test run) and said it looked right. */
     val cacheA11yTrialOk = bool("cacheA11yTrialOk", false)
+    /**
+     * 2.0.3: apps whose Clear cache was confirmed in the last run but Android still reported the same cache afterwards
+     * (also after the later re-check). Two runs in a row + [cacheAutoUntick] → the app is unticked.
+     */
+    val cacheUnfreed = set("cacheUnfreed")
+    /** 2.0.3: untick apps whose cache Android could not clear in two runs in a row (off by default). */
+    val cacheAutoUntick = bool("cacheAutoUntick", false)
 
     // ---- app --------------------------------------------------------------------------------------------------
     /** The first-run setup wizard was finished (or skipped). */
@@ -80,7 +87,7 @@ class FrostSettings(context: Context) {
     }
 
     /** Keys that are device-specific or transient and never go into a backup. */
-    private val notBackedUp = setOf("cacheA11yTrialOk", "cacheLastCleaned", "cacheLastFreed", "cacheTotalFreed", "lastUpdateCheck", "lastSeenVersion", "onboardingDone", "a11yDisclosureAccepted")
+    private val notBackedUp = setOf("cacheA11yTrialOk", "cacheUnfreed", "cacheLastCleaned", "cacheLastFreed", "cacheTotalFreed", "lastUpdateCheck", "lastSeenVersion", "onboardingDone", "a11yDisclosureAccepted")
 
     fun exportJson(): JSONObject {
         val o = JSONObject()

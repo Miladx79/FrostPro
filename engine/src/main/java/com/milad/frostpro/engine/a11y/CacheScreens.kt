@@ -33,6 +33,22 @@ object CacheScreens {
         val actionable get() = opener != null || direct != null || directDisabled || storage != null || manageSpaceOnly || openerDisabled
     }
 
+    /**
+     * 2.0.3 (real HyperOS log 2026-12-20, Chrome Beta / Iron): App info's list (with its "Storage" row) can be on screen a
+     * moment before the bottom bar with "Clear data". Taking the Storage row then led to HyperOS's storage page, which
+     * has no Clear-cache button ("clear-cache option not found (storage page)"). In the HyperOS Security app the
+     * "Clear data" menu is the way in; the Storage row is used only when no menu showed up for [HYPEROS_STORAGE_WAIT_MS].
+     */
+    fun acceptable(p: Page, sinceMs: Long): Boolean {
+        if (!p.actionable) return false
+        val hyperOs = p.window in CacheSafety.SHEET_PACKAGES
+        if (hyperOs && p.opener == null && !p.openerDisabled && p.direct == null && !p.directDisabled && !p.manageSpaceOnly &&
+            p.storage != null && sinceMs < HYPEROS_STORAGE_WAIT_MS) return false
+        return true
+    }
+
+    const val HYPEROS_STORAGE_WAIT_MS = 1_200L
+
     fun page(windows: List<UiWindow>, names: Set<String>, otherNames: Set<String>, pkg: String, l: CacheLabels): Page? {
         if (windows.isEmpty()) return null
         var identity = false; var other = false; var busy = false
@@ -185,6 +201,12 @@ object CacheScreens {
     /** The storage page's "Clear cache" button: found, greyed (no cache) or not on screen (yet). */
     sealed interface StorageScan {
         class Found(val target: Target) : StorageScan
+        /**
+         * 2.0.3: HyperOS's own storage page ("Storage-<app>": Total / App size / User data / Cache rows) has no Clear-cache
+         * button, only the same "Clear data" menu as App info, which opens the same sheet (real dumps 2026-12-20,
+         * Chrome Beta). [target] is that menu: only the sheet flow follows (exact "Clear cache" row, cache dialog).
+         */
+        class Opener(val target: Target) : StorageScan
         data object Disabled : StorageScan
         data object Missing : StorageScan
     }
@@ -192,7 +214,10 @@ object CacheScreens {
     fun storageButton(windows: List<UiWindow>, l: CacheLabels): StorageScan {
         var found: Target? = null
         var disabled = false
+        var opener: Target? = null
         for (w in windows) w.root.walk(limit = 1500) { n ->
+            val lab = n.text ?: n.desc
+            if (opener == null && lab != null && n.visible && n.enabled && CacheSafety.isSheetOpener(lab, w.pkg, l)) opener = target(n, w.root, l, allowOpener = true)
             val tx = n.text ?: return@walk
             if (found != null || !n.visible || !CacheSafety.isClearCacheTarget(tx, l)) return@walk
             val tgt = target(n, w.root, l)
@@ -201,6 +226,7 @@ object CacheScreens {
         return when {
             found != null -> StorageScan.Found(found!!)
             disabled -> StorageScan.Disabled
+            opener?.node?.enabled == true -> StorageScan.Opener(opener!!)
             else -> StorageScan.Missing
         }
     }

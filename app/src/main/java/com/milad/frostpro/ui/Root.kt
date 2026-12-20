@@ -123,8 +123,11 @@ private fun CacheTabHost(state: AppState, progress: com.milad.frostpro.engine.Pr
         ?.sortedByDescending { it.cacheBytes }
     val ticked = items?.map { it.pkg }?.filter { it !in excluded }?.toSet().orEmpty()
     val busy = app.engine.busy && progress?.verb == com.milad.frostpro.engine.Progress.Verb.CLEAN_CACHE
+    val rowResults = remember(report) { report?.let { CacheTexts.perApp(ctx, it) }.orEmpty() }
+    val unfreed = report?.failed?.filter { it.error == com.milad.frostpro.engine.cache.CacheText.NOT_FREED && it.pkg in ticked }?.map { it.pkg }.orEmpty()
     CacheScreen(
-        CacheUi(items, scan?.sizesKnown ?: true, ticked, scanning, scanProgress, busy, progress, report?.let { CacheTexts.summary(ctx, it) }, state.perms),
+        CacheUi(items, scan?.sizesKnown ?: true, ticked, scanning, scanProgress, busy, progress, report?.let { CacheTexts.summary(ctx, it) }, state.perms,
+            rowResults, unfreed),
         onToggle = { pkg, on -> app.data.settings.toggleIn(app.data.settings.cacheExclusions, pkg, !on) },
         onAll = { on ->
             val all = items.orEmpty().map { it.pkg }
@@ -137,6 +140,7 @@ private fun CacheTabHost(state: AppState, progress: com.milad.frostpro.engine.Pr
         },
         onFixUsage = { Perms.openUsage(ctx) },
         onFixA11y = { Perms.openAccessibility(ctx) },
+        onUntick = { cleaner.untick(it) },
     )
     val r = report
     var dismissed by remember(r) { mutableStateOf(false) }

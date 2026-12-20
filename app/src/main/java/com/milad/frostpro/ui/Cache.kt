@@ -48,6 +48,10 @@ data class CacheUi(
     val progress: Progress?,
     val result: String?,
     val perms: PermSnapshot,
+    /** 2.0.3: the last run's outcome per app (localized: "Cleared · 12 MB freed", "Android still reports …"). */
+    val rowResults: Map<String, String> = emptyMap(),
+    /** 2.0.3: apps whose Clear cache was confirmed but Android kept reporting the same cache (still ticked ones). */
+    val unfreed: List<String> = emptyList(),
 )
 
 @Composable
@@ -58,6 +62,7 @@ fun CacheScreen(
     onClean: () -> Unit,
     onFixUsage: () -> Unit,
     onFixA11y: () -> Unit,
+    onUntick: (List<String>) -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val items = ui.items.orEmpty()
@@ -115,6 +120,21 @@ fun CacheScreen(
                 }
             }
         }
+        if (ui.unfreed.isNotEmpty() && !ui.busy) item {
+            Surface(
+                Modifier.fillMaxWidth().padding(horizontal = Space.l, vertical = Space.s),
+                shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Column(Modifier.padding(Space.l)) {
+                    Text(pluralStringResource(R.plurals.cache_unfreed_title, ui.unfreed.size, AppLocale.num(ui.unfreed.size)), style = MaterialTheme.typography.titleSmall)
+                    Spacer(Modifier.height(Space.xs))
+                    Text(stringResource(R.string.cache_unfreed_text), style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(Space.s))
+                    TextButton(onClick = { onUntick(ui.unfreed) }) { Text(stringResource(R.string.cache_unfreed_untick), style = MaterialTheme.typography.labelLarge) }
+                }
+            }
+        }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = Space.page + Space.xs, vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
                 Ico(R.drawable.ms_shield, tint = MaterialTheme.colorScheme.primary, size = 18.dp)
@@ -139,7 +159,7 @@ fun CacheScreen(
                 }
                 items(items, key = { it.pkg }) { it ->
                     val on = it.pkg in ui.ticked
-                    AppRow(it.pkg, it.label, onClick = { onToggle(it.pkg, !on) },
+                    AppRow(it.pkg, it.label, summary = ui.rowResults[it.pkg], onClick = { onToggle(it.pkg, !on) },
                         leading = { Checkbox(checked = on, onCheckedChange = null, modifier = Modifier.size(24.dp)) },
                         trailing = {
                             Text(AppLocale.size(ctx, it.cacheBytes), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

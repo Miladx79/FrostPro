@@ -35,8 +35,8 @@ android {
         applicationId = "com.milad.frostpro"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "2.0.2"
+        versionCode = 11
+        versionName = "2.0.3"
         // Emulator end-to-end tests (app/src/androidTest, run by .github/workflows/e2e.yml).
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

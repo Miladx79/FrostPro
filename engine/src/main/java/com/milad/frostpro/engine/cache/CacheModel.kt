@@ -101,4 +101,15 @@ object CacheText {
      * instead of a cache option, or its Clear data opened the app itself. Skipped, nothing pressed.
      */
     const val MANAGE_SPACE = "app manages its own storage (Manage space) — skipped"
+    /**
+     * 2.0.3: Clear cache was pressed and confirmed (HyperOS "Clear cache?" → OK, or AOSP's button), and FrostPro kept
+     * re-reading the size for ~10 s after the whole batch, but Android still reports the same cache. Either Android's
+     * size is stale (it can lag > 10 s, SD Maid SE #2865) — the Cache tab checks again later — or the app keeps that
+     * space where the system's Clear cache does not reach (seen with DualSpace and its clones).
+     */
+    const val NOT_FREED = "Clear cache was confirmed, but Android still reports the same cache size"
+    /** 2.0.3: a later re-check (after the run) saw the size drop: Android had only been slow to update it. */
+    const val LATE = "cleared (Android updated the size later)"
+    /** 2.0.3: below [CacheVerify.TINY_BYTES]: not worth a pass through App info (saves ~2 s per app). */
+    const val TINY = "cache under 256 KB — skipped to save time"
 }

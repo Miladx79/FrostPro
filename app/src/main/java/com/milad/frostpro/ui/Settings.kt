@@ -83,6 +83,7 @@ fun SettingsRoot(s: FrostSettings, open: (SettingsPage) -> Unit, onSetup: () -> 
     val vpn by s.keepVpn.flow.collectAsStateWithLifecycle()
     val auto by s.autoOnScreenOff.flow.collectAsStateWithLifecycle()
     val cacheSystem by s.cacheIncludeSystem.flow.collectAsStateWithLifecycle()
+    val cacheAutoUntick by s.cacheAutoUntick.flow.collectAsStateWithLifecycle()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = ListBottomPadding) {
         item { PageTitle(stringResource(R.string.tab_settings)) }
         item {
@@ -110,6 +111,9 @@ fun SettingsRoot(s: FrostSettings, open: (SettingsPage) -> Unit, onSetup: () -> 
             Group {
                 SwitchRow(stringResource(R.string.set_cache_system), stringResource(R.string.set_cache_system_sum), cacheSystem, R.drawable.ms_cleaning_services) {
                     s.cacheIncludeSystem.value = it
+                }
+                SwitchRow(stringResource(R.string.set_cache_auto_untick), stringResource(R.string.set_cache_auto_untick_sum), cacheAutoUntick, R.drawable.ms_task_alt) {
+                    s.cacheAutoUntick.value = it
                 }
             }
         }
