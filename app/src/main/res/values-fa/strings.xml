@@ -254,4 +254,16 @@
     <string name="reason_sheet_no_row">منو گزینهٔ «پاک کردن حافظهٔ پنهان» نداشت</string>
     <string name="reason_sheet_row_stuck">گزینهٔ «پاک کردن حافظهٔ پنهان» واکنشی نشان نداد</string>
     <string name="reason_run_interrupted">کار نیمه‌تمام ماند: اندروید فراست‌پرو را پیش از پایان بست</string>
+    <string name="cache_row_cleared">پاک شد · %1$s آزاد شد</string>
+    <string name="cache_unfreed_text">«پاک کردن حافظهٔ پنهان» زده و تأیید شد، ولی اندروید هنوز همان حجم کش را گزارش می‌کند. بعضی برنامه‌ها این فضا را جایی نگه می‌دارند که پاک‌کردن کش سیستم به آن نمی‌رسد — DualSpace و دیگر برنامه‌های کلون‌ساز برای برنامه‌های داخلشان چنین می‌کنند؛ آن‌ها را از داخل خود برنامه پاک کنید. فراست‌پرو یک دقیقه بعد دوباره حجم را می‌خواند، شاید اندروید فقط دیر به‌روز کرده باشد.</string>
+    <string name="cache_unfreed_untick">برداشتن تیک آن‌ها</string>
+    <string name="reason_cache_not_freed">پاک کردن کش تأیید شد، ولی اندروید هنوز همان حجم کش را گزارش می‌کند</string>
+    <string name="reason_cache_late">پاک شد (اندروید حجم را دیرتر به‌روز کرد)</string>
+    <string name="reason_cache_tiny">کش کمتر از ۲۵۶ کیلوبایت — برای صرفه‌جویی در زمان رد شد</string>
+    <string name="set_cache_auto_untick">برداشتن تیک برنامه‌هایی که اندروید نمی‌تواند پاکشان کند</string>
+    <string name="set_cache_auto_untick_sum">وقتی پاک کردن کش تأیید شد ولی کش ماند، دو اجرا پشت سر هم</string>
+    <plurals name="cache_unfreed_title">
+        <item quantity="one">این برنامه کشش را نگه داشت</item>
+        <item quantity="other">%1$s برنامه کششان را نگه داشتند</item>
+    </plurals>
 </resources>

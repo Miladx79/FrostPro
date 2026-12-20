@@ -71,6 +71,17 @@ object LogExport {
             // 2.0.1: which press made the HyperOS "Clear data" sheet react (row click / ancestor / gesture), this session
             com.milad.frostpro.engine.a11y.FrostAccessibilityService.instance?.lastCacheTrace?.takeIf { it.isNotBlank() }
                 ?.let { appendLine("Clear cache: last HyperOS sheet: $it") }
+            // 2.0.3: per-step timings of the last clear-cache runs (ms from the app's start; "+" marks are ms from the sheet's start)
+            app.engine.cache.lastReport.value?.let { r ->
+                appendLine("Clear cache last run: ${r.cleaned.count { it.freedBytes > 0 }} cleared, ${r.failed.size} failed, ${r.skipped.size} skipped, " +
+                    "${r.durationMs} ms" + r.failed.groupBy { it.error.substringBefore(" · ") }.entries.joinToString("") { "; ${it.value.size}× ${it.key}" })
+            }
+            FrostAccessibilityService.cacheRunSummary.takeIf { it.isNotBlank() }?.let { appendLine("Clear cache timing: $it") }
+            val timings = FrostAccessibilityService.cacheTimings()
+            if (timings.isNotEmpty()) {
+                appendLine("Clear cache per-app steps (newest last, up to 120):")
+                timings.takeLast(120).forEach { appendLine("  $it") }
+            }
             appendLine("FrostPro exit reasons (newest first):")
             append(ExitReasons.text(ExitReasons.read(context)))
             val dumps = A11yDiag.read(context)
