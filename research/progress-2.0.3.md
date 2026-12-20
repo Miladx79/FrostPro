@@ -16,3 +16,5 @@ Branch fix-2.0.3 from main (v2.0.2 98a52d2/1afb590). Log: files/uploads/FrostPro
   LogExport timings, strings fa/en, tests (fixtures from 2.0.3 dumps), version 11, CI, release.
 - 35407f2 pushed: Build 50689958937 ✅, Screenshots 50689960880 ✅ (cache_results reviewed; card text shortened after), E2E 50689962666 running.
 - Then: wait E2E → merge main (no-ff) → main CI → tag v2.0.3 → verify APKs → release notes (research/release-notes-2.0.3.md) → build-report.
+- DONE 2026-12-21: main b1fb426 CI green (E2E ×3, API30 u07 flake re-run ✅), tag v2.0.3 released (latest, fa+en notes),
+  both APKs ee812bcf / code 11 verified, SHA256SUMS ok, fix-report + build-report updated.

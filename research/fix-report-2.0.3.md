@@ -113,7 +113,31 @@ real number. Emulator E2E timings (AOSP, different flow) are in the CI logcat, n
   drop → NOT_FREED, unconfirmed → "did not change", growth → NOT_FREED; settle 200 ms; refused click → gesture without
   a second settle; learned gesture skips refused clicks; OK 120 ms after the dialog settles, exactly once.
 - Screenshots: new `cache_results_light` (en + fa) reviewed (summary, "These 2 apps kept their cache" card, Untick).
-- CI: see below.
+- CI and release: see below.
+
+## CI and release
+- Branch `fix-2.0.3` @ `35407f2`: Build 50689958937 ✅, Screenshots 50689960880 ✅ (`cache_results_light` en + fa
+  reviewed; the card text was shortened afterwards in `12dc2be`), **E2E 50689962666 ✅ on API 30, 34 and 35** (all
+  classes; data-sentinel `CacheE2ETest` t01–t04 and `UiE2ETest` pass; the emulator log shows force-stop-first working:
+  step marks `stopped=…` on the running dummy app, sentinels intact).
+- Emulator timings (AOSP, `FrostSpeed` "cache run"): 3.3–4.0 s per app = open ≈ 0.05 s, App info ≈ 0.3–1.0 s, page
+  ≈ 0.6–1.1 s, force stop of the running dummy ≈ 0.4–1.0 s, Storage page ≈ 0.3 s, press ≈ 0.5 s, then **≈ 1.2 s waiting
+  for an optional confirmation that AOSP never shows** (next speed target for AOSP; not HyperOS-relevant).
+- `main` merge `b1fb426` (no-ff): Build 50691671913 ✅, Screenshots 50691671946 ✅, E2E 50691671912 ✅ on API 30, 34, 35
+  (API 30 first failed `UiE2ETest.u07_wizardDetectsGrantedPermissions` "onboarding not saved" — onboarding wizard timing,
+  untouched by 2.0.3, passed on the branch run; re-run of the failed job ✅).
+- Tag `v2.0.3` → `b1fb426`, tag Build 50695035390 ✅ attached the assets. Release (published, latest, fa + en notes from
+  `research/release-notes-2.0.3.md`): https://github.com/Miladx79/FrostPro/releases/tag/v2.0.3
+- `FrostPro-v2.0.3.apk` 2,474,305 B and `FrostPro-v2.0.3-debug.apk` 14,530,526 B: apksigner v2 + v3, one signer each, cert
+  SHA-256 `ee812bcf77f244613ef706a249304efe33fb2336aaeaa502b964bcaae700cfd7` on **both**; aapt2 `com.milad.frostpro`
+  2.0.3 (code 11) on both. `SHA256SUMS.txt` verified (`sha256sum -c`).
+
+## What the user should test (HyperOS)
+1. Install either 2.0.3 file over 2.0.2 (same key). Cache tab → Clear cache on the usual selection.
+2. After the run: the list shows fresh sizes and a result under each app; DualSpace & co. either show "Cleared (Android
+   updated the size later)" within a minute, or the "kept their cache" card.
+3. Settings → About → Send log: "Clear cache timing" (ms per app) and the per-app steps + `verify … min=` lines tell
+   the real speed and whether DualSpace's size ever dropped.
 
 ## Not verified on a real device
 - The whole 2.0.3 HyperOS flow and its speed (no HyperOS emulator); whether the Security app's App-info activity is
