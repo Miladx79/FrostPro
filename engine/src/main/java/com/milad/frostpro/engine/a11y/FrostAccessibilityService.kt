@@ -1226,7 +1226,7 @@ class FrostAccessibilityService : AccessibilityService() {
         if (pendingVerify.isNotEmpty()) batchVerify(pendingVerify, sizeOf, out, cancelledNow)
         val verifyMs = SystemClock.uptimeMillis() - v0
         val avg = if (worked.isEmpty()) 0 else worked.sum() / worked.size
-        val steps = CacheMarks.averages(cacheTimingLines.toList().takeLast(worked.size))
+        val steps = CacheMarks.averages(cacheTimingLines.filter { it.startsWith("app ") }.takeLast(worked.size))
         cacheRunSummary = "run ${pkgs.size} apps, opened ${worked.size}, ${loopMs} ms (avg ${avg} ms per app opened)" +
             "; batch size check ${pendingVerify.size} apps in ${verifyMs} ms" + (if (steps.isNotBlank()) "; avg step marks: $steps" else "")
         speedLog("cache " + cacheRunSummary)

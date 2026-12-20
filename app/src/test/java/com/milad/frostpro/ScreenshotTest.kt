@@ -94,6 +94,20 @@ open class ScreenshotTest {
     @Test fun cache_dark() = shot("cache_dark", dark = true, body = cache(cacheUi()))
     @Test fun cache_busy_light() = shot("cache_busy_light", body = cache(cacheUi(busy = true)))
     @Test fun cache_nousage_light() = shot("cache_nousage_light", body = cache(cacheUi(perms = PermSnapshot(usage = false), sizesKnown = false)))
+    // 2.0.3: after a run — per-app results under each app, and the card for apps Android kept the cache of
+    @Test fun cache_results_light() = shot("cache_results_light") {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val report = com.milad.frostpro.engine.cache.CacheReport(listOf(
+            com.milad.frostpro.engine.cache.CacheResult.Failed("org.telegram.messenger", com.milad.frostpro.engine.cache.CacheText.NOT_FREED),
+            com.milad.frostpro.engine.cache.CacheResult.Failed("com.instagram.android", com.milad.frostpro.engine.cache.CacheText.NOT_FREED),
+            com.milad.frostpro.engine.cache.CacheResult.Cleaned("com.google.android.youtube", 2_400_000, com.milad.frostpro.engine.cache.CacheText.REBUILT),
+            com.milad.frostpro.engine.cache.CacheResult.Cleaned("com.twitter.android", 1_200_000, com.milad.frostpro.engine.cache.CacheText.LATE),
+        ), com.milad.frostpro.engine.cache.CacheBackend.ACCESSIBILITY)
+        val ui = cacheUi().copy(rowResults = com.milad.frostpro.core.CacheTexts.perApp(ctx, report),
+            unfreed = listOf("com.instagram.android", "com.google.android.youtube"),
+            result = com.milad.frostpro.core.CacheTexts.summary(ctx, report))
+        cache(ui)()
+    }
     @Test fun cache_trial_light() = shot("cache_trial_light") { cache(cacheUi())(); CacheTrialDialog("Instagram", 6, {}, {}) }
 
     private val settings get() = FrostApp.from(rule.activity).data.settings
